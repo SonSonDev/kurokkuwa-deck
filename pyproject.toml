@@ -1,0 +1,10 @@
+[project]
+name = "zettai-explorer-pi"
+version = "0.1.0"
+description = "File manager and gallery for the ClockworkPi uConsole (Pygame, keyboard and gamepad first)"
+requires-python = ">=3.11"
+# Runtime dependencies come from Debian packages (python3-pygame, python3-pil), not from pip.
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]

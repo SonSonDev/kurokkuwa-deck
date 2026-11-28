@@ -1,0 +1,39 @@
+# CLAUDE.md — Zettai Explorer Pi (Python, Pygame)
+
+## Context
+- Developer: experienced web front-end (Vue, TypeScript). Talk to them in **French**. Code, identifiers, comments, docs and commit messages in **English**.
+- Target: the ClockworkPi uConsole (Raspberry Pi CM4, Debian 12, Python 3.11), run from the launcher (labwc, Wayland). Personal tool, solo.
+- Companion of the Android app `sonsondev/zettai-explorer` (same product ideas, same docs method). Its features are the reference; this project adapts them to a 5-inch screen with no touch.
+
+## Device rules (always apply; details in `~/docs/ETAT-INTERFACES.md`)
+- Screen 1280x720 landscape (110x62 mm, ~295 ppi), but **never hard-code it**: the layout follows the real window size (size classes, landscape and portrait, external HDMI).
+- Everything reachable by keyboard and by the gamepad (A = Enter, B = Esc, X = Tab, Y layer: Y+A = Ctrl+C, Y+X = Ctrl+V; D-pad = arrows). The mouse/trackball is optional.
+- **Every action is remappable.** No key is read directly in a screen: screens receive *actions* from the `Keymap`. New action = registered in `actions.py` with its default keys, a label and a context.
+- Shortcuts are not displayed everywhere: one discreet hint opens the contextual help listing all shortcuts of the current context. An action is always also reachable from the actions menu (Tab / X).
+- Style: no hard-coded colours, sizes or shapes in screens; everything comes from theme tokens.
+
+## Stack
+- Python 3.11, Pygame 2.1 (Debian `python3-pygame`), Pillow (Debian `python3-pil`), standard library otherwise.
+- Tests: `unittest` (standard library; pytest is not installed). **Library policy**: anything not listed needs approval; check the latest stable version, maintenance and licence first; log it in `docs/DECISIONS.md`.
+
+## Documentation (kept in sync in the same change, without being asked)
+- `docs/BRIEF.md` goal · `docs/SPEC.md` behaviour and status · `docs/ARCHITECTURE.md` structure · `docs/DECISIONS.md` every technical or product choice, newest first.
+- End each task by saying which docs were updated. If doc and code disagree, say so.
+
+## Architecture rules
+- Package by feature under `src/zettai_explorer/`. Split files around ~400 lines. Pure logic (keymap, listing, file operations) has **no Pygame import** and is unit-tested; Pygame stays in `ui/`.
+- UI: small widgets (state in, actions out), one state object per screen, rendering separated from logic.
+- The file system is the truth for files. `FileOperations` is the only code that mutates files; errors are modelled (result types), never swallowed.
+- File mutations: copy → verify → delete source across volumes; delete goes to the trash (freedesktop spec) first; never overwrite silently.
+- Never block the UI loop with file I/O: thumbnails, listings of big folders and copies run in worker threads.
+- No global mutable state; no `except: pass`.
+
+## Quality gates
+- `PYTHONPATH=src python3 -m unittest discover -s tests` green before saying a task is done (say what was run). New logic ships with tests; bug fixes start with a failing test.
+- Tests use temporary directories, **never real user folders**.
+- Anything visual is checked headless (`SDL_VIDEODRIVER=dummy`, screenshots with `pygame.image.save`) at several window sizes (1280x720, 720x1280, 800x480, 1920x1080) and looked at.
+
+## Working agreement
+- Ask when it is the developer's call (product behaviour, scope, new dependency); otherwise decide and say so. Give a recommendation, not a survey.
+- Small reviewable steps; one logical change per commit, imperative English message. Commit when the step is done and checked; never add a remote or push without being asked; no attribution lines in commits.
+- Prefer deleting code to commenting it out. Comments explain *why*.
