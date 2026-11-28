@@ -27,8 +27,12 @@ class TextInputLayer:
 
     def __init__(self, title: str, prompt: str, value: str, submit: Callable[[str], str | None],
                  validate: Callable[[str], str] = lambda v: "", select: str = "stem", max_len: int = 255,
-                 paste: Callable[[], str] | None = None):
+                 paste: Callable[[], str] | None = None, complete: Callable[[str], str] | None = None,
+                 on_change: Callable[[str], None] | None = None, on_cancel: Callable[[], None] | None = None,
+                 hint: str = ""):
+        """`complete(value)` returns the value with Tab pressed; `on_change` sees every edit (live filtering); `on_cancel` runs on Esc."""
         self.title, self.prompt, self.submit, self.validate, self.paste = title, prompt, submit, validate, paste
+        self.complete, self.on_change, self.on_cancel, self.hint = complete, on_change, on_cancel, hint
         self.field = TextField(max_len=max_len)
         self.field.set(value, select=select)
         self.error = validate(self.field.value)
@@ -36,13 +40,23 @@ class TextInputLayer:
         self.after_close: Callable[[], None] | None = None
 
     # --- input
+    def _edited(self) -> None:
+        self.error = self.validate(self.field.value)
+        if self.on_change:
+            self.on_change(self.field.value)
+
     def type_text(self, text: str) -> None:
         self.field.insert(text)
-        self.error = self.validate(self.field.value)
+        self._edited()
 
     def raw_chord(self, chord: str) -> None:
         if chord == "escape":
             self.closed = True
+            if self.on_cancel:
+                self.on_cancel()
+        elif chord == "tab" and self.complete:
+            self.field.set(self.complete(self.field.value), select="end")
+            self._edited()
         elif chord == "enter":
             self.error = self.validate(self.field.value)
             if not self.error:
@@ -53,9 +67,9 @@ class TextInputLayer:
                     self.closed = True
         elif chord == "ctrl+v" and self.paste:
             self.field.insert(self.paste())
-            self.error = self.validate(self.field.value)
+            self._edited()
         elif self.field.handle_chord(chord):
-            self.error = self.validate(self.field.value)
+            self._edited()
 
     def handle(self, action: str) -> str | None:  # raw layer: actions never reach it
         return None
@@ -72,7 +86,7 @@ class TextInputLayer:
             p.text(self.error, "small", skin.palette.danger, (content.x + m.px(skin.margin_u), box.bottom + m.px(5)), max_w=content.w)
         else:
             skin.paint_banner(p, pygame.Rect(content.x, box.bottom, content.w, row_h),
-                              tr("Enter confirms, Esc cancels"), False)
+                              self.hint or tr("Enter confirms, Esc cancels"), False)
 
 
 def choice_layer(title: str, lines: list[str], options: list[str], on_choice: Callable[[int], None], *, cancel_index: int | None = None,

@@ -63,6 +63,9 @@ def _entry(de: os.DirEntry) -> Entry:
     return Entry(de.name, de.path, is_dir, is_link, size, mtime, "dir" if is_dir else kind_of(de.name))
 
 
+entry_of = _entry  # a directory entry as an Entry (used by the scanner)
+
+
 def sort_entries(entries, spec: SortSpec = SortSpec()) -> list[Entry]:
     keys = {
         SortKey.NAME: lambda e: natural_key(e.name),

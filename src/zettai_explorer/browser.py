@@ -4,7 +4,8 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, replace
 
-from .listing import Entry, Listing, ListingError, SortKey, SortSpec, list_dir
+from .listing import Entry, Listing, ListingError, SortKey, SortSpec, list_dir, sort_entries
+from .search import matcher
 from zettai_core.i18n import N_, tr, tr_var
 from zettai_ui.metrics import Viewport, scroll_to
 
@@ -18,6 +19,14 @@ HANDLED_ACTIONS = frozenset({
     "nav.cancel", "nav.scroll_up", "nav.scroll_down", "browser.open", "browser.parent", "browser.back", "browser.forward", "browser.refresh",
     "browser.hidden", "browser.view", "select.toggle", "select.extend_up", "select.extend_down", "select.all",
     "select.none", "select.invert"})
+
+
+@dataclass
+class Results:
+    """A list of entries from many folders (a search, "every picture") shown instead of one folder's listing."""
+    title: str
+    source: object                  # has snapshot() -> list[Entry], running, cancel()
+    entries: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -41,17 +50,33 @@ class BrowserState:
         self._memory: dict[str, str] = {}  # folder -> name under the cursor when it was left
         self._anchor: int | None = None  # start of a Shift+arrow selection
         self._base: set[str] = set()
+        self.results: Results | None = None  # when set, the list shows these instead of the folder
+        self.filter = ""                     # hides the entries whose name does not match (this folder or the results)
+        self.filter_case = False
+        self._cache: tuple[Entry, ...] | None = None
         self.listing: Listing | ListingError = list_dir(self.path, show_hidden=show_hidden, sort=sort)
         self._place_cursor(None)
 
     # --- reading
     @property
     def entries(self) -> tuple[Entry, ...]:
-        return self.listing.entries if isinstance(self.listing, Listing) else ()
+        if self._cache is None:
+            if self.results is not None:
+                base = self.results.entries
+            else:
+                base = self.listing.entries if isinstance(self.listing, Listing) else ()
+            if self.filter:
+                test = matcher(self.filter, self.filter_case)
+                base = tuple(e for e in base if test(e.name))
+            self._cache = base
+        return self._cache
+
+    def _invalidate(self) -> None:
+        self._cache = None
 
     @property
     def error(self) -> str | None:
-        if isinstance(self.listing, ListingError):
+        if self.results is None and isinstance(self.listing, ListingError):
             return tr_var(_REASONS.get(self.listing.reason, self.listing.reason))
         return None
 
@@ -66,7 +91,11 @@ class BrowserState:
 
     def reload(self) -> None:
         keep = self.current.name if self.current else None
+        if self.results is not None:
+            self.refresh_results()
+            return
         self.listing = list_dir(self.path, show_hidden=self.show_hidden, sort=self.sort)
+        self._invalidate()
         paths = {e.path for e in self.entries}
         self.selected &= paths
         self._anchor = None
@@ -81,12 +110,15 @@ class BrowserState:
             self.notice = tr("Cannot open {name}: {reason}", name=os.path.basename(path) or path,
                              reason=tr_var(_REASONS.get(result.reason, result.reason)))
             return False
-        if self.current:
+        if self.current and self.results is None:
             self._memory[self.path] = self.current.name
+        self.cancel_results()
+        self.results, self.filter = None, ""
         if record:
             self._back.append(self.path)
             self._forward.clear()
         self.path, self.listing = path, result
+        self._invalidate()
         self.selected.clear()
         self._anchor = None
         self.top = 0
@@ -122,7 +154,12 @@ class BrowserState:
         elif action in ("nav.scroll_up", "nav.scroll_down"):
             self.scroll(-1 if action.endswith("up") else 1, vp)
         elif action == "nav.cancel":
-            self.selected.clear() if self.selected else self.go_parent()
+            if self.selected:
+                self.selected.clear()
+            elif self.filter:
+                self.set_filter("")
+            else:
+                self.go_parent()
         elif action == "browser.open":
             return self.open_current()
         elif action == "browser.parent":
@@ -176,6 +213,9 @@ class BrowserState:
             self._go(self.current.path)
 
     def go_parent(self) -> None:
+        if self.results is not None:
+            self.leave_results()
+            return
         parent = os.path.dirname(self.path)
         if parent != self.path:
             self._go(parent, focus=os.path.basename(self.path))
@@ -225,11 +265,61 @@ class BrowserState:
         lo, hi = sorted((self._anchor, self.cursor))
         self.selected = self._base | {e.path for e in self.entries[lo:hi + 1]}
 
+    # --- results and filter
+    def show_results(self, title: str, source) -> None:
+        """Replace the folder's listing by the growing results of `source` (a ScanSource)."""
+        self.cancel_results()
+        self.results = Results(title, source)
+        self.filter = ""
+        self.cursor = self.top = 0
+        self.selected.clear()
+        self._anchor = None
+        self._invalidate()
+        self.refresh_results()
+
+    def refresh_results(self) -> bool:
+        """Take the source's newest entries (sorted like a folder). True if the list changed."""
+        if self.results is None:
+            return False
+        fresh = tuple(sort_entries(self.results.source.snapshot(), self.sort))
+        if fresh == self.results.entries:
+            return False
+        keep = self.current.path if self.current else None
+        self.results.entries = fresh
+        self._invalidate()
+        if keep:
+            paths = [e.path for e in self.entries]
+            self.cursor = paths.index(keep) if keep in paths else min(self.cursor, max(0, len(paths) - 1))
+        self.selected &= {e.path for e in self.entries}
+        return True
+
+    def cancel_results(self) -> None:
+        if self.results is not None:
+            self.results.source.cancel()
+
+    def leave_results(self) -> None:
+        self.cancel_results()
+        self.results, self.filter = None, ""
+        self._invalidate()
+        self.reload()
+
+    def set_filter(self, text: str, case: bool = False) -> None:
+        """Show only the entries whose name matches (wildcards allowed); the cursor stays on the same item if it still shows."""
+        keep = self.current.path if self.current else None
+        self.filter, self.filter_case = text, case
+        self._invalidate()
+        paths = [e.path for e in self.entries]
+        self.cursor = paths.index(keep) if keep in paths else 0
+        self.top = 0
+        self.selected &= set(paths)
+
     # --- sorting
     def set_sort(self, *, key: SortKey | None = None, reverse: bool | None = None, dirs_first: bool | None = None) -> None:
         self.sort = replace(self.sort, key=key or self.sort.key,
                             reverse=self.sort.reverse if reverse is None else reverse,
                             dirs_first=self.sort.dirs_first if dirs_first is None else dirs_first)
+        if self.results is not None:
+            self.results.entries = ()
         self.reload()
 
     # --- view support

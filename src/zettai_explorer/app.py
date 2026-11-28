@@ -33,6 +33,7 @@ from . import operations
 from .browser import HANDLED_ACTIONS, BrowserState, OpenFile
 from .browser_screen import SORT_NAMES
 from .explorer_view import ParentColumn, PaneGeometry, compute_panes, draw_explorer
+from .navigation import NavController
 from .preview import PreviewLimits, PreviewManager
 from .listing import SortKey, SortSpec
 from .trash import Trash
@@ -72,6 +73,7 @@ class App:
         self.layers: list = []
         self.files = operations.FileController(lambda: self.browser, self._other_browser, lambda: self.browsers,
                                                self.settings_store, trash or Trash(), self, self.toast)
+        self.nav = NavController(lambda: self.browser, self, self.toast, lambda: self.browser.show_hidden)
         self.running = True
         self.dirty = True
         self._toast, self._toast_until = "", 0.0
@@ -273,7 +275,7 @@ class App:
                 self.active = 1 - self.active
             else:
                 self.toast(tr("Show two lists to use this (Settings → Explorer → Layout)"))
-        elif self.files.handle(action):
+        elif self.files.handle(action) or self.nav.handle(action):
             pass
         elif action in HANDLED_ACTIONS:
             effect = self.browser.handle(action, self.viewport())
@@ -363,6 +365,9 @@ class App:
         geoms = self.geometry()
         if not self._is_dual():
             self.active = 0
+        for b in self.browsers:
+            if b.results is not None and b.refresh_results():
+                self.dirty = True
         for g in geoms:
             if g.vp is not None and g.browser >= 0:
                 self.browsers[g.browser].follow(g.vp)
@@ -391,6 +396,8 @@ class App:
                 self.handle_event(ev)
             self.files.tick()
             if self._has_preview(self.geometry()) and self._preview_busy():
+                self.dirty = True
+            if any(b.results is not None and b.results.source.running for b in self.browsers):
                 self.dirty = True
             self.on_ball(self.ball.poll(held_modifiers(), active=pygame.key.get_focused()))
             if self.layers and getattr(self.layers[-1], "live", False):

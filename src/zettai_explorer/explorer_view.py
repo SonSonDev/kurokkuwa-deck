@@ -93,8 +93,16 @@ def draw_explorer(p: Painter, geoms: list[PaneGeometry], browsers: list[BrowserS
     b = browsers[active]
     n_sel = len(b.selected)
     meta = trn("{n} item", "{n} items", len(b.entries)) + (("  ·  " + tr("{n} selected", n=n_sel)) if n_sel else "")
+    crumbs = crumbs_of(b.path)
+    if b.results is not None:
+        src = b.results.source
+        state = tr("searching…") if src.running else tr("limit reached, refine the search") if getattr(src, "truncated", False) else ""
+        crumbs = (b.results.title,)
+        meta += ("  ·  " + state) if state else ""
+    if b.filter:
+        meta += "  ·  " + tr("filter: {text}", text=b.filter)
     skin.paint_header(p, pygame.Rect(0, 0, m.width, lay.header_h),
-                      HeaderView(tr("Zettai · Files"), status_text(), crumbs_of(b.path), meta, highlight=bool(n_sel)))
+                      HeaderView(tr("Zettai · Files"), status_text(), crumbs, meta, highlight=bool(n_sel) or b.results is not None))
     for i, g in enumerate(geoms):
         skin.paint_pane_frame(p, g.rect, g.title, g.browser == active and g.title != "" and g.browser >= 0, i == 0)
         if g.spec.kind in ("list", "list2"):
@@ -113,7 +121,8 @@ def _draw_list(p: Painter, g: PaneGeometry, b: BrowserState, is_active: bool, cu
     if b.error:
         skin.paint_message(p, g.inner, tr("Cannot show this folder"), b.error)
     elif not b.entries:
-        skin.paint_message(p, g.inner, tr("This folder is empty"), "")
+        searching = b.results is not None and b.results.source.running
+        skin.paint_message(p, g.inner, tr("Searching…") if searching else tr("No match") if (b.filter or b.results) else tr("This folder is empty"), "")
     else:
         vp = g.vp
         per_row = vp.columns if b.view == "grid" else 1
