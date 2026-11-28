@@ -91,11 +91,11 @@ Every message of the explorer, the launcher and the shared toolkit is translated
 ## Phase 1 — core
 - **F1 Folder explorer** (`done` except the items below): list and grid views, natural sort by name/size/date/kind with a sort menu, folders first, hidden files, history, parent, cursor remembered per folder, empty and unreadable folder states, scrolling and paging. In list view Left/Right go to the parent / into the folder (D-pad), in grid view they move. Choices (view, hidden, sort) are saved in `~/.config/zettai-explorer/settings.json`; the header shows the clock and battery. *Not done yet*: go to path, type shortcuts (Images, Videos, …), storage switcher (SD, USB).
 - **Look** (`done`): Appearance menu (Ctrl+T) lists every skin and variant, Ctrl+Shift+T cycles the variants, interface size Ctrl+= / Ctrl+- (60 to 200 %); stored in `~/.config/zettai/appearance.json`. One unit scale from the real pixel density (read from `wlr-randr`, or `ZETTAI_PPI`) and Android-style size classes (compact < 600 units, medium < 840, expanded): compact rows show name and details on two lines, wider windows show columns.
-- **F2 Selection and operations** (`done`: copy, cut, paste, rename, new folder and file, copy path, properties; see ROADMAP M1; selection `done`: toggle with Space, Shift+arrows for a range, all, none, invert, count in the header; operations `planned`): copy, cut, paste, rename (several at once), new folder/file, properties, copy path. Copies and moves run in a worker thread with progress, never overwrite silently, verify before deleting a source.
-- **F3 Trash** (`planned`): delete asks first and moves to the freedesktop trash (`~/.local/share/Trash`); a Trash screen restores or empties.
-- **F4 Image viewer** (`planned`): fit/zoom/pan, next/previous in the folder, rotate, details; GIF. Videos and PDFs open with VLC and Evince at first; PDF pages and video frames in-app later.
-- **F6a Search** (`planned`): by name, then `#tag` once tags exist.
-- **Open with** (`planned`): default application by type, or choose one.
+- **F2 Selection and operations** (`done`: copy, cut, paste, rename, new folder and file, copy path, properties; see ROADMAP M1; selection `done`: toggle with Space, Shift+arrows for a range, all, none, invert, count in the header; operations `done`, M1 and M4): copy, cut, paste, rename (several at once), new folder/file, properties, copy path. Copies and moves run in a worker thread with progress, never overwrite silently, verify before deleting a source.
+- **F3 Trash** (`done`, M4): delete asks first and moves to the freedesktop trash (`~/.local/share/Trash`); a Trash screen restores or empties.
+- **F4 Image viewer** (`done`, M5; PDF pages are in-app, videos and sounds still open in another program): fit/zoom/pan, next/previous in the folder, rotate, details; GIF. Videos and PDFs open with VLC and Evince at first; PDF pages and video frames in-app later.
+- **F6a Search** (`done`, M3 and M6): by name, then `#tag` once tags exist.
+- **Open with** (`done`, M3): default application by type, or choose one.
 
 ## Later phases
 - **Phase 2 — organisation**: favourites, tags, sort rules, excluded folders, duplicates, export/import of the data (JSON).
