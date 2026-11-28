@@ -359,6 +359,32 @@ class Skin:
         if cx < rect.right - pad:
             p.fill(pygame.Rect(cx, rect.y + m.px(4), max(1, m.px(1.2)), rect.h - m.px(8)), pal.text if not selection else pal.on_accent)
 
+    def viewer_bar_h(self, m: Metrics) -> int:
+        return m.px(self.row_u * 0.8)
+
+    def paint_viewer_bar(self, p: "Painter", rect: pygame.Rect, left: str, right: str, top: bool = True) -> None:
+        """A thin bar over a picture or document: a name on the left, a position or zoom on the right."""
+        pal, pad = self.palette, p.m.px(self.margin_u)
+        p.fill(rect, pal.surface)
+        (p.hline if top else p.hline)(rect.x, rect.right, rect.bottom - 1 if top else rect.y, pal.line)
+        r = p.text(right, "small", pal.dim, (rect.right - pad, rect.centery), anchor="midright") if right else pygame.Rect(rect.right, 0, 0, 0)
+        p.text(left, "label", pal.text, (rect.x + pad, rect.centery), anchor="midleft", max_w=max(1, rect.w - 3 * pad - r.w), mode="middle")
+
+    def paint_viewer_info(self, p: "Painter", rect: pygame.Rect, rows: tuple) -> None:
+        """A side panel of facts ((label, value), …) over a picture."""
+        pal, m = self.palette, p.m
+        p.fill(rect, pal.surface)
+        p.vline(rect.x, rect.y, rect.bottom, pal.line)
+        pad, y = m.px(self.margin_u), rect.y + m.px(self.margin_u) // 2
+        line_h = p.line_h("cell") + m.px(4)
+        for label, value in rows:
+            if y + line_h > rect.bottom:
+                break
+            p.text(label, "small", pal.dim, (rect.x + pad, y), max_w=rect.w - 2 * pad)
+            y += p.line_h("small") + m.px(1)
+            p.text(value, "cell", pal.text, (rect.x + pad, y), max_w=rect.w - 2 * pad, mode="middle")
+            y += line_h
+
     def paint_banner(self, p: "Painter", rect: pygame.Rect, text: str, active: bool) -> None:
         pal, pad = self.palette, p.m.px(self.margin_u)
         p.text(text, "small", pal.accent if active else pal.dim, (rect.x + pad, rect.centery), anchor="midleft", max_w=rect.w - 2 * pad)

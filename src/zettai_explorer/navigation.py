@@ -16,6 +16,7 @@ from zettai_ui.views import MenuRow
 
 from . import opener, places as places_mod
 from .trash_screen import trash_layer
+from .viewers import viewer_for
 from .browser import OpenFile
 
 from .browser import BrowserState
@@ -166,6 +167,11 @@ class NavController:
 
     # --- opening
     def open_file(self, effect: OpenFile) -> None:
+        if self.store is not None:
+            layer = viewer_for(effect.entry, self.browser.entries, self.store.get)
+            if layer is not None:
+                self.host.push(layer)
+                return
         problem = opener.open_default(effect.entry.path, self.spawn)
         self.notify(tr("Opening “{name}”", name=effect.entry.name) if not problem else tr("Could not open: {reason}", reason=problem))
 

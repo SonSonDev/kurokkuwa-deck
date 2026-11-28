@@ -56,6 +56,30 @@ REGISTRY.add(S(_T + "idle_reset", "number", N_("End of a roll"),
                N_("A pause this long ends a roll: the dead zone and the direction lock start again."), 250, minimum=100,
                maximum=1000, step=50, unit=N_("ms"), advanced=True))
 
+REGISTRY.group(Group("viewer", N_("Viewer"), N_("How pictures, PDF files and text open inside the explorer."), order=17))
+
+_V = "viewer."
+REGISTRY.add(S(_V + "builtin", "toggle", N_("Use the built-in viewers"),
+               N_("Pictures, PDF files and text open here; turn off to hand them to the system's applications."), True))
+REGISTRY.add(S(_V + "zoom", "choice", N_("Picture size at first"),
+               N_("How a picture is shown when it opens; PDF pages always start fitted to the width."), "fit", (
+                   C("fit", N_("Whole picture"), N_("Shrunk or enlarged to fit the screen.")),
+                   C("width", N_("Fit the width"), N_("As wide as the screen; move down to see the rest.")),
+                   C("actual", N_("Actual size"), N_("One picture pixel for one screen pixel.")))))
+REGISTRY.add(S(_V + "enlarge", "toggle", N_("Enlarge small pictures"),
+               N_("A picture smaller than the screen is scaled up to fill it; off keeps it at its own size."), True))
+REGISTRY.add(S(_V + "smooth", "toggle", N_("Smooth scaling"),
+               N_("Better looking, a little slower while moving a zoomed picture on the Raspberry Pi."), True))
+REGISTRY.add(S(_V + "ball", "choice", N_("Arrows and ball at full size"),
+               N_("What they do when the whole picture is already on screen and there is nothing to move."), "auto", (
+                   C("auto", N_("Flip pictures"), N_("Right or down shows the next picture, left or up the previous one.")),
+                   C("pan", N_("Nothing"), N_("They never change picture; use Page Down and Page Up for that.")))))
+REGISTRY.add(S(_V + "wrap", "toggle", N_("Wrap long lines"),
+               N_("Text lines wider than the screen continue on the next line instead of being cut."), True))
+REGISTRY.add(S(_V + "preload", "number", N_("Pictures loaded ahead"),
+               N_("Neighbouring pictures prepared in the background so the next one appears at once."), 1,
+               minimum=0, maximum=4, step=1, unit=N_("pictures"), advanced=True))
+
 REGISTRY.group(Group("files", N_("Files"), N_("How the explorer copies, moves and deletes, and what it asks first."), order=20))
 
 _F = "files."

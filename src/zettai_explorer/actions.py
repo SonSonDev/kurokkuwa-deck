@@ -11,6 +11,7 @@ CONTEXTS: dict[str, Context] = {
     **COMMON_CONTEXTS,
     "browser": Context("list", "Files and folders"),
     "viewer": Context("global", "Viewer"),
+    "reader": Context("list", "Text viewer"),
     "places": Context("list", "Places"),
     "trash": Context("list", "Trash"),
 }
@@ -62,15 +63,24 @@ EXPLORER_ACTIONS: tuple[Action, ...] = (
     _a("file.copy_path", "Copy path", "browser", "ctrl+shift+c"),
     _a("file.properties", "Properties", "browser", "alt+enter"),
     # --- viewer
-    _a("viewer.next", "Next file", "viewer", "right", "pagedown"),
-    _a("viewer.prev", "Previous file", "viewer", "left", "pageup"),
+    _a("viewer.next", "Next picture or page", "viewer", "pagedown", "space"),
+    _a("viewer.prev", "Previous picture or page", "viewer", "pageup"),
+    _a("viewer.pan_left", "Move left", "viewer", "left", "ball+left"),
+    _a("viewer.pan_right", "Move right", "viewer", "right", "ball+right"),
+    _a("viewer.pan_up", "Move up", "viewer", "up", "ball+up", "wheel+up"),
+    _a("viewer.pan_down", "Move down", "viewer", "down", "ball+down", "wheel+down"),
     _a("viewer.close", "Close", "viewer", "escape", "backspace"),
-    _a("viewer.zoom_in", "Zoom in", "viewer", "=", "+"),
-    _a("viewer.zoom_out", "Zoom out", "viewer", "-"),
-    _a("viewer.zoom_fit", "Fit to screen", "viewer", "0"),
+    _a("viewer.zoom_in", "Zoom in", "viewer", "=", "+", "ctrl+wheel+up"),
+    _a("viewer.zoom_out", "Zoom out", "viewer", "-", "ctrl+wheel+down"),
+    _a("viewer.zoom_fit", "Whole picture", "viewer", "0"),
+    _a("viewer.zoom_width", "Fit the width", "viewer", "w"),
+    _a("viewer.zoom_actual", "Actual size", "viewer", "1"),
     _a("viewer.rotate", "Rotate", "viewer", "r"),
     _a("viewer.info", "Details", "viewer", "i"),
     _a("viewer.fullscreen", "Hide the bars", "viewer", "f"),
+    # --- reader (text and Markdown)
+    _a("reader.close", "Close", "reader", "backspace"),
+    _a("reader.wrap", "Wrap long lines", "reader", "w"),
 )
 
 ACTIONS: tuple[Action, ...] = COMMON_ACTIONS + EXPLORER_ACTIONS
