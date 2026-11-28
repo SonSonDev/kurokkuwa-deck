@@ -5,10 +5,11 @@ from pathlib import Path
 
 from .filekinds import kind_of
 from .image_viewer import ImageViewerLayer
+from .text_viewer import TextViewerLayer
 from .viewing import FolderSource, PdfSource, pictures_of
 
 
-def viewer_for(entry, entries, settings):
+def viewer_for(entry, entries, settings, on_edit=None):
     """A layer for `entry` (an Entry) or None. `entries` is what the list shows (the pictures around it become the slideshow)."""
     if not settings("viewer.builtin"):
         return None
@@ -18,6 +19,8 @@ def viewer_for(entry, entries, settings):
         if not paths:
             paths, index = [Path(entry.path)], 0
         return ImageViewerLayer(FolderSource(paths), index, settings)
+    if kind in ("text", "markdown"):
+        return TextViewerLayer(entry.path, settings, markdown=kind == "markdown", on_edit=on_edit)
     if kind == "pdf":
         src = PdfSource(Path(entry.path))
         if src.count:

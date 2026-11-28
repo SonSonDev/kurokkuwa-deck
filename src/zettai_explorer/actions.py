@@ -19,6 +19,7 @@ CONTEXTS: dict[str, Context] = {
 EXPLORER_ACTIONS: tuple[Action, ...] = (
     # --- browser: moving around
     _a("browser.open", "Open", "browser", "enter"),
+    _a("browser.edit", "Edit a text file", "browser", "f4"),
     _a("browser.open_with", "Open with…", "browser", "shift+enter"),
     _a("browser.parent", "Parent folder", "browser", "backspace", "alt+up"),
     _a("browser.back", "History: back", "browser", "alt+left"),
@@ -81,6 +82,7 @@ EXPLORER_ACTIONS: tuple[Action, ...] = (
     # --- reader (text and Markdown)
     _a("reader.close", "Close", "reader", "backspace"),
     _a("reader.wrap", "Wrap long lines", "reader", "w"),
+    _a("reader.edit", "Edit this file", "reader", "e"),
 )
 
 ACTIONS: tuple[Action, ...] = COMMON_ACTIONS + EXPLORER_ACTIONS

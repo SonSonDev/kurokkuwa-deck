@@ -1,5 +1,11 @@
 # Decisions (newest first)
 
+## 2026-11-28 — One page viewer for pictures and PDF, text kept apart
+- Choice: pictures and PDF pages are both "pages" of a `PageSource`; one layer, one loader (a worker that decodes the wanted page, then its neighbours, into a small cache) and one zoom/pan model (`ViewState`, pure) serve both. Only the visible part of the picture is scaled, which keeps panning a large photo cheap on the CM4. PDF rendering is delegated to `pdftoppm` rather than a library. Text has its own reader and editor because wrapping, scrolling by row and typing have nothing in common with pan and zoom.
+- The built-in viewers can be turned off (Settings → Viewer) to hand files to the system's applications: the viewers are a convenience, not a lock-in.
+- Arrow keys do double duty by design (move the picture when it is larger than the screen, flip pages when not); a setting turns the flipping off.
+- Revert: Settings → Viewer → "Use the built-in viewers" off, or `git revert` the M5 commits.
+
 ## 2026-11-28 — Undo only what cannot lose data
 - Choice: the journal holds renames, moves and trashings, each able to check that the world has not changed (item gone, old name reused) and to say so instead of guessing. Copies are not undone, because that would mean deleting. Batch rename goes through temporary names so a shift (1→2, 2→3) cannot collide, and rolls everything back if one step fails.
 - Why a list for the trash instead of a pane layout: the toolkit's list layer already gives navigation, trackball and shortcut help; a preview pane for the trash can follow when it proves wanted.

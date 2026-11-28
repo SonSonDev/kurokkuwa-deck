@@ -268,6 +268,7 @@ class App:
                 self.layers.remove(top)
                 if getattr(top, "after_close", None):
                     top.after_close()
+                self._reap_layers()                  # a dialog may have closed the layer below it (the editor after "Discard")
         elif action == "browser.sort":
             self.layers.append(self._sort_menu())
         elif action == "browser.layout":

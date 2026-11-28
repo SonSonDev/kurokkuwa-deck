@@ -16,6 +16,7 @@ from zettai_ui.views import MenuRow
 
 from . import opener, places as places_mod
 from .trash_screen import trash_layer
+from .text_editor import TextEditorLayer, can_edit
 from .viewers import viewer_for
 from .browser import OpenFile
 
@@ -23,7 +24,7 @@ from .browser import BrowserState
 from .search import ScanSource, kind_predicate, name_predicate
 
 HANDLED = frozenset({"browser.goto", "browser.search", "browser.filter", "browser.places", "browser.show_kind",
-                     "browser.open_with", "browser.trash_view"})
+                     "browser.open_with", "browser.trash_view", "browser.edit"})
 _PROBLEMS = {"missing": N_("This path does not exist"), "denied": N_("This folder cannot be opened")}
 
 
@@ -79,7 +80,7 @@ class NavController:
     def handle(self, action: str) -> bool:
         if action not in HANDLED:
             return False
-        getattr(self, "_" + action.split(".", 1)[1])()
+        getattr(self, "_" + ("edit_current" if action == "browser.edit" else action.split(".", 1)[1]))()
         return True
 
     # --- go to
@@ -139,10 +140,24 @@ class NavController:
 
         self.host.push(ActionListLayer(tr("Places"), "places", rows, on_action, lambda: tr("Enter goes there, E ejects a drive")))
 
+    def _edit_current(self) -> None:
+        cur = self.browser.current
+        if cur is None or cur.is_dir:
+            self.notify(tr("Choose a text file to edit"))
+            return
+        self._edit(cur.path)
+
     def _trash_view(self) -> None:
         if self.trash is None or self.store is None:
             return
         self.host.push(trash_layer(self.trash, self.store, self.host, self.notify, self.on_change))
+
+    def _edit(self, path: str) -> None:
+        problem = can_edit(path)
+        if problem:
+            self.notify(problem)
+            return
+        self.host.push(TextEditorLayer(path, self.host, self.notify, self.on_change))
 
     # --- type shortcuts
     _KINDS = (("image", N_("Pictures")), ("video", N_("Videos")), ("audio", N_("Music and sounds")), ("pdf", N_("PDF documents")),
@@ -168,7 +183,7 @@ class NavController:
     # --- opening
     def open_file(self, effect: OpenFile) -> None:
         if self.store is not None:
-            layer = viewer_for(effect.entry, self.browser.entries, self.store.get)
+            layer = viewer_for(effect.entry, self.browser.entries, self.store.get, self._edit)
             if layer is not None:
                 self.host.push(layer)
                 return

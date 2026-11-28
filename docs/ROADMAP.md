@@ -70,7 +70,10 @@ Done early so every later screen inherits the pane structure.
 - **Undo for the last move/rename/trash** (a small journal of reversible operations; copies are not undone, they are reported).
 - Settings: trash retention (never / after N days, applied only when the trash screen opens), confirm empty, undo depth.
 
-### M5 — Viewers
+### M5 — Viewers *(done, with gaps)*
+- **Delivered**: picture viewer (`viewing.py`, `image_viewer.py`: whole picture / fit the width / actual size, zoom, rotation, EXIF orientation, animated GIF, pictures of the folder as a slideshow in the list's order, neighbours loaded ahead, only the visible part scaled), PDF through `pdftoppm` (same viewer, pages flow into each other, fitted to the width), text and Markdown reader (`reading.py`, `text_viewer.py`: first 1 MiB, wrapped, headings, lists, quotes, code), small-file editor (`textbuffer.py`, `text_editor.py`: F4 or E from the reader, atomic save, keeps line endings, encoding and permissions, undo, asks before discarding). Settings group *Viewer* (built-in or system, first size, enlarge small pictures, smoothing, arrows at full size, wrap, pictures loaded ahead).
+- **Gaps**: no page strip for PDF, no PDF text search, no selection or copy in the editor, no horizontal paging when lines are not wrapped (Left/Right move by character), no media player (video and audio go to the system's application), Markdown tables and inline emphasis are shown as plain text. Real photo decoding speed on the CM4 is untested.
+- (Original plan below.)
 - **Image viewer**: fit / zoom / pan / rotate / next-previous in the folder / details panel / GIF; trackball pans when zoomed, flicks to the next picture at fit size, `Ctrl+wheel` zooms; preloading of the neighbours; EXIF orientation.
 - **Text and Markdown viewers** (first 1 MiB, wrapped, monospace; Markdown rendered headings/lists/code), **text editor** for small files (uses the text field, saved atomically).
 - **PDF**: pages rendered with `pdftoppm` in a worker, page by page, with a page strip on wide screens. **Media**: a hand-off to VLC at first; an in-app player (seek with the ball: coarse/fine speed, volume, resume position) is a candidate for its own app.

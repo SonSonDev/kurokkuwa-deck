@@ -56,6 +56,7 @@ class OpenAppTests(LayoutCase):
         self.app.nav.run_gio = lambda cmd: (0, GIO)
 
     def test_enter_on_a_file_opens_it_with_the_default_application(self):
+        self.app.settings_store.set("viewer.builtin", False)
         self.app.browser.focus_name("file01.txt")
         self.press("enter")
         self.assertEqual(self.started, [["xdg-open", str(self.home / "file01.txt")]])
