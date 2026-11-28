@@ -40,6 +40,7 @@ src/
     actions.py            explorer actions and contexts, on top of the common ones
     listing.py filekinds.py browser.py settings.py        pure logic and state
     fileops.py trash.py jobs.py   copy/move/rename/create/delete (conflicts asked, temp-name writes, verified), freedesktop trash, worker-thread jobs (pure)
+    navigation.py places.py search.py opener.py   go to / search / filter / places / type views, drives, the scanner, opening with applications
     preview.py explorer_view.py   the preview worker (text, pictures, folders) and the pane geometry + drawing of the explorer
     operations.py job_layers.py   the file actions (clipboard, paste, rename, trash…) and the progress / name-clash / report layers
     browser_screen.py     BrowserState -> view models -> skin

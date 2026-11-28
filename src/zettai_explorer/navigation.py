@@ -14,12 +14,14 @@ from zettai_ui.dialogs import TextInputLayer
 from zettai_ui.layers import CLOSE, ActionListLayer
 from zettai_ui.views import MenuRow
 
-from . import places as places_mod
+from . import opener, places as places_mod
+from .browser import OpenFile
 
 from .browser import BrowserState
-from .search import ScanSource, name_predicate
+from .search import ScanSource, kind_predicate, name_predicate
 
-HANDLED = frozenset({"browser.goto", "browser.search", "browser.filter", "browser.places"})
+HANDLED = frozenset({"browser.goto", "browser.search", "browser.filter", "browser.places", "browser.show_kind",
+                     "browser.open_with"})
 _PROBLEMS = {"missing": N_("This path does not exist"), "denied": N_("This folder cannot be opened")}
 
 
@@ -63,6 +65,8 @@ class NavController:
         self._active, self.host, self.notify = active, host, notify
         self.include_hidden = include_hidden
         self.runner = None   # how to run the eject commands (tests pass a fake)
+        self.spawn = opener._spawn   # how to start an application (tests pass a fake)
+        self.run_gio = opener._run
 
     @property
     def browser(self) -> BrowserState:
@@ -127,6 +131,55 @@ class NavController:
             return None
 
         self.host.push(ActionListLayer(tr("Places"), "places", rows, on_action, lambda: tr("Enter goes there, E ejects a drive")))
+
+    # --- type shortcuts
+    _KINDS = (("image", N_("Pictures")), ("video", N_("Videos")), ("audio", N_("Music and sounds")), ("pdf", N_("PDF documents")),
+              ("archive", N_("Archives")), ("text", N_("Text and code")), ("markdown", N_("Markdown notes")))
+
+    def _show_kind(self) -> None:
+        b = self.browser
+        root = Path(b.path)
+
+        def on_action(action: str, cursor: int) -> str | None:
+            if action == "nav.cancel":
+                return CLOSE
+            if action == "places.open":
+                kind, label = self._KINDS[cursor]
+                source = ScanSource([root], kind_predicate({kind}), include_hidden=self.include_hidden()).start()
+                b.show_results(tr("{kind} in “{name}”", kind=tr_var(label), name=root.name or "/"), source)
+                return CLOSE
+            return None
+
+        self.host.push(ActionListLayer(tr("Show every file of a type"), "places", lambda: [MenuRow(tr_var(label)) for _, label in self._KINDS],
+                                       on_action, lambda: tr("Searches “{name}” and the folders below it", name=root.name or "/")))
+
+    # --- opening
+    def open_file(self, effect: OpenFile) -> None:
+        problem = opener.open_default(effect.entry.path, self.spawn)
+        self.notify(tr("Opening “{name}”", name=effect.entry.name) if not problem else tr("Could not open: {reason}", reason=problem))
+
+    def _open_with(self) -> None:
+        b = self.browser
+        targets = [t for t in b.targets() if os.path.isfile(t)]
+        if not targets:
+            self.notify(tr("Choose a file to open"))
+            return
+        apps = opener.apps_for(targets[0], self.run_gio)
+        if not apps:
+            self.notify(tr("No application is registered for this type"))
+            return
+
+        def on_action(action: str, cursor: int) -> str | None:
+            if action == "nav.cancel":
+                return CLOSE
+            if action == "places.open":
+                problem = opener.open_with(apps[cursor], targets, self.spawn)
+                self.notify(tr("Opening with {app}", app=apps[cursor].name) if not problem else tr("Could not open: {reason}", reason=problem))
+                return CLOSE
+            return None
+
+        self.host.push(ActionListLayer(tr("Open with"), "places", lambda: [MenuRow(a.name, tr("default") if i == 0 else "") for i, a in enumerate(apps)],
+                                       on_action, lambda: os.path.basename(targets[0]) + (f" +{len(targets) - 1}" if len(targets) > 1 else "")))
 
     # --- search
     def _search(self) -> None:

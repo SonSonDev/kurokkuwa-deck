@@ -280,7 +280,7 @@ class App:
         elif action in HANDLED_ACTIONS:
             effect = self.browser.handle(action, self.viewport())
             if isinstance(effect, OpenFile):
-                self.toast(tr("Opening “{name}” is not available yet", name=effect.entry.name))
+                self.nav.open_file(effect)
             self._sync_browser_settings()
             if self.browser.notice:
                 self.toast(self.browser.notice)

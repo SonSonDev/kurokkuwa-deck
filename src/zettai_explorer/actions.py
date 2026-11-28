@@ -32,6 +32,7 @@ EXPLORER_ACTIONS: tuple[Action, ...] = (
     _a("browser.places", "Places and drives", "browser", "ctrl+p", "alt+home"),
     _a("places.open", "Go there", "places", "enter"),
     _a("places.eject", "Eject the drive", "places", "e"),
+    _a("browser.show_kind", "Show every file of a type", "browser", "ctrl+shift+k"),
     _a("browser.filter", "Filter this list", "browser", "ctrl+shift+f"),
     _a("browser.layout", "Next layout", "browser", "ctrl+shift+l"),
     _a("pane.switch", "Switch pane", "browser", "ctrl+tab"),

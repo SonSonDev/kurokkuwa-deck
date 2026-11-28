@@ -1,5 +1,10 @@
 # Decisions (newest first)
 
+## 2026-11-28 — Searches and type views are one thing: a results list
+- Choice: a search and "every picture" are the same mechanism, a `ScanSource` worker feeding a `Results` list that replaces the folder's listing in a pane. Everything that works on a list (selection, copy, preview, sorting, filter) works on it without special cases; Esc or going up leaves it. Drives come from the mount table and are ejected through `udisksctl`, falling back to `umount`; applications come from `gio mime`. Every outside command is injected so tests start nothing.
+- Why not an index database now: a scan is fast enough on a card for a first version; an index belongs with tags (M6).
+- Revert: `git revert` the M3 commits.
+
 ## 2026-11-28 — Wide layouts: panes as a first-class idea, options instead of one answer
 - Choice: the explorer's screen is a row of panes planned from the window's width in units (`panes.py`); every list or grid is drawn inside any rectangle (`itemview.draw_pane_items`) and chooses its columns from *its own* width, so the same code serves a full-width list, a narrow pane and the parent column. Geometry is computed once (`compute_panes`) and used by both the drawing and the paging logic. The preview is a separate pane kind drawn through a skin hook with a default built on the palette, fed by a worker thread (one worker, newest request wins, cache, a delay setting).
 - Four layouts are offered because I could not judge them without the device: single list, list + preview, three columns (the one I find best suited to a D-pad and a trackball) and two lists (for moving things around). `Automatic` is the default; Ctrl+Shift+L cycles through them so they can be tried in seconds. Pane proportions are a setting.
