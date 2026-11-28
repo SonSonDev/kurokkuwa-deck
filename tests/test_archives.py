@@ -244,7 +244,8 @@ class TarTests(Tmp):
         for mode, name in (("w:bz2", "a.tar.bz2"), ("w:xz", "a.tar.xz"), ("w", "a.tar")):
             with tarfile.open(self.r / name, mode) as t:
                 self._default_tar(t)
-            self.assertEqual(len(Archive(self.r / name).members), 2, name)
+            with Archive(self.r / name) as a:
+                self.assertEqual(len(a.members), 2, name)
         (self.r / "bad.tar.gz").write_bytes(b"garbage")
         with self.assertRaises(ArchiveError):
             Archive(self.r / "bad.tar.gz")

@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, replace
 
+from .filekinds import kind_of
 from .listing import Entry, Listing, ListingError, SortKey, SortSpec, list_dir, sort_entries
 from .search import matcher
 from zettai_core.i18n import N_, tr, tr_var
@@ -29,6 +30,14 @@ class Results:
     entries: tuple = ()
 
 
+@dataclass
+class ArchiveSite:
+    """The browser is looking inside an archive (read-only): `inner` is the folder shown, "" for the top."""
+    archive: object            # archives.Archive
+    file: str                  # the archive file on disk
+    inner: str = ""
+
+
 @dataclass(frozen=True)
 class OpenFile:
     """Effect: the user asked to open a file; the application decides how."""
@@ -50,6 +59,7 @@ class BrowserState:
         self._memory: dict[str, str] = {}  # folder -> name under the cursor when it was left
         self._anchor: int | None = None  # start of a Shift+arrow selection
         self._base: set[str] = set()
+        self.site: ArchiveSite | None = None  # when set, the list shows a folder inside this archive
         self.results: Results | None = None  # when set, the list shows these instead of the folder
         self.filter = ""                     # hides the entries whose name does not match (this folder or the results)
         self.filter_case = False
@@ -61,7 +71,9 @@ class BrowserState:
     @property
     def entries(self) -> tuple[Entry, ...]:
         if self._cache is None:
-            if self.results is not None:
+            if self.site is not None:
+                base = tuple(sort_entries(self._site_entries(), self.sort))
+            elif self.results is not None:
                 base = self.results.entries
             else:
                 base = self.listing.entries if isinstance(self.listing, Listing) else ()
@@ -73,6 +85,52 @@ class BrowserState:
 
     def _invalidate(self) -> None:
         self._cache = None
+
+    # --- inside an archive
+    def _site_entries(self) -> list[Entry]:
+        site = self.site
+        out = []
+        for m in site.archive.listdir(site.inner) or []:
+            name = m.name.rsplit("/", 1)[-1]
+            out.append(Entry(name, f"{site.file}!/{m.name}", m.is_dir, False, 0 if m.is_dir else m.size, m.mtime,
+                             "dir" if m.is_dir else kind_of(name)))
+        return out
+
+    def enter_archive(self, archive, file: str) -> None:
+        self.cancel_results()
+        self.results, self.filter = None, ""
+        if self.current:
+            self._memory[self.path] = self.current.name
+        self.site = ArchiveSite(archive, file)
+        self._show_site_top()
+
+    def _show_site_top(self, focus: str | None = None) -> None:
+        self._invalidate()
+        self.selected.clear()
+        self._anchor = None
+        self.cursor = self.top = 0
+        if focus:
+            self._place_cursor(focus)
+
+    def leave_archive(self) -> None:
+        site, self.site = self.site, None
+        if site is not None:
+            close = getattr(site.archive, "close", None)
+            if close:
+                close()
+        self._invalidate()
+        self.filter = ""
+        self.reload()
+        if site is not None:
+            self.focus_name(os.path.basename(site.file))
+
+    def crumbs_inside(self) -> tuple[str, ...]:
+        return (os.path.basename(self.site.file), *[p for p in self.site.inner.split("/") if p]) if self.site else ()
+
+    def _site_go(self, inner: str, focus: str | None = None) -> None:
+        self.site.inner = inner
+        self.filter = ""
+        self._show_site_top(focus)
 
     @property
     def error(self) -> str | None:
@@ -91,6 +149,10 @@ class BrowserState:
 
     def reload(self) -> None:
         keep = self.current.name if self.current else None
+        if self.site is not None:
+            self._invalidate()
+            self._place_cursor(keep)
+            return
         if self.results is not None:
             self.refresh_results()
             return
@@ -110,9 +172,14 @@ class BrowserState:
             self.notice = tr("Cannot open {name}: {reason}", name=os.path.basename(path) or path,
                              reason=tr_var(_REASONS.get(result.reason, result.reason)))
             return False
-        if self.current and self.results is None:
+        if self.current and self.results is None and self.site is None:
             self._memory[self.path] = self.current.name
         self.cancel_results()
+        if self.site is not None:
+            close = getattr(self.site.archive, "close", None)
+            if close:
+                close()
+            self.site = None
         self.results, self.filter = None, ""
         if record:
             self._back.append(self.path)
@@ -204,15 +271,28 @@ class BrowserState:
         if cur is None:
             return None
         if cur.is_dir:
-            self._go(cur.path)
+            if self.site is not None:
+                self._site_go(cur.path.split("!/", 1)[1])
+            else:
+                self._go(cur.path)
             return None
         return OpenFile(cur)
 
     def _open_dir_only(self) -> None:
         if self.current and self.current.is_dir:
-            self._go(self.current.path)
+            if self.site is not None:
+                self._site_go(self.current.path.split("!/", 1)[1])
+            else:
+                self._go(self.current.path)
 
     def go_parent(self) -> None:
+        if self.site is not None:
+            if self.site.inner:
+                inner = self.site.inner
+                self._site_go(inner.rpartition("/")[0], focus=inner.rsplit("/", 1)[-1])
+            else:
+                self.leave_archive()
+            return
         if self.results is not None:
             self.leave_results()
             return

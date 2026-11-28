@@ -155,6 +155,10 @@ REGISTRY.add(S(_E + "proportions", "choice", N_("Pane widths"),
                    C("balanced", N_("Balanced"), N_("The list and the preview share the width fairly.")),
                    C("wide_list", N_("Wide list"), N_("More room for names, sizes and dates.")),
                    C("wide_preview", N_("Wide preview"), N_("More room for pictures and text.")))))
+REGISTRY.add(S(_E + "archives", "choice", N_("Open archives"),
+               N_("What Enter does on a zip, tar or 7z file."), "browse", (
+                   C("browse", N_("Look inside"), N_("The archive opens like a read-only folder; Ctrl+E extracts it.")),
+                   C("system", N_("Use another program"), N_("The system's application opens it, as for any file.")))))
 REGISTRY.add(S(_E + "preview_images", "toggle", N_("Preview pictures"),
                N_("Shows a thumbnail of the selected picture; turn it off if scrolling feels slow with big photos."), True))
 REGISTRY.add(S(_E + "preview_delay", "number", N_("Preview delay"),
@@ -174,3 +178,6 @@ REGISTRY.add(S(_F + "trash_retention", "choice", N_("Clean the trash by itself")
 REGISTRY.add(S(_F + "undo_depth", "number", N_("Steps that can be undone"),
                N_("How many moves, renames and trashings Ctrl+Z can take back, most recent first."), 20,
                minimum=5, maximum=100, step=5, unit=N_("steps"), advanced=True))
+REGISTRY.add(S(_F + "archive_limit", "number", N_("Largest archive unpacked"),
+               N_("An archive that would unpack to more than this is refused, a protection against decompression bombs."), 4,
+               minimum=2, maximum=64, step=2, unit=N_("GB"), advanced=True))

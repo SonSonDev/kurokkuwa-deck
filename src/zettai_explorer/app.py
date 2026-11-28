@@ -15,6 +15,7 @@ from zettai_core.appearance import Appearance, load_appearance
 from zettai_core.i18n import detect_language, set_language, tr, tr_var, trn
 from zettai_core.keymap import Keymap, format_chord, load_keymap
 from zettai_core.keymap_editor import KeymapEditor
+from zettai_core.formatting import format_date, format_size
 from zettai_core.paths import app_config_dir, migrate_config, shared_cache_dir, shared_config_dir
 from zettai_ui.display import detect_ppi, hide_pointer
 from zettai_core.settings_store import SettingsStore
@@ -33,8 +34,9 @@ from . import operations
 from .browser import HANDLED_ACTIONS, BrowserState, OpenFile
 from .browser_screen import SORT_NAMES
 from .explorer_view import ParentColumn, PaneGeometry, compute_panes, draw_explorer
-from . import navigation, organisation
+from . import archive_actions, navigation, organisation
 from .library import Library, LibraryTooNew
+from .archive_actions import ArchiveController
 from .gallery_layer import GalleryServices
 from .navigation import NavController
 from .navigation import complete_path
@@ -93,6 +95,10 @@ class App:
         self._thumb_cache: ThumbCache | None = None
         self._thumb_worker: ThumbWorker | None = None
         self.nav.gallery_services = self._gallery_services
+        self.arch = ArchiveController(lambda: self.browser, self.files, self.settings_store, self, self.toast, self.cache_dir,
+                                      lambda: [b.reload() for b in self.browsers])
+        self.nav.archives = self.arch
+        self.arch.open_after = lambda entry, entries: self.nav.open_file(OpenFile(entry), entries)
         self.nav.run_other = lambda action: self.org.handle(action)
         self.nav.excluder = self.library.excluder
         self.nav.tag_results = lambda tag: self.org.show_paths(tr("Tag “{name}”", name=tag), self.library.paths_with(tag))
@@ -208,6 +214,9 @@ class App:
         if cur is None:
             self._pv_target = None
             return PreviewView("empty")
+        if self.browser.site is not None:                  # inside an archive: the facts we have, nothing is unpacked for a preview
+            info = ((tr("Size"), format_size(cur.size)),) if not cur.is_dir else ()
+            return PreviewView("info", cur.name, format_date(cur.mtime) if cur.mtime else "", info, (), None, tr("Inside an archive: Enter opens it, Ctrl+E extracts"))
         now = time.monotonic()
         if self._pv_target is None or self._pv_target[0] != cur.path:
             self._pv_target = (cur.path, now)
@@ -329,7 +338,7 @@ class App:
                 self.active = 1 - self.active
             else:
                 self.toast(tr("Show two lists to use this (Settings → Explorer → Layout)"))
-        elif self.files.handle(action) or self.nav.handle(action) or self.org.handle(action):
+        elif self.files.handle(action) or self.nav.handle(action) or self.org.handle(action) or self.arch.handle(action):
             pass
         elif action in HANDLED_ACTIONS:
             effect = self.browser.handle(action, self.viewport())
@@ -372,7 +381,7 @@ class App:
         items = []
         for action in self.keymap.actions.values():
             if action.context == "browser" and (action.id in HANDLED_ACTIONS or action.id in operations.HANDLED
-                                                or action.id in navigation.HANDLED or action.id in organisation.HANDLED
+                                                or action.id in navigation.HANDLED or action.id in organisation.HANDLED or action.id in archive_actions.HANDLED
                                                 or action.id in ("browser.sort", "browser.layout", "pane.switch")):
                 keys = self.keymap.keys_for(action.id)
                 items.append(MenuItem(action.title, format_chord(keys[0]) if keys else "",

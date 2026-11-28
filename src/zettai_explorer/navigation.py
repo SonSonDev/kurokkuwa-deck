@@ -15,6 +15,7 @@ from zettai_ui.layers import CLOSE, ActionListLayer
 from zettai_ui.views import MenuRow
 
 from . import opener, places as places_mod
+from .archives import archive_kind
 from .gallery_layer import GalleryLayer, GalleryServices
 from .trash_screen import trash_layer
 from .text_editor import TextEditorLayer, can_edit
@@ -71,6 +72,7 @@ class NavController:
         self.trash, self.store, self.on_change = trash, store, on_change
         self.include_hidden = include_hidden
         self.runner = None   # how to run the eject commands (tests pass a fake)
+        self.archives = None                    # the archive controller (the application sets it)
         self.gallery_services: Callable[[], GalleryServices] | None = None   # the application builds what the picture wall needs
         self.run_other: Callable[[str], bool] = lambda action: False   # the application sets it: lets a place run an action of another controller
         self.excluder: Callable[[], Callable[[str], bool]] = lambda: (lambda path: False)   # a snapshot test, safe in a worker thread
@@ -197,9 +199,15 @@ class NavController:
                                        on_action, lambda: tr("Searches “{name}” and the folders below it", name=root.name or "/")))
 
     # --- opening
-    def open_file(self, effect: OpenFile) -> None:
+    def open_file(self, effect: OpenFile, entries=None) -> None:
+        if entries is None and self.browser.site is not None:                 # a file inside an archive: unpack it, then open that copy
+            self.archives.open_member(effect.entry)
+            return
+        if entries is None and archive_kind(effect.entry.name) and self.store is not None and self.store.get("explorer.archives") == "browse":
+            self.archives.open_archive(effect.entry.path)
+            return
         if self.store is not None:
-            layer = viewer_for(effect.entry, self.browser.entries, self.store.get, self._edit)
+            layer = viewer_for(effect.entry, self.browser.entries if entries is None else entries, self.store.get, self._edit)
             if layer is not None:
                 self.host.push(layer)
                 return

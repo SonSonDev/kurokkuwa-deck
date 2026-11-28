@@ -62,6 +62,9 @@ Enter on a picture opens the **picture viewer** over the folder's pictures: arro
 ## Picture wall (`done`)
 Ctrl+G shows every picture in the folder and below as a wall of thumbnails, newest first, divided into days (G: months, folders, or none). Arrows move, Space selects, Enter opens the picture in the viewer, + and - change the thumbnail size, `[` and `]` jump between sections, Ctrl+D marks a favourite, Alt+T tags, F5 and F6 copy or move to a folder. Thumbnails are saved in a cache so the second visit is instant; Settings → Gallery sets its size limit and can empty it.
 
+## Archives (`done`)
+Enter on a zip, tar (gz, bz2, xz) or 7z file opens it like a folder you cannot change; every layout works, and Enter on a file inside unpacks a temporary copy and opens it. **Ctrl+E** extracts an archive next to itself into a new folder named after it, or, from inside, the selected items. Password-protected archives are reported, not guessed; archives that look like decompression bombs or try to write outside their folder are refused. Settings: whether Enter looks inside or uses another program, and the largest size an archive may unpack to.
+
 ## L — Launcher (`zettai_launcher`, `done`, replaces the single-file launcher)
 - Same job as before: the home screen of the labwc session; apps start in their own process group, stay in the background (limit 2/3/4/6/8, default 4; the least recent is closed), are followed through `wlrctl`; Ctrl+O (compositor) returns home; launcher-kill and launcher-home keep working (`launcher-running.json`, `launcher-main.pid`, USR1).
 - Built on the toolkit: shared skin and size (same files as every Zettai app), remappable keys (`~/.config/zettai-launcher/keymap.json`), contextual help (`?`), Appearance menu (Ctrl+T), skin-specific home layouts (matrix / menu / clock panel + big type).

@@ -1,5 +1,11 @@
 # Decisions (newest first)
 
+## 2026-11-28 — Archives: a read-only folder, extraction treated as hostile input
+- Choice: the browser gets an optional "site" (archive, inner folder); its entries come from the archive's listing, and the real path stays the folder holding the archive, so everything that depends on the real path keeps working. File operations that would write are refused with a message instead of being half-supported. The archive is read in a job (a large tar.gz takes time) and members open through a temporary copy that is cleaned after a day.
+- Extraction assumes the archive is hostile: unsafe names dropped, no writing through links, no links or devices created, limits checked before and while writing, space checked first, a `.part` folder renamed at the end. These are tested with crafted archives (traversal, absolute names, symlinks, devices, a bomb, a header that lies about sizes, encryption).
+- Passwords are never guessed or asked: the archive is reported as protected (asking for one is a possible later feature).
+- Revert: Settings → Explorer → Open archives → "Use another program", or `git revert` the M8 commits.
+
 ## 2026-11-28 — The picture wall: a layer over a live scan, thumbnails cached by content identity
 - Choice: the wall is a layer (like the viewer) fed by the same live scanner as the search, so pictures appear while it works. Sections and rows are computed by a pure model (`Layout`) that also answers "what is above this tile" across section headers. Thumbnails are stored as small JPEG files named by a hash of path, modification time, size and size bucket: an edited picture gets a new one, nothing needs invalidating, and the folder is trimmed oldest first. The worker asks for the screen first, then three rows ahead and two behind. JPEGs are decoded at reduced size (Pillow `draft`), the main saving on the CM4.
 - The cache keeps the aspect ratio and the tile crops at draw time, so switching between square and whole pictures costs no new thumbnails.

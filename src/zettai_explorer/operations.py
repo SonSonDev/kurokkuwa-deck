@@ -81,6 +81,9 @@ class FileController:
     def handle(self, action: str) -> bool:
         if action not in HANDLED:
             return False
+        if self.browser.site is not None and action != "file.undo":
+            self.notify(tr("Archives are read-only: Ctrl+E extracts"))
+            return True
         getattr(self, "_" + action.split(".", 1)[1])()
         return True
 

@@ -97,7 +97,10 @@ Done early so every later screen inherits the pane structure.
 - Settings: thumbnail size, grouping (day / month), cache size, layout.
 - Try on the device: scrolling smoothness with thousands of pictures, cache size.
 
-### M8 — Archives
+### M8 — Archives *(done, with gaps)*
+- **Delivered**: `archives.py` (zip and tar through the standard library, 7z through the `7z` program; listing with the folders the paths imply; extraction into a hidden `.part` folder renamed at the end, removed on failure or cancel), the explorer browses an archive as a read-only folder (Enter, columns and every layout work, sorting and filter too; Left or Esc goes up and out), opening a file from inside unpacks a temporary copy (cleaned after a day) and uses the usual viewer, Ctrl+E extracts an archive next to itself into a new folder named after it (never over an existing one) or, from inside, the selected items. **Protection, all tested**: names that are absolute, contain `..`, a NUL or a drive letter are left out and counted; nothing is written through a link; links, devices and other special members are skipped; limits on member count, total size (setting) and compression ratio are checked before writing; a member may not outgrow its declared size while being written; free space is checked first; encrypted archives (zip, 7z, even 7z with encrypted names) are reported, never guessed at. Settings: Open archives (look inside / another program), Largest archive unpacked.
+- **Gaps**: no preview inside an archive (the facts only); no creating tar or 7z (zip exists since M4); no `.rar`; a big `.tar.gz` is read by decompressing it, which is slow to open and to open files from; 7z extraction is checked after the fact (links removed, size verified) rather than member by member.
+- (Original plan below.)
 Browse `.zip` / `.7z` / `.tar.*` like read-only folders (columns work here too), extract to a new folder next to the archive, zip the selection; `zipfile`/`tarfile` from the standard library and `7z` for the rest; password-protected archives reported, not guessed; zip-bomb and path-traversal protection on extraction (tested).
 
 ### M9 — Editing

@@ -93,7 +93,7 @@ def draw_explorer(p: Painter, geoms: list[PaneGeometry], browsers: list[BrowserS
     b = browsers[active]
     n_sel = len(b.selected)
     meta = trn("{n} item", "{n} items", len(b.entries)) + (("  ·  " + tr("{n} selected", n=n_sel)) if n_sel else "")
-    crumbs = crumbs_of(b.path)
+    crumbs = crumbs_of(b.path) + b.crumbs_inside()
     if b.results is not None:
         src = b.results.source
         state = tr("searching…") if src.running else tr("limit reached, refine the search") if getattr(src, "truncated", False) else ""
