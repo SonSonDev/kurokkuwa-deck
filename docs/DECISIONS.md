@@ -1,5 +1,11 @@
 # Decisions (newest first)
 
+## 2026-11-28 — The picture wall: a layer over a live scan, thumbnails cached by content identity
+- Choice: the wall is a layer (like the viewer) fed by the same live scanner as the search, so pictures appear while it works. Sections and rows are computed by a pure model (`Layout`) that also answers "what is above this tile" across section headers. Thumbnails are stored as small JPEG files named by a hash of path, modification time, size and size bucket: an edited picture gets a new one, nothing needs invalidating, and the folder is trimmed oldest first. The worker asks for the screen first, then three rows ahead and two behind. JPEGs are decoded at reduced size (Pillow `draft`), the main saving on the CM4.
+- The cache keeps the aspect ratio and the tile crops at draw time, so switching between square and whole pictures costs no new thumbnails.
+- Not done on purpose: an always-on index. A scan per opening is simple and always right; it can be added if the wait proves annoying.
+- Revert: `git revert` the M7 commits; the cache folder can be deleted at any time.
+
 ## 2026-11-28 — Favourites and tags: SQLite with migrations, keyed by path
 - Choice: one SQLite file (standard library), keyed by absolute path, with numbered migrations run each in a transaction and a refusal (not an upgrade) for a file written by a newer version. The explorer updates the keys when it renames or moves, so the data follows files it touches; files changed by other programs lose their tags, which "forget missing items" tidies. Trashing keeps the data (so a restore brings the tags back); a permanent delete forgets it.
 - Why not extended attributes: they do not survive FAT/exFAT cards, which are the usual home of photos on this device. Why not a file id: not stable across volumes either.

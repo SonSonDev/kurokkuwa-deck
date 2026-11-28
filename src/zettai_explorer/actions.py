@@ -15,6 +15,7 @@ CONTEXTS: dict[str, Context] = {
     "places": Context("list", "Places"),
     "trash": Context("list", "Trash"),
     "dupes": Context("list", "Duplicates"),
+    "gallery": Context("list", "Picture wall"),
 }
 
 EXPLORER_ACTIONS: tuple[Action, ...] = (
@@ -54,6 +55,19 @@ EXPLORER_ACTIONS: tuple[Action, ...] = (
     _a("dupes.open", "Choose the copy to keep", "dupes", "enter"),
     _a("dupes.keep_oldest", "Keep the oldest copy", "dupes", "o"),
     _a("dupes.keep_newest", "Keep the newest copy", "dupes", "n"),
+    _a("browser.gallery", "Picture wall", "browser", "ctrl+g"),
+    _a("gallery.open", "Open the picture", "gallery", "enter"),
+    _a("gallery.select", "Select", "gallery", "space"),
+    _a("gallery.select_all", "Select all", "gallery", "ctrl+a"),
+    _a("gallery.group", "Change the grouping", "gallery", "g"),
+    _a("gallery.bigger", "Bigger thumbnails", "gallery", "=", "+"),
+    _a("gallery.smaller", "Smaller thumbnails", "gallery", "-"),
+    _a("gallery.next_section", "Next section", "gallery", "]"),
+    _a("gallery.prev_section", "Previous section", "gallery", "["),
+    _a("gallery.favourite", "Favourite", "gallery", "ctrl+d"),
+    _a("gallery.tag", "Tags", "gallery", "alt+t"),
+    _a("gallery.copy_to", "Copy to…", "gallery", "f5"),
+    _a("gallery.move_to", "Move to…", "gallery", "f6"),
     _a("browser.filter", "Filter this list", "browser", "ctrl+shift+f"),
     _a("browser.layout", "Next layout", "browser", "ctrl+shift+l"),
     _a("pane.switch", "Switch pane", "browser", "ctrl+tab"),

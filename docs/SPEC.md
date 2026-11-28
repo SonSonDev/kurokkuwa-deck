@@ -59,6 +59,9 @@ Enter on a picture opens the **picture viewer** over the folder's pictures: arro
 ## Organisation (`done`)
 **Favourites** (Ctrl+D; Alt+F shows them, also in Places), **tags** (Alt+T: `holiday -draft`; Alt+G lists the tags; `#holiday` in the search), **folders left out** of searches and duplicate scans (Alt+X in a folder; "Folders left out" in the actions menu restores them), **duplicates** (Ctrl+Shift+U: scans the folder and below, then one group at a time: keep a chosen copy, or the oldest or newest; the rest goes to the trash and can be undone). The data lives in one small database file and follows the files when they are renamed or moved from the explorer; "Export" and "Import" in the actions menu make a backup as JSON.
 
+## Picture wall (`done`)
+Ctrl+G shows every picture in the folder and below as a wall of thumbnails, newest first, divided into days (G: months, folders, or none). Arrows move, Space selects, Enter opens the picture in the viewer, + and - change the thumbnail size, `[` and `]` jump between sections, Ctrl+D marks a favourite, Alt+T tags, F5 and F6 copy or move to a folder. Thumbnails are saved in a cache so the second visit is instant; Settings → Gallery sets its size limit and can empty it.
+
 ## L — Launcher (`zettai_launcher`, `done`, replaces the single-file launcher)
 - Same job as before: the home screen of the labwc session; apps start in their own process group, stay in the background (limit 2/3/4/6/8, default 4; the least recent is closed), are followed through `wlrctl`; Ctrl+O (compositor) returns home; launcher-kill and launcher-home keep working (`launcher-running.json`, `launcher-main.pid`, USR1).
 - Built on the toolkit: shared skin and size (same files as every Zettai app), remappable keys (`~/.config/zettai-launcher/keymap.json`), contextual help (`?`), Appearance menu (Ctrl+T), skin-specific home layouts (matrix / menu / clock panel + big type).

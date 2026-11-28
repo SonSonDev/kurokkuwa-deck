@@ -10,6 +10,11 @@ def shared_config_dir() -> Path:
     return _root() / "zettai"
 
 
+def shared_cache_dir() -> Path:
+    """Disposable data shared by the Zettai apps (thumbnails): `$XDG_CACHE_HOME/zettai` or `~/.cache/zettai`."""
+    return Path(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")) / "zettai"
+
+
 def app_config_dir(app_name: str) -> Path:
     """Settings of one app: `~/.config/<app_name>`."""
     return _root() / app_name

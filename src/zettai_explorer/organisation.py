@@ -47,7 +47,9 @@ class OrganisationController:
 
     # --- favourites
     def _file_favourite(self) -> None:
-        targets = self.browser.targets()
+        self.favourite(self.browser.targets())
+
+    def favourite(self, targets: list[str]) -> None:
         if not targets:
             return
         make = not all(self.library.is_favourite(t) for t in targets)
@@ -67,7 +69,9 @@ class OrganisationController:
 
     # --- tags
     def _file_tag(self) -> None:
-        targets = self.browser.targets()
+        self.tag_dialog(self.browser.targets())
+
+    def tag_dialog(self, targets: list[str]) -> None:
         if not targets:
             return
         current = sorted({t for p in targets for t in self.library.tags_of(p)}, key=str.lower)

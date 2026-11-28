@@ -12,10 +12,10 @@ from pathlib import Path
 import pygame
 
 from zettai_core.appearance import Appearance, load_appearance
-from zettai_core.i18n import detect_language, set_language, tr, tr_var
+from zettai_core.i18n import detect_language, set_language, tr, tr_var, trn
 from zettai_core.keymap import Keymap, format_chord, load_keymap
 from zettai_core.keymap_editor import KeymapEditor
-from zettai_core.paths import app_config_dir, migrate_config, shared_config_dir
+from zettai_core.paths import app_config_dir, migrate_config, shared_cache_dir, shared_config_dir
 from zettai_ui.display import detect_ppi, hide_pointer
 from zettai_core.settings_store import SettingsStore
 from zettai_ui.input import chord_from_event, held_modifiers, wheel_chord
@@ -35,7 +35,10 @@ from .browser_screen import SORT_NAMES
 from .explorer_view import ParentColumn, PaneGeometry, compute_panes, draw_explorer
 from . import navigation, organisation
 from .library import Library, LibraryTooNew
+from .gallery_layer import GalleryServices
 from .navigation import NavController
+from .navigation import complete_path
+from .thumbs import ThumbCache, ThumbWorker
 from .organisation import OrganisationController, tag_note
 from .preview import PreviewLimits, PreviewManager
 from .listing import SortKey, SortSpec
@@ -50,12 +53,13 @@ SCALE_STEP = 0.1
 class App:
     def __init__(self, screen: pygame.Surface, *, start_dir: str, cfg_dir: Path | None = None,
                  shared_dir: Path | None = None, ppi: float | None = None, use_default_keys: bool = False,
-                 trash: Trash | None = None):
+                 trash: Trash | None = None, cache_dir: Path | None = None):
         self.screen = screen
         if cfg_dir is None:
             migrate_config("zettai-explorer-pi", APP_NAME)  # the app used to carry the name of the repository
         self.cfg_dir = cfg_dir or app_config_dir(APP_NAME)
         self.shared_dir = shared_dir or shared_config_dir()
+        self.cache_dir = cache_dir or (shared_dir / "cache" if shared_dir else shared_cache_dir())
         self.ppi = ppi if ppi else detect_ppi()
         self.settings = load_settings(self.cfg_dir / "settings.json")
         self.appearance: Appearance = load_appearance(self.shared_dir / "appearance.json")
@@ -86,6 +90,9 @@ class App:
                                           lambda: self.shared_dir / "library-export.json")
         self.nav = NavController(lambda: self.browser, self, self.toast, lambda: self.browser.show_hidden,
                                  self.trash, self.settings_store, lambda: [b.reload() for b in self.browsers])
+        self._thumb_cache: ThumbCache | None = None
+        self._thumb_worker: ThumbWorker | None = None
+        self.nav.gallery_services = self._gallery_services
         self.nav.run_other = lambda action: self.org.handle(action)
         self.nav.excluder = self.library.excluder
         self.nav.tag_results = lambda tag: self.org.show_paths(tr("Tag “{name}”", name=tag), self.library.paths_with(tag))
@@ -141,6 +148,24 @@ class App:
     @property
     def context(self) -> str:
         return self.layers[-1].context if self.layers else "browser"
+
+    # --- thumbnails and the picture wall
+    def thumbs_cache(self) -> ThumbCache:
+        limit = self.settings_store.get("gallery.cache_size") * 1024 * 1024
+        if self._thumb_cache is None:
+            self._thumb_cache = ThumbCache(self.cache_dir / "thumbs", limit)
+        self._thumb_cache.max_bytes = limit
+        return self._thumb_cache
+
+    def thumb_worker(self) -> ThumbWorker:
+        if self._thumb_worker is None:
+            self._thumb_worker = ThumbWorker(self.thumbs_cache())
+        return self._thumb_worker
+
+    def _gallery_services(self) -> GalleryServices:
+        return GalleryServices(self.settings_store.get, self.settings_store.set, self.toast, self, self.thumb_worker(),
+                               self.library.is_favourite, self.org.favourite, self.org.tag_dialog, self.files.transfer_to,
+                               lambda text: complete_path(text, self.browser.path, self.browser.show_hidden))
 
     # --- panes
     @property
@@ -319,7 +344,9 @@ class App:
             self.toast(tr("{action}: not available yet", action=label))
 
     def _settings_action(self, action: str) -> None:
-        if action == "trackball.test":
+        if action == "gallery.clear_cache":
+            self.toast(trn("{n} thumbnail deleted", "{n} thumbnails deleted", self.thumbs_cache().clear()))
+        elif action == "trackball.test":
             self.layers.append(trackball_test_layer(self.ball))
 
     # --- LayerHost (what the file controller needs to show dialogs)
@@ -419,6 +446,8 @@ class App:
         finally:
             self.ball.stop()
             self.preview.stop()
+            if self._thumb_worker:
+                self._thumb_worker.stop()
 
     def _loop(self, clock: pygame.time.Clock) -> None:
         while self.running:

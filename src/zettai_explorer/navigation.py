@@ -15,6 +15,7 @@ from zettai_ui.layers import CLOSE, ActionListLayer
 from zettai_ui.views import MenuRow
 
 from . import opener, places as places_mod
+from .gallery_layer import GalleryLayer, GalleryServices
 from .trash_screen import trash_layer
 from .text_editor import TextEditorLayer, can_edit
 from .viewers import viewer_for
@@ -24,7 +25,7 @@ from .browser import BrowserState
 from .search import ScanSource, kind_predicate, name_predicate
 
 HANDLED = frozenset({"browser.goto", "browser.search", "browser.filter", "browser.places", "browser.show_kind",
-                     "browser.open_with", "browser.trash_view", "browser.edit"})
+                     "browser.open_with", "browser.trash_view", "browser.edit", "browser.gallery"})
 _PROBLEMS = {"missing": N_("This path does not exist"), "denied": N_("This folder cannot be opened")}
 
 
@@ -70,6 +71,7 @@ class NavController:
         self.trash, self.store, self.on_change = trash, store, on_change
         self.include_hidden = include_hidden
         self.runner = None   # how to run the eject commands (tests pass a fake)
+        self.gallery_services: Callable[[], GalleryServices] | None = None   # the application builds what the picture wall needs
         self.run_other: Callable[[str], bool] = lambda action: False   # the application sets it: lets a place run an action of another controller
         self.excluder: Callable[[], Callable[[str], bool]] = lambda: (lambda path: False)   # a snapshot test, safe in a worker thread
         self.tag_results: Callable[[str], None] | None = None           # (tag) -> shows what carries it
@@ -152,6 +154,14 @@ class NavController:
             self.notify(tr("Choose a text file to edit"))
             return
         self._edit(cur.path)
+
+    def _gallery(self) -> None:
+        if self.gallery_services is None:
+            return
+        root = Path(self.browser.path)
+        source = ScanSource([root], kind_predicate({"image"}), include_hidden=self.include_hidden(), is_excluded=self.excluder(),
+                            max_results=20000).start()
+        self.host.push(GalleryLayer(tr("Pictures in “{name}”", name=root.name or "/"), source, self.gallery_services(), str(root)))
 
     def _trash_view(self) -> None:
         if self.trash is None or self.store is None:

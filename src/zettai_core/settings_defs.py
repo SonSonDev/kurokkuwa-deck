@@ -80,6 +80,30 @@ REGISTRY.add(S(_V + "preload", "number", N_("Pictures loaded ahead"),
                N_("Neighbouring pictures prepared in the background so the next one appears at once."), 1,
                minimum=0, maximum=4, step=1, unit=N_("pictures"), advanced=True))
 
+REGISTRY.group(Group("gallery", N_("Gallery"), N_("The picture wall: thumbnails of every picture below a folder, by date or folder."), order=19))
+
+_G = "gallery."
+REGISTRY.add(S(_G + "size", "choice", N_("Thumbnail size"),
+               N_("How big the pictures are on the wall; + and - change it while looking."), "medium", (
+                   C("small", N_("Small"), N_("Many pictures at once, little detail.")),
+                   C("medium", N_("Medium"), N_("A balance for the 5-inch screen.")),
+                   C("large", N_("Large"), N_("Fewer, bigger pictures.")))))
+REGISTRY.add(S(_G + "grouping", "choice", N_("Group by"),
+               N_("How the wall is divided into sections; G changes it while looking."), "day", (
+                   C("day", N_("Day"), N_("One section per day, newest first.")),
+                   C("month", N_("Month"), N_("One section per month, newest first.")),
+                   C("folder", N_("Folder"), N_("One section per folder, by name.")),
+                   C("none", N_("No sections"), N_("One continuous wall, newest first.")))))
+REGISTRY.add(S(_G + "shape", "choice", N_("Thumbnail shape"),
+               N_("Whether a thumbnail is cropped to a square or shows the whole picture."), "square", (
+                   C("square", N_("Square"), N_("Tidy rows; the edges of a picture may be cut.")),
+                   C("whole", N_("Whole picture"), N_("Nothing is cut; the tile keeps the picture's proportions.")))))
+REGISTRY.add(S(_G + "clear_cache", "action", N_("Clear the thumbnail cache"),
+               N_("Deletes the saved thumbnails; they are made again when needed."), action="gallery.clear_cache"))
+REGISTRY.add(S(_G + "cache_size", "number", N_("Cache size limit"),
+               N_("The oldest thumbnails are deleted when the cache grows beyond this."), 200,
+               minimum=50, maximum=2000, step=50, unit=N_("MB"), advanced=True))
+
 REGISTRY.group(Group("organisation", N_("Organisation"), N_("Favourites, tags and the search for duplicate files."), order=18))
 
 _O = "organisation."

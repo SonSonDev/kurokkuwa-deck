@@ -129,7 +129,7 @@ class FileController:
     def _move_other(self) -> None:
         self._to_other("move")
 
-    def _transfer(self, kind: str, sources: list[Path], dest: Path, *, from_clipboard: bool) -> None:
+    def _transfer(self, kind: str, sources: list[Path], dest: Path, *, from_clipboard: bool, then=lambda result: None) -> None:
         if self._busy_notice():
             return
         policy, verify = self.store.get("files.on_conflict"), self.store.get("files.verify")
@@ -144,15 +144,16 @@ class FileController:
             return Transfer(kind, sources, dest, ask=ask, progress=ctx.progress, cancel=ctx.cancel, verify=verify).run()
 
         title = tr("Moving") if kind == "move" else tr("Copying")
-        self._start(title, work, lambda res: self._after_transfer(kind, res, dest, from_clipboard))
+        self._start(title, work, lambda res: self._after_transfer(kind, res, dest, from_clipboard, then))
 
-    def _after_transfer(self, kind: str, res: OpResult, dest: Path, from_clipboard: bool = True) -> None:
+    def _after_transfer(self, kind: str, res: OpResult, dest: Path, from_clipboard: bool = True, then=lambda result: None) -> None:
         for b in self._get_all():
             b.reload()
             if Path(b.path) == dest:
                 b.select_paths(str(d) for _, d in res.done if Path(d).parent == dest)
         if kind == "move" and res.ok and from_clipboard:
             self.clipboard = Clipboard()
+        then(res)
         if kind == "move" and res.done:
             self._follow([(s, d) for s, d in res.done])
             self._remember(Step("move", trn("{n} item", "{n} items", len(res.done)), tuple(res.done)))
@@ -369,6 +370,10 @@ class FileController:
                                         cancel_index=1, default=0))
         else:
             self._do_trash(targets)
+
+    def transfer_to(self, kind: str, sources: list[str], dest: str, then=lambda result: None) -> None:
+        """Copy or move paths into a folder (conflicts, progress, verification as usual); `then(result)` runs at the end."""
+        self._transfer(kind, [Path(s) for s in sources], Path(dest), from_clipboard=False, then=then)
 
     def run_job(self, title: str, work, on_done) -> None:
         """Run `work(ctx) -> OpResult` in the background with the usual progress and cancel; `on_done(result)` after."""

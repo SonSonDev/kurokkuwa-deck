@@ -20,7 +20,7 @@ from .metrics import scroll_to
 from .painter import Painter
 from .views import HelpRow
 
-HANDLED_SETTING_ACTIONS = frozenset({"trackball.test"})  # action rows the apps know how to run
+HANDLED_SETTING_ACTIONS = frozenset({"trackball.test", "gallery.clear_cache"})  # action rows the apps know how to run
 
 
 def value_text(s: Setting, value) -> str:

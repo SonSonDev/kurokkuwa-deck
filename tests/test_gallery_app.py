@@ -1,0 +1,195 @@
+import os
+import sys
+import time
+import unittest
+from pathlib import Path
+
+os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+import pygame
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_layouts import LayoutCase
+from zettai_explorer.gallery_layer import GalleryLayer
+from zettai_explorer.image_viewer import ImageViewerLayer
+from zettai_ui.skin import skin_class, skin_keys
+
+
+class GalleryCase(LayoutCase):
+    def setUp(self):
+        super().setUp()
+        for d in ("alpha", "beta"):
+            for i in range(3):
+                Image.new("RGB", (120 + 10 * i, 80), (40 * i, 100, 200)).save(self.home / d / f"{d}{i}.png")
+        for i, (name, day) in enumerate((("old.png", 1), ("new.png", 9))):
+            Image.new("RGB", (60, 60), (9, 9, 9)).save(self.home / name)
+            t = time.mktime((2026, 3, day, 12, 0, 0, 0, 0, -1))
+            os.utime(self.home / name, (t, t))
+        self.app.browser.reload()
+
+    def open_gallery(self):
+        self.press("ctrl+g")
+        g = self.app.layers[-1]
+        self.assertIsInstance(g, GalleryLayer)
+        g.source.wait()
+        self.settle(g)
+        return g
+
+    def settle(self, g):
+        for _ in range(100):
+            self.app.draw()
+            if not self.app.thumb_worker().pending():
+                break
+            self.app.thumb_worker().wait_idle(0.1)
+        self.app.draw()
+
+
+class GalleryTests(GalleryCase):
+    def test_every_picture_below_the_folder_appears_newest_first(self):
+        g = self.open_gallery()
+        self.assertEqual(len(g.layout), 8)
+        first = g.layout.flat[0]
+        self.assertEqual(first.name in ("new.png",) or first.mtime >= g.layout.flat[-1].mtime, True)
+        self.assertEqual(g.layout.flat[-1].name, "old.png")
+
+    def test_grouping_cycles_and_is_saved(self):
+        g = self.open_gallery()
+        titles = lambda: [s.title for s in g.layout.sections]
+        self.assertIn("2026-03-09", titles())
+        self.press("g")
+        self.settle(g)
+        self.assertIn("2026-03", titles())
+        self.press("g")
+        self.settle(g)
+        self.assertIn("alpha", titles())
+        self.press("g")
+        self.settle(g)
+        self.assertEqual(titles(), [""])
+        self.press("g")
+        self.assertEqual(self.app.settings_store.get("gallery.grouping"), "day")
+
+    def test_moving_selecting_and_sections(self):
+        g = self.open_gallery()
+        self.press("g")                                                   # by month: 2 sections
+        self.settle(g)
+        self.press("right", "right")
+        self.assertEqual(g.cursor, 2)
+        self.press("]")
+        self.assertEqual(g.layout.section_of(g.cursor), 1)
+        self.press("[")
+        self.assertEqual(g.cursor, g.layout.section_start(g.cursor, 0))
+        self.press("space")
+        self.assertEqual(len(g.selected), 1)
+        self.press("ctrl+a")
+        self.assertEqual(len(g.selected), 8)
+        self.press("escape")
+        self.assertEqual(g.selected, set())
+        self.press("escape")
+        self.assertEqual(self.app.layers, [])
+
+    def test_thumbnails_are_made_and_cached(self):
+        g = self.open_gallery()
+        worker = self.app.thumb_worker()
+        self.assertIsNotNone(worker.get(g.layout.flat[0].path))
+        self.assertGreater(self.app.thumbs_cache().size(), 0)
+        self.assertTrue((self.app.cache_dir / "thumbs").is_dir())
+
+    def test_enter_opens_the_viewer_and_the_cursor_follows_it_back(self):
+        g = self.open_gallery()
+        self.press("enter")
+        v = self.app.layers[-1]
+        self.assertIsInstance(v, ImageViewerLayer)
+        self.addCleanup(v.loader.stop)
+        self.assertEqual(v.source.count, 8)
+        v.loader.wait_idle()
+        self.press("pagedown", "pagedown")
+        self.press("escape")
+        self.assertIs(self.app.layers[-1], g)
+        self.assertEqual(g.cursor, 2)
+
+    def test_size_keys_and_the_setting(self):
+        g = self.open_gallery()
+        self.press("+")
+        self.assertEqual(self.app.settings_store.get("gallery.size"), "large")
+        self.press("-", "-", "-")
+        self.assertEqual(self.app.settings_store.get("gallery.size"), "small")
+        small = g._columns
+        self.press("+", "+")
+        self.app.draw()
+        self.assertLess(g._columns, small)
+
+    def test_favourite_and_tag_from_the_wall(self):
+        g = self.open_gallery()
+        path = g.layout.flat[0].path
+        self.press("ctrl+d")
+        self.assertTrue(self.app.library.is_favourite(path))
+        self.press("alt+t")
+        self.app.layers[-1].type_text("wall")
+        self.press("enter")
+        self.assertEqual(self.app.library.tags_of(path), ["wall"])
+
+    def test_copy_and_move_to_a_folder(self):
+        g = self.open_gallery()
+        (self.home / "dest").mkdir()
+        self.app.browser.reload()
+        name = g.layout.flat[0].name
+        self.press("f5")
+        dialog = self.app.layers[-1]
+        dialog.field.set(str(self.home / "dest"), select="end")
+        self.press("enter")
+        end = time.monotonic() + 8
+        while self.app.files.busy and time.monotonic() < end:
+            self.app.files.tick()
+        self.app.draw()
+        self.assertTrue((self.home / "dest" / name).exists())
+        self.assertEqual(len(g.layout), 8)                                # a copy leaves the wall as it was
+        self.press("right")                                               # another picture: the first is already in dest
+        self.press("f6")
+        dialog = self.app.layers[-1]
+        dialog.field.set(str(self.home / "dest"), select="end")
+        self.press("enter")
+        end = time.monotonic() + 8
+        while self.app.files.busy and time.monotonic() < end:
+            self.app.files.tick()
+        self.app.draw()
+        self.assertEqual(len(g.layout), 7)                                # a move takes it off
+        self.press("f5")
+        dialog = self.app.layers[-1]
+        dialog.field.set("/definitely/not/here", select="end")
+        dialog.type_text("x")                                              # an edit re-checks the destination
+        self.assertNotEqual(dialog.error, "")
+
+    def test_a_folder_without_pictures_says_so(self):
+        self.app.browser._go(str(self.home / "gamma"))
+        self.press("ctrl+g")
+        g = self.app.layers[-1]
+        g.source.wait()
+        self.app.draw()
+        self.assertEqual(len(g.layout), 0)
+        self.press("down", "enter", "space", "g")
+        self.press("escape")
+        self.assertEqual(self.app.layers, [])
+
+    def test_clear_cache_action(self):
+        self.open_gallery()
+        self.app._settings_action("gallery.clear_cache")
+        self.assertIn("deleted", self.app._toast)
+        self.assertEqual(self.app.thumbs_cache().size(), 0)
+
+    def test_draws_in_every_skin_size_and_shape(self):
+        g = self.open_gallery()
+        for shape in ("square", "whole"):
+            self.app.settings_store.set("gallery.shape", shape)
+            for key in skin_keys():
+                for variant in list(skin_class(key).variants)[:1]:
+                    self.app._set_look(key, variant)
+                    for w, h, ppi in ((1280, 720, 295), (720, 1280, 295), (1920, 1080, 96), (320, 240, 96)):
+                        self.app.screen = pygame.display.set_mode((w, h))
+                        self.app.ppi = ppi
+                        self.app._apply_appearance()
+                        self.press("end", "home", "pagedown", "pageup", "down", "up")
+                        self.press("ctrl+a", "escape")
+
+
+if __name__ == "__main__":
+    unittest.main()
