@@ -8,6 +8,7 @@
 ## Device rules (always apply; details in `~/docs/ETAT-INTERFACES.md`)
 - Screen 1280x720 landscape (110x62 mm, ~295 ppi), but **never hard-code it**: the layout follows the real window size (size classes, landscape and portrait, external HDMI).
 - Everything reachable by keyboard and by the gamepad (A = Enter, B = Esc, X = Tab, Y layer: Y+A = Ctrl+C, Y+X = Ctrl+V; D-pad = arrows). The mouse/trackball is optional.
+- **No mouse pointer**: a window that is never clicked on calls `zettai_ui.display.hide_pointer()` when it opens (every Zettai app does; a future screen that really points at things, such as a map or a drawing tool, would show it again for that screen only).
 - **Every action is remappable.** No key is read directly in a screen: screens receive *actions* from the `Keymap`. New action = registered in `actions.py` with its default keys, a label and a context.
 - Shortcuts are not displayed everywhere: one discreet hint opens the contextual help listing all shortcuts of the current context. An action is always also reachable from the actions menu (Tab / X).
 - **Looks are swappable**: screens never draw. They build view models (`zettai_ui/views.py`) and the current *skin* draws them (`docs/SKINS.md`). Every new component gets a hook on `Skin` (with a default) and is covered by the contract tests; every new skin is just a class that the contract tests check automatically.

@@ -16,7 +16,7 @@ from zettai_core.i18n import detect_language, set_language, tr, tr_var
 from zettai_core.keymap import Keymap, format_chord, load_keymap
 from zettai_core.keymap_editor import KeymapEditor
 from zettai_core.paths import app_config_dir, migrate_config, shared_config_dir
-from zettai_ui.display import detect_ppi
+from zettai_ui.display import detect_ppi, hide_pointer
 from zettai_core.settings_store import SettingsStore
 from zettai_ui.input import chord_from_event, held_modifiers, wheel_chord
 from zettai_ui.itemview import viewport_for
@@ -284,4 +284,5 @@ def open_window(size: tuple[int, int] | None) -> pygame.Surface:
     pygame.display.init()
     pygame.font.init()
     pygame.display.set_caption("Zettai Explorer")
+    hide_pointer()
     return pygame.display.set_mode(size or (1280, 720), pygame.RESIZABLE)

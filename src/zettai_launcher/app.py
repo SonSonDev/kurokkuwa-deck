@@ -21,7 +21,7 @@ from zettai_core.keymap import Keymap, format_chord, load_keymap
 from zettai_core.keymap_editor import KeymapEditor
 from zettai_core.status import battery_percent
 from zettai_ui import skins
-from zettai_ui.display import detect_ppi
+from zettai_ui.display import detect_ppi, hide_pointer
 from zettai_ui.icons import find_icon
 from zettai_core.settings_store import SettingsStore
 from zettai_ui.input import chord_from_event, held_modifiers, lone_modifier, wheel_chord
@@ -466,7 +466,7 @@ def open_window() -> pygame.Surface:
     os.environ.setdefault("SDL_VIDEO_X11_WMCLASS", APP_ID)
     pygame.display.init()
     pygame.font.init()
-    pygame.mouse.set_visible(False)
+    hide_pointer()
     pygame.display.set_caption("Launcher")
     return pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
 

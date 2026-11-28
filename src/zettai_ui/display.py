@@ -17,6 +17,13 @@ def parse_wlr_randr(text: str) -> float | None:
     return px / mm * 25.4 if mm else None
 
 
+def hide_pointer() -> None:
+    """Hide the mouse pointer over this window. Zettai apps are driven by keys, the gamepad and trackball steps, never by
+    clicking on things, so a pointer would only be in the way (programs that really point, like a browser, keep theirs)."""
+    import pygame
+    pygame.mouse.set_visible(False)
+
+
 def detect_ppi() -> float:
     """`$ZETTAI_PPI`, else the value read from wlr-randr, else 160 (one unit = one pixel)."""
     try:

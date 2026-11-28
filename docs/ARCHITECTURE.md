@@ -26,7 +26,7 @@ src/
     settings_layer.py     the settings screen generated from the registry
     trackball_reader.py trackball_input.py   reads the ball (evdev thread), engine + settings + routing to actions
     layers.py             menu, help and shortcut editor layers (talk to the skin only)
-    input.py display.py   key events -> chords; real density from wlr-randr
+    input.py display.py   key events -> chords; real density from wlr-randr, hiding the pointer
   zettai_launcher/        the launcher (home screen of the labwc session), the second app on the toolkit
     desktop.py state.py home.py   .desktop files and launcher.conf; remembered state (order, usage, hidden); grid selection    (pure)
     running.py windows.py         apps kept in the background, followed through `wlrctl` (injectable runner)       (pure)
