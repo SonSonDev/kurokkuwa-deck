@@ -168,7 +168,7 @@ class App:
             elif isinstance(error, ApiError) and error.retry_after:
                 self._ask_passphrase(tr("Too many attempts: wait {seconds} s", seconds=error.retry_after))
             else:
-                self._ask_passphrase(tr("Wrong passphrase") if isinstance(error, ApiError) and error.status in (400, 401, 403)
+                self._ask_passphrase(tr("Wrong passphrase") if isinstance(error, ApiError) and error.status == 401
                                      else tr("Cannot sign in: {error}", error=error))
         self.worker.submit(lambda: client.login(passphrase), done)
 

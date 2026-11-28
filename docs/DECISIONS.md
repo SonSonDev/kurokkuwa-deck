@@ -8,6 +8,7 @@
 
 ## 2026-11-28 — Silent Fill client: native, in this repository, standard-library HTTP
 - Choice: the owner's online drive (Silent Fill, a Node service) is reached from the uConsole by a native app, `zettai_silentfill`, in this repository, because the web app is poor on a 5-inch screen with no touch. It uses the server's public `/api/v1` (cookie session), so the server needed no change. Only the origin is configured: the secret path of the web app is not needed by the API.
+- The client sends its own `User-Agent` (`zettai-silentfill/0.1`): Cloudflare in front of the server refuses the default Python one with a 403 (error 1010), which the app first showed as "Wrong passphrase". Only a 401 means a wrong passphrase now.
 - Network calls run in one worker thread and come back through `Worker.poll()` on the UI thread (no locks in screens). No new dependency: `urllib` + `http.cookiejar`.
 - Safety: the passphrase is asked at every sign-in and never stored (only the address and the session token, file mode 0600); a saved link opens in the browser only if it is http(s); downloads go to `~/Downloads`, names are sanitised and never overwrite (`name (2)`), a failed download leaves no partial file; deleting asks first (setting).
 - Options as settings (group *Silent Fill*): layout, refresh period, confirmation before deleting, picture previews. First version is read, copy, download, delete and add text; uploads, sharing, tag editing and live sync (SSE) come later.

@@ -15,6 +15,8 @@ from http.cookiejar import Cookie, CookieJar
 from pathlib import Path
 
 SESSION_COOKIE = "sf_session"
+# Cloudflare (in front of the server) refuses the default "Python-urllib" identity with a 403 (error 1010).
+USER_AGENT = "zettai-silentfill/0.1"
 TIMEOUT_S = 20
 CHUNK = 256 * 1024
 
@@ -161,6 +163,7 @@ class SilentFillClient:
     # --- plumbing
     def _open(self, method: str, path: str, data: bytes | None = None):
         req = urllib.request.Request(f"{self.origin}/api/v1{path}", data=data, method=method)
+        req.add_header("User-Agent", USER_AGENT)
         if data is not None:
             req.add_header("Content-Type", "application/json")
         try:

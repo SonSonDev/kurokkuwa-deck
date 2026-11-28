@@ -28,6 +28,9 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _blocked(self):
+        return (self.headers.get("User-Agent") or "").startswith("Python-urllib")
+
     def _authed(self):
         return "sf_session=good" in (self.headers.get("Cookie") or "")
 
@@ -49,6 +52,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         Handler.log.append((self.command, self.path, None))
+        if self._blocked():
+            return self._send(403, b"error code: 1010\n", "text/plain")
         if self.path == "/api/v1/auth/session":
             self._send(200, json.dumps({"authenticated": self._authed()}).encode())
         elif not self._authed():
@@ -90,6 +95,10 @@ class ClientTests(unittest.TestCase):
         self.assertTrue(items[0].pinned)
         self.assertEqual(items[0].tags, ("work",))
         self.assertIn("/api/v1/items?q=a+b&tag=work", [path for _, path, _ in Handler.log])
+
+    def test_requests_do_not_use_the_default_python_identity(self):
+        """Cloudflare answers 403 (error 1010) to Python-urllib; the stub does the same."""
+        self.assertFalse(SilentFillClient(self.origin).is_authenticated())
 
     def test_wrong_passphrase_reports_the_delay(self):
         with self.assertRaises(ApiError) as ctx:
