@@ -25,6 +25,13 @@ RESERVED_CHORDS = frozenset({"ctrl+o", "alt+f4", "ctrl+alt+q"} | {f"ctrl+alt+f{n
 
 FILE_VERSION = 1
 
+# Chords produced by pointing devices rather than keys: "ball+down" (trackball steps), "wheel+up" (mouse wheel).
+# They combine with modifiers like any key: "ctrl+wheel+up".
+DEVICE_KEYS = {"ball": ("up", "down", "left", "right", "scrollup", "scrolldown", "pageup", "pagedown"),
+               "wheel": ("up", "down", "left", "right")}
+_DEVICE_NAMES = {"up": "↑", "down": "↓", "left": "←", "right": "→", "scrollup": "scroll ↑", "scrolldown": "scroll ↓",
+                 "pageup": "page ↑", "pagedown": "page ↓"}
+
 
 class ReservedChordError(ValueError):
     """The chord is handled by the system and cannot be bound."""
@@ -55,13 +62,18 @@ def normalize_chord(text: str) -> str:
     else:
         *mods, key = s.split("+")
     mods = [_MOD_ALIASES.get(m, m) for m in mods]
+    if mods and mods[-1] in DEVICE_KEYS:  # "ball+down": the last "modifier" names the device
+        device = mods.pop()
+        if key not in DEVICE_KEYS[device]:
+            raise ValueError(f"{device} has no {key!r} in {text!r}")
+        key = f"{device}+{key}"
     bad = [m for m in mods if m not in MODIFIERS]
     if bad:
         raise ValueError(f"unknown modifier {bad[0]!r} in {text!r}")
     key = _MOD_ALIASES.get(key, key)
     key = _KEY_ALIASES.get(key, key)
-    if not key or key in MODIFIERS:
-        raise ValueError(f"a chord needs a key, not only modifiers: {text!r}")
+    if not key or key in MODIFIERS or key in DEVICE_KEYS:
+        raise ValueError(f"a chord needs a key, not only modifiers or a device name: {text!r}")
     return "+".join([m for m in MODIFIERS if m in mods] + [key])
 
 
@@ -69,6 +81,12 @@ def format_chord(chord: str) -> str:
     """Human-readable chord for menus and the help overlay: 'ctrl+shift+c' -> 'Ctrl+Shift+C'."""
     if chord == "shift+/":
         return "?"  # on the US layout the help key is read as the character it types
+    for device, keys in DEVICE_KEYS.items():
+        for k in keys:
+            tail = f"{device}+{k}"
+            if chord == tail or chord.endswith("+" + tail):
+                mods = [m.capitalize() for m in chord[:len(chord) - len(tail)].split("+") if m]
+                return "+".join([*mods, f"{device.capitalize()} {_DEVICE_NAMES[k]}"])
     names = {"escape": "Esc", "enter": "Enter", "pageup": "PgUp", "pagedown": "PgDn", "backspace": "Backspace",
              "delete": "Del", "insert": "Ins", "space": "Space", "tab": "Tab"}
     out = []

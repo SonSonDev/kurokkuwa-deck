@@ -20,7 +20,7 @@ from .painter import Painter
 from .views import HelpRow, MenuRow
 
 CLOSE = "close"
-_STEPS = {"nav.up": -1, "nav.down": 1, "nav.first": -10 ** 9, "nav.last": 10 ** 9}
+_STEPS = {"nav.up": -1, "nav.down": 1, "nav.scroll_up": -1, "nav.scroll_down": 1, "nav.first": -10 ** 9, "nav.last": 10 ** 9}
 
 
 def _layer_frame(p: Painter, title: str) -> tuple[pygame.Rect, int, int]:
@@ -203,8 +203,8 @@ class KeymapLayer:
 
     def handle(self, action: str) -> str | None:
         ed = self.editor
-        if action in ("nav.up", "nav.down"):
-            ed.move(-1 if action == "nav.up" else 1)
+        if action in ("nav.up", "nav.down", "nav.scroll_up", "nav.scroll_down"):
+            ed.move(-1 if action in ("nav.up", "nav.scroll_up") else 1)
         elif action in ("nav.page_up", "nav.page_down"):
             ed.move(-self.visible if action == "nav.page_up" else self.visible)
         elif action == "nav.first":

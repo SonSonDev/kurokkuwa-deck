@@ -10,6 +10,8 @@ src/
     keymap.py             chords, contexts, user overrides, conflicts, load/save
     keymap_editor.py      state machine of the shortcut editor
     appearance.py         skin, variant, UI scale: ONE file shared by all apps (~/.config/zettai/appearance.json)
+    settings_schema.py settings_defs.py settings_store.py   declared settings (groups, options, defaults), values in settings.json
+    trackball.py          raw ball movement -> steps (dead zone, speed boost, axis lock…), pure
     paths.py jsonstore.py config folders; atomic JSON files
     formatting.py status.py   sizes and dates (units and names from the catalogs); clock and battery text
     i18n.py               tr / trn / tr_var / N_, language choice, catalogs (src/<package>/locales/<lang>.json)
@@ -21,6 +23,8 @@ src/
     painter.py fonts.py   drawing primitives in units; font loading with fallbacks (bundled fonts in fonts/)
     itemview.py homeview.py   lay out and draw a list/grid of RowViews, or the home grid of AppViews, through the skin
     icons.py              application icons from the system themes
+    settings_layer.py     the settings screen generated from the registry
+    trackball_reader.py trackball_input.py   reads the ball (evdev thread), engine + settings + routing to actions
     layers.py             menu, help and shortcut editor layers (talk to the skin only)
     input.py display.py   key events -> chords; real density from wlr-randr
   zettai_launcher/        the launcher (home screen of the labwc session), the second app on the toolkit

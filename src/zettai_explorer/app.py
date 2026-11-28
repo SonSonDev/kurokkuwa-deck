@@ -17,9 +17,12 @@ from zettai_core.keymap import Keymap, format_chord, load_keymap
 from zettai_core.keymap_editor import KeymapEditor
 from zettai_core.paths import app_config_dir, migrate_config, shared_config_dir
 from zettai_ui.display import detect_ppi
-from zettai_ui.input import chord_from_event
+from zettai_core.settings_store import SettingsStore
+from zettai_ui.input import chord_from_event, held_modifiers, wheel_chord
 from zettai_ui.itemview import viewport_for
 from zettai_ui.layers import CLOSE, HelpLayer, KeymapLayer, MenuItem, MenuLayer
+from zettai_ui.settings_layer import SettingsLayer
+from zettai_ui.trackball_input import TrackballInput, route_ball_steps, trackball_test_layer
 from zettai_ui.metrics import Viewport, make_metrics
 from zettai_ui.painter import Painter
 from zettai_ui.skin import make_skin, next_variant, skin_class, skin_keys
@@ -51,6 +54,8 @@ class App:
         self.keymap_path = self.cfg_dir / "keymap.json"
         self.use_default_keys = use_default_keys
         self.keymap = Keymap(ACTIONS, CONTEXTS) if use_default_keys else load_keymap(ACTIONS, CONTEXTS, self.keymap_path)
+        self.settings_store = SettingsStore(self.shared_dir / "settings.json")
+        self.ball = TrackballInput(self.settings_store)  # the device is opened by run(), never by tests
         s = self.settings
         self.browser = BrowserState(start_dir, view=s.view, show_hidden=s.show_hidden,
                                     sort=SortSpec(SortKey(s.sort_key), s.sort_reverse, s.dirs_first))
@@ -58,7 +63,8 @@ class App:
         self.running = True
         self.dirty = True
         self._toast, self._toast_until = "", 0.0
-        for problem in (*self.settings.problems, *self.appearance.problems, *self.keymap.problems, *skins.CUSTOM_PROBLEMS):
+        for problem in (*self.settings.problems, *self.appearance.problems, *self.keymap.problems, *self.settings_store.problems,
+                        *skins.CUSTOM_PROBLEMS):
             self.toast(problem)
         self._apply_appearance()
 
@@ -116,9 +122,12 @@ class App:
             self.running = False
         elif ev.type in (pygame.VIDEORESIZE, pygame.WINDOWRESIZED, pygame.WINDOWSIZECHANGED):
             self._apply_appearance()
-        elif ev.type == pygame.MOUSEWHEEL and ev.y:  # trackball wheel moves the focus
-            self.run_action("nav.up" if ev.y > 0 else "nav.down")
+        elif ev.type == pygame.MOUSEWHEEL:  # a wheel, or the trackball's firmware scroll mode (Fn + ball)
+            chord = wheel_chord(ev)
+            if chord:
+                self.on_chord(chord)
         elif ev.type == pygame.KEYDOWN:
+            self.ball.note_key()
             chord = chord_from_event(ev)
             if chord:
                 self.on_chord(chord)
@@ -148,6 +157,11 @@ class App:
         elif action == "app.look":
             if not (isinstance(top, MenuLayer) and top.key == "look"):
                 self.layers.append(self._look_menu())
+        elif action == "app.settings":
+            if isinstance(top, SettingsLayer):
+                self.layers.pop()
+            else:
+                self.layers.append(SettingsLayer(self.settings_store, self._settings_action))
         elif action == "app.keymap":
             if not isinstance(top, KeymapLayer):
                 self.layers.append(KeymapLayer(KeymapEditor(self.keymap, self._save_keymap)))
@@ -178,6 +192,15 @@ class App:
             label = next((a.title for a in ACTIONS if a.id == action), action)
             self.toast(tr("{action}: not available yet", action=label))
 
+    def _settings_action(self, action: str) -> None:
+        if action == "trackball.test":
+            self.layers.append(trackball_test_layer(self.ball))
+
+    def on_ball(self, steps) -> None:
+        """Trackball steps become actions through the keymap (so they are remappable and depend on the context)."""
+        if route_ball_steps(steps, self.keymap, self.context, self.layers[-1] if self.layers else None, self.run_action):
+            self.dirty = True
+
     # --- layers
     def _toggle_actions_menu(self) -> None:
         if self.layers and isinstance(self.layers[-1], MenuLayer):
@@ -189,6 +212,7 @@ class App:
                 keys = self.keymap.keys_for(action.id)
                 items.append(MenuItem(action.title, format_chord(keys[0]) if keys else "",
                                       run=lambda a=action.id: self.run_action(a)))
+        items.append(MenuItem(tr("Settings…"), run=lambda: self.run_action("app.settings")))
         items.append(MenuItem(tr("Appearance…"), run=lambda: self.run_action("app.look")))
         items.append(MenuItem(tr("Customize shortcuts…"), run=lambda: self.run_action("app.keymap")))
         self.layers.append(MenuLayer(tr("Actions"), items))
@@ -232,9 +256,19 @@ class App:
     def run(self) -> None:
         clock = pygame.time.Clock()
         pygame.key.set_repeat(350, 45)
+        self.ball.start()
+        try:
+            self._loop(clock)
+        finally:
+            self.ball.stop()
+
+    def _loop(self, clock: pygame.time.Clock) -> None:
         while self.running:
             for ev in pygame.event.get():
                 self.handle_event(ev)
+            self.on_ball(self.ball.poll(held_modifiers(), active=pygame.key.get_focused()))
+            if self.layers and getattr(self.layers[-1], "live", False):
+                self.dirty = True
             if self._toast and time.monotonic() > self._toast_until:
                 self.dirty = True
             if self.dirty:

@@ -23,9 +23,12 @@ from zettai_core.status import battery_percent
 from zettai_ui import skins
 from zettai_ui.display import detect_ppi
 from zettai_ui.icons import find_icon
-from zettai_ui.input import chord_from_event, lone_modifier
+from zettai_core.settings_store import SettingsStore
+from zettai_ui.input import chord_from_event, held_modifiers, lone_modifier, wheel_chord
 from zettai_ui.homeview import draw_home, home_viewport
 from zettai_ui.layers import CLOSE, HelpLayer, KeymapLayer, MenuItem, MenuLayer
+from zettai_ui.settings_layer import SettingsLayer
+from zettai_ui.trackball_input import TrackballInput, route_ball_steps, trackball_test_layer
 from zettai_ui.metrics import Viewport, make_metrics, scroll_to
 from zettai_ui.painter import Painter
 from zettai_ui.skin import make_skin, next_variant, skin_class, skin_keys
@@ -66,6 +69,8 @@ class LauncherApp:
         progress(0.6, "Interface…")
         self.use_default_keys = use_default_keys
         self.keymap = Keymap(ACTIONS, CONTEXTS) if use_default_keys else load_keymap(ACTIONS, CONTEXTS, self.paths.keymap)
+        self.settings_store = SettingsStore(self.paths.shared / "settings.json")
+        self.ball = TrackballInput(self.settings_store)  # the device is opened by run(), never by tests
         self.windows = windows or Windows()
         self.running = Running(self.windows, self.paths.registry, APP_ID, popen=popen)
         self.pad_ctx: str | None = None
@@ -77,7 +82,7 @@ class LauncherApp:
         self._pending_mod: str | None = None
         self._last_poll, self._last_minute = 0.0, ""
         for problem in (*self.state.problems, *self.appearance.problems, *self.keymap.problems,
-                        *self.pad_store.problems, *skins.CUSTOM_PROBLEMS):
+                        *self.pad_store.problems, *self.settings_store.problems, *skins.CUSTOM_PROBLEMS):
             self._set_toast(problem)
         progress(0.9, "Icons…")
 
@@ -135,8 +140,10 @@ class LauncherApp:
             self.focused, self.dirty = True, True
         elif ev.type in (pygame.VIDEORESIZE, pygame.WINDOWRESIZED, pygame.WINDOWSIZECHANGED):
             self._apply_appearance()
-        elif ev.type == pygame.MOUSEWHEEL and ev.y:
-            self.run_action("nav.up" if ev.y > 0 else "nav.down")
+        elif ev.type == pygame.MOUSEWHEEL:  # a wheel, or the trackball's firmware scroll mode (Fn + ball)
+            chord = wheel_chord(ev)
+            if chord:
+                self.on_chord(chord)
         elif ev.type in (pygame.KEYDOWN, pygame.KEYUP):
             self._key_event(ev)
 
@@ -152,6 +159,7 @@ class LauncherApp:
                 self.on_chord(mod)
             return
         if ev.type == pygame.KEYDOWN:
+            self.ball.note_key()
             self._pending_mod = None
             chord = chord_from_event(ev)
             if chord:
@@ -185,6 +193,11 @@ class LauncherApp:
         elif action == "app.look":
             if not (isinstance(top, MenuLayer) and top.key == "look"):
                 self.layers.append(self._look_menu())
+        elif action == "app.settings":
+            if isinstance(top, SettingsLayer):
+                self.layers.pop()
+            else:
+                self.layers.append(SettingsLayer(self.settings_store, self._settings_action))
         elif action == "app.keymap":
             if not isinstance(top, KeymapLayer):
                 self.layers.append(KeymapLayer(KeymapEditor(self.keymap, self._save_keymap)))
@@ -235,6 +248,8 @@ class LauncherApp:
             h.move_selection(0, -vp.rows, cols)
         elif action == "nav.page_down":
             h.move_selection(0, vp.rows, cols)
+        elif action in ("nav.scroll_up", "nav.scroll_down"):
+            h.scroll(-1 if action.endswith("up") else 1, vp.rows, cols)
         elif action == "nav.first":
             h.select_first()
         elif action == "nav.last":
@@ -256,6 +271,15 @@ class LauncherApp:
             self.layers.append(self._pad_screen())
         elif action == "home.settings":
             self.layers.append(self._settings_menu())
+
+    def _settings_action(self, action: str) -> None:
+        if action == "trackball.test":
+            self.layers.append(trackball_test_layer(self.ball))
+
+    def on_ball(self, steps) -> None:
+        """Trackball steps become actions through the keymap (so they are remappable and depend on the context)."""
+        if route_ball_steps(steps, self.keymap, self.context, self.layers[-1] if self.layers else None, self.run_action):
+            self.dirty = True
 
     def activate(self, app: AppEntry) -> None:
         if app.special == "quit":
@@ -298,6 +322,7 @@ class LauncherApp:
             MenuItem(tr("Recent apps…"), format_chord(self.keymap.keys_for("home.recents")[0]) if self.keymap.keys_for("home.recents") else "",
                      run=lambda: self.run_action("home.recents")),
             MenuItem(tr("Sort…"), tr_var(SORT_LABELS[self.state.sort]), run=lambda: self.layers.append(self._sort_menu())),
+            MenuItem(tr("Settings…"), run=lambda: self.run_action("app.settings")),
             MenuItem(tr("Appearance…"), run=lambda: self.run_action("app.look")),
             MenuItem(tr("Background apps…"), tr("max {n}", n=self.state.bg_max), run=lambda: self.layers.append(self._bg_menu())),
             MenuItem(tr("Gamepad…"), run=lambda: self.run_action("home.pad")),
@@ -402,9 +427,19 @@ class LauncherApp:
         signals = signals if signals is not None else {"home": False}
         clock = pygame.time.Clock()
         pygame.key.set_repeat(350, 45)
+        self.ball.start()
+        try:
+            self._loop(clock, signals)
+        finally:
+            self.ball.stop()
+
+    def _loop(self, clock: pygame.time.Clock, signals: dict) -> None:
         while self.running_flag:
             for ev in pygame.event.get():
                 self.handle_event(ev)
+            self.on_ball(self.ball.poll(held_modifiers(), active=self.focused))
+            if self.layers and getattr(self.layers[-1], "live", False):
+                self.dirty = True
             if signals.get("home"):
                 signals["home"] = False
                 self.go_home()

@@ -7,7 +7,7 @@ SRC = Path(__file__).resolve().parent.parent / "src"
 # package -> top-level modules it may import (besides the standard library)
 ALLOWED = {
     "zettai_core": {"zettai_core"},
-    "zettai_ui": {"zettai_core", "zettai_ui", "pygame"},
+    "zettai_ui": {"zettai_core", "zettai_ui", "pygame", "evdev"},
     "zettai_explorer": {"zettai_core", "zettai_ui", "zettai_explorer", "pygame"},
     "zettai_launcher": {"zettai_core", "zettai_ui", "zettai_launcher", "pygame"},
 }

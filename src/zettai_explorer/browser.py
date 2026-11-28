@@ -15,7 +15,7 @@ _REASONS = {"not_found": N_("this folder no longer exists"), "not_a_directory": 
 # Actions this state implements; the application tells the user about the others ("not available yet").
 HANDLED_ACTIONS = frozenset({
     "nav.up", "nav.down", "nav.left", "nav.right", "nav.page_up", "nav.page_down", "nav.first", "nav.last",
-    "nav.cancel", "browser.open", "browser.parent", "browser.back", "browser.forward", "browser.refresh",
+    "nav.cancel", "nav.scroll_up", "nav.scroll_down", "browser.open", "browser.parent", "browser.back", "browser.forward", "browser.refresh",
     "browser.hidden", "browser.view", "select.toggle", "select.extend_up", "select.extend_down", "select.all",
     "select.none", "select.invert"})
 
@@ -119,6 +119,8 @@ class BrowserState:
             self.cursor = 0
         elif action == "nav.last":
             self.cursor = max(0, len(self.entries) - 1)
+        elif action in ("nav.scroll_up", "nav.scroll_down"):
+            self.scroll(-1 if action.endswith("up") else 1, vp)
         elif action == "nav.cancel":
             self.selected.clear() if self.selected else self.go_parent()
         elif action == "browser.open":
@@ -148,6 +150,14 @@ class BrowserState:
         elif action == "select.invert":
             self.selected = {e.path for e in self.entries} - self.selected
         return None
+
+    def scroll(self, rows: int, vp: Viewport) -> None:
+        """Scroll the view by `rows`; the cursor moves only when it would leave the view (like a mouse wheel)."""
+        cols = max(1, vp.columns) if self.view == "grid" else 1
+        total_rows = -(-len(self.entries) // cols)
+        self.top = min(max(self.top + rows, 0), max(0, total_rows - vp.rows))
+        row = min(max(self.cursor // cols, self.top), self.top + max(1, vp.rows) - 1)
+        self.cursor = min(max(0, len(self.entries) - 1), row * cols + self.cursor % cols)
 
     def _move(self, delta: int) -> None:
         self.cursor = min(max(self.cursor + delta, 0), max(0, len(self.entries) - 1))

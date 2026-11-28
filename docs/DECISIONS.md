@@ -1,5 +1,12 @@
 # Decisions (newest first)
 
+## 2026-11-28 — Uncertain UX choices become settings; the trackball
+- Choice 1 (method): when a UX choice is uncertain or several options are viable, implement the options as settings with a sensible default and say where to change them. Settings are declared once in a registry (group, short label, one-sentence help, named options each with a hint, basic vs advanced) and the screen is generated from it; tests enforce the conventions (`docs/SETTINGS.md`). Asked by the developer, who trusts the UX choices but wants to be able to choose.
+- Choice 2 (trackball): the ball is read from its evdev device inside the apps (no grab), turned into steps by a pure engine and routed through the keymap as chords (`ball+down`…, `wheel+up`…), instead of using SDL mouse events (the pointer saturates at the screen edges and needs a lock I cannot test here) or changing the root `gamepad-keys` service (grabbing the device and re-emitting the pointer is invasive and untestable without the real ball). Defaults: on, always active, vertical moves the focus, horizontal off (it would navigate folders by accident), medium sensitivity, mild speed boost, a pause after typing. Everything else is a setting.
+- Not chosen yet, left as a possible next step: system-wide per-profile trackball modes in `gamepad-keys` (scroll / arrows / media keys for third-party programs, with the layer button as modifier). The stock firmware already scrolls with Fn + ball (per the community forum, not verified on this unit).
+- Research used: position vs rate control for scrolling (Zhai; Hinckley), seek-bar coarse/fine scrubbing patterns; no trackball-specific study found, hence the options and the live test screen.
+- Revert: disable "Use the trackball" in Settings; to remove the code, `git revert` the commit (the nav actions keep working with keys).
+
 ## 2026-11-28 — The repository is renamed zettai-deck
 - Choice: `zettai-explorer-pi` becomes `zettai-deck` (the uConsole is a "cyberdeck"); it holds the toolkit and all the apps. The explorer keeps its own app name `zettai-explorer` (command `zettai`, config folder `~/.config/zettai-explorer`, migrated automatically from `~/.config/zettai-explorer-pi`), the Python packages keep their names.
 - Why: the repository stopped being one app when the launcher moved onto the toolkit; more apps are planned.

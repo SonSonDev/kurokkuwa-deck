@@ -40,6 +40,13 @@ class HomeState:
     def move_selection(self, dx: int, dy: int, cols: int) -> None:
         self.selected = min(max(self.selected + dx + dy * cols, 0), len(self.apps) - 1)
 
+    def scroll(self, rows: int, vis_rows: int, cols: int) -> None:
+        """Scroll the grid by `rows`; the selection moves only when it would leave the view (like a mouse wheel)."""
+        total_rows = -(-len(self.apps) // cols)
+        self.top = min(max(self.top + rows, 0), max(0, total_rows - vis_rows))
+        row = min(max(self.selected // cols, self.top), self.top + max(1, vis_rows) - 1)
+        self.selected = min(len(self.apps) - 1, row * cols + self.selected % cols)
+
     def select_first(self) -> None:
         self.selected = 0
 

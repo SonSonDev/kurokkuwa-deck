@@ -29,6 +29,9 @@
 - Never block the UI loop with file I/O: thumbnails, listings of big folders and copies run in worker threads.
 - No global mutable state; no `except: pass`.
 
+## Options over guesses (see `docs/SETTINGS.md`)
+- When a UX choice is uncertain (I cannot try it on the device) or several options are viable, implement the options as **settings** instead of guessing: a sensible default, every option named, each setting declared once in the registry (`zettai_core/settings_schema.py`: group, short label, one-sentence help, basic or advanced). The settings screen is generated from it, so organisation and readability are enforced by tests. No setting that is not wired to behaviour. Say in the answer which choices are settings and where to change them.
+
 ## Translation (see `docs/I18N.md`)
 - Every user-visible string goes through `tr()`/`trn()`/`N_()` with a **literal** English text and `{placeholders}` (no f-strings, no concatenation); data (file names, paths, app names) is never translated. After adding or changing a string run `python3 tools/i18n.py update`; the tests fail when catalogs and code drift apart.
 

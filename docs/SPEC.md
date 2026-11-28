@@ -2,6 +2,27 @@
 
 Reference: the Android app's `docs/SPEC.md` (sonsondev/zettai-explorer). Statuses: `done`, `next`, `planned`.
 
+## Trackball and wheel (`done` in the explorer and the launcher; media and image viewers will use it when they exist)
+The uConsole has no mouse; its trackball is read directly from its input device (`TrackballReader`, found by capabilities,
+never grabbed: the pointer, the clicks and the gamepad service are untouched) and turned into **steps** by a pure engine
+(`zettai_core/trackball.py`). A step is a chord (`ball+down`, `ball+scrollup`, `ball+pagedown`, `ball+left`…) resolved through the
+keymap like any key, so it is remappable, depends on the context (in a list it moves the focus; a future media viewer binds
+`ball+left/right` to seeking) and can be bound in the shortcut editor. The mouse wheel, and the firmware's **Fn + ball** scroll
+mode (not verified on this unit), arrive as `wheel+up/down` and scroll the view in the apps (`nav.scroll_up/down`: the view moves,
+the selection only when it would leave the view); `Ctrl+wheel` is free for zoom.
+Settings (Settings → Trackball; defaults in bold):
+- **Use the trackball**: **on** / off.
+- **Active**: **always** / while Shift, Ctrl or Alt is held (avoids accidental moves).
+- **Rolling up and down**: **move the focus** / scroll the view / turn pages / nothing.
+- **Rolling left and right**: **nothing** (safe: Left/Right mean parent/open in lists) / move the focus (useful in grids).
+- **Sensitivity**: very low / low / **medium** / high / very high (counts per step: 90, 60, 40, 26, 16).
+- **Speed boost**: none / **mild** / strong (a fast flick moves further; slow rolling stays precise).
+- **Reverse the direction**: on / **off**. **Follow one direction at a time**: **on** / off (a slightly diagonal roll stays straight).
+- Advanced: dead zone (**6** counts), pause after typing (**300** ms: a thumb brushing the ball while typing does nothing), end of a roll (**250** ms).
+- **Test the trackball…**: a live screen (device, counts, speed, state, steps produced) to tune the settings by feel on the device.
+Not done: the 5 levels were chosen blind (counts per roll are unknown until tried: use the test screen); system-wide
+behaviour in other programs (scroll mode, media keys per profile) would be a change to the `gamepad-keys` service, see `DECISIONS.md`.
+
 ## Languages
 English is complete; French is prepared (catalogs exist, untranslated) and will be selectable from Settings later. See `docs/I18N.md`.
 

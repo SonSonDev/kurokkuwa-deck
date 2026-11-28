@@ -20,6 +20,27 @@ def lone_modifier(ev) -> str | None:
     return _LONE.get(ev.key) if ev.type in (pygame.KEYDOWN, pygame.KEYUP) else None
 
 
+def held_modifiers() -> frozenset:
+    """{"shift", "ctrl", "alt"} currently held."""
+    if not pygame.display.get_init():
+        return frozenset()
+    mods = pygame.key.get_mods()
+    return frozenset(m for flag, m in ((pygame.KMOD_SHIFT, "shift"), (pygame.KMOD_CTRL, "ctrl"), (pygame.KMOD_ALT, "alt")) if mods & flag)
+
+
+def wheel_chord(ev) -> str | None:
+    """'wheel+up' (or down, left, right, with ctrl/alt/shift held) for a MOUSEWHEEL event: the mouse wheel and the
+    trackball's firmware scroll mode both arrive this way."""
+    if ev.type != pygame.MOUSEWHEEL:
+        return None
+    direction = "up" if ev.y > 0 else "down" if ev.y < 0 else "right" if ev.x > 0 else "left" if ev.x < 0 else None
+    if direction is None:
+        return None
+    mods = pygame.key.get_mods() if pygame.display.get_init() else 0
+    parts = [m for flag, m in ((pygame.KMOD_CTRL, "ctrl"), (pygame.KMOD_ALT, "alt"), (pygame.KMOD_SHIFT, "shift")) if mods & flag]
+    return normalize_chord("+".join([*parts, "wheel", direction]))
+
+
 def chord_from_event(ev) -> str | None:
     """The chord of a KEYDOWN event, or None (not a key press, a lone modifier, or an unnamed key)."""
     if ev.type != pygame.KEYDOWN or ev.key in _MODIFIER_KEYS:
