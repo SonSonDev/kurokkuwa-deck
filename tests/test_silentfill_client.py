@@ -15,6 +15,9 @@ FILE = {**ITEM, "id": "f1", "kind": "file", "title": "../../evil.txt", "body": N
 
 class Handler(BaseHTTPRequestHandler):
     log: list = []
+    uploads: dict = {}         # id -> {"size", "data"}
+    fail_next_put = 0          # answer the next N chunk uploads with 400 "incomplete_chunk" (a dropped connection)
+    chunk_size = 4
 
     def log_message(self, *args):
         pass
@@ -45,6 +48,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(401, json.dumps({"error": {"code": "bad_login", "message": "Wrong passphrase.", "retryAfterSeconds": 3}}).encode())
         elif not self._authed():
             self._send(401, b'{"error":{"code":"unauthorized","message":"Sign in."}}')
+        elif self.path == "/api/v1/uploads":
+            Handler.uploads["u1"] = {"size": body["size"], "data": b"", "meta": body}
+            self._send(201, json.dumps({"id": "u1", "offset": 0, "size": body["size"], "chunkSize": Handler.chunk_size}).encode())
         elif self.path == "/api/v1/items":
             self._send(201, json.dumps({"item": ITEM}).encode())
         else:
@@ -61,13 +67,35 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path.startswith("/api/v1/items/f1/content"):
             self._send(200, b"hello", "application/octet-stream")
         elif self.path.startswith("/api/v1/items/f1/preview"):
-            self._send(200, "café".encode(), "text/plain")
+            self._send(200, json.dumps({"text": "café\nline 2", "truncated": False}).encode())
+        elif self.path == "/api/v1/settings":
+            self._send(200, b'{"defaultTtlSeconds":86400}')
+        elif self.path == "/api/v1/uploads/u1":
+            up = Handler.uploads["u1"]
+            self._send(200, json.dumps({"id": "u1", "offset": len(up["data"]), "size": up["size"], "chunkSize": Handler.chunk_size}).encode())
         elif self.path.startswith("/api/v1/items"):
             self._send(200, json.dumps({"items": [ITEM, FILE]}).encode())
         elif self.path == "/api/v1/tags":
             self._send(200, b'{"tags":[{"tag":"work","count":2}]}')
         else:
             self._send(404, b"{}")
+
+    def do_PUT(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        data = self.rfile.read(length)
+        Handler.log.append((self.command, self.path, {"offset": self.headers.get("Upload-Offset"), "length": length}))
+        up = Handler.uploads.get("u1")
+        if not self._authed() or up is None:
+            return self._send(401 if not self._authed() else 404, b"{}")
+        if Handler.fail_next_put:
+            Handler.fail_next_put -= 1
+            up["data"] += data[: len(data) // 2]          # the server kept part of the chunk, then the connection broke
+            return self._send(400, b'{"error":{"code":"incomplete_chunk","message":"Cut short."}}')
+        if int(self.headers.get("Upload-Offset")) != len(up["data"]):
+            return self._send(409, b'{"error":{"code":"offset_mismatch","message":"Elsewhere."}}')
+        up["data"] += data
+        done = len(up["data"]) >= up["size"]
+        self._send(200, json.dumps({"offset": len(up["data"]), "item": {**FILE, "title": up["meta"]["name"]} if done else None}).encode())
 
     def do_DELETE(self):
         Handler.log.append((self.command, self.path, None))
@@ -76,7 +104,7 @@ class Handler(BaseHTTPRequestHandler):
 
 class ClientTests(unittest.TestCase):
     def setUp(self):
-        Handler.log = []
+        Handler.log, Handler.uploads, Handler.fail_next_put, Handler.chunk_size = [], {}, 0, 4
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.shutdown)
@@ -130,10 +158,62 @@ class ClientTests(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in folder.iterdir()), sorted([first.name, second.name]))
 
     def test_text_preview_and_unreachable_server(self):
-        self.assertEqual(SilentFillClient(self.origin, session="good").text_preview("f1"), "café")
+        self.assertEqual(SilentFillClient(self.origin, session="good").text_preview("f1"), "café\nline 2")
         with self.assertRaises(ApiError) as ctx:
             SilentFillClient("http://127.0.0.1:9").list_items()
         self.assertEqual(ctx.exception.status, 0)
+
+
+class UploadTests(unittest.TestCase):
+    def setUp(self):
+        ClientTests.setUp(self)   # same stub server
+        self.client = SilentFillClient(self.origin, session="good")
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.file = Path(tmp.name) / "photo.jpg"
+        self.file.write_bytes(b"0123456789")                    # 10 bytes: chunks of 4, 4 and 2
+
+    def test_sends_full_chunks_then_the_rest_and_reports_progress(self):
+        seen = []
+        item = self.client.upload(self.file, 86400, lambda sent, total: seen.append((sent, total)))
+        self.assertEqual(Handler.uploads["u1"]["data"], b"0123456789")
+        self.assertEqual(item.title, "photo.jpg")
+        puts = [body for method, _, body in Handler.log if method == "PUT"]
+        self.assertEqual([(p["offset"], p["length"]) for p in puts], [("0", 4), ("4", 4), ("8", 2)])
+        self.assertEqual(Handler.uploads["u1"]["meta"], {"name": "photo.jpg", "size": 10, "mime": "image/jpeg", "ttlSeconds": 86400})
+        self.assertEqual(seen[-1], (10, 10))
+        self.assertEqual([a for a, _ in seen], sorted(a for a, _ in seen), "progress never goes back")
+
+    def test_a_broken_chunk_is_resent_from_where_the_server_is(self):
+        Handler.fail_next_put = 1
+        item = self.client.upload(self.file, sleep=lambda s: None)
+        self.assertEqual(Handler.uploads["u1"]["data"], b"0123456789")
+        self.assertEqual(item.id, "f1")
+
+    def test_gives_up_after_repeated_failures_and_deletes_the_partial_upload(self):
+        Handler.fail_next_put = 99
+        with self.assertRaises(ApiError):
+            self.client.upload(self.file, sleep=lambda s: None)
+        self.assertIn(("DELETE", "/api/v1/uploads/u1", None), Handler.log)
+
+    def test_cancel_stops_and_deletes_what_the_server_has(self):
+        import threading
+        from zettai_silentfill.client import Cancelled
+        stop = threading.Event()
+        stop.set()
+        with self.assertRaises(Cancelled):
+            self.client.upload(self.file, cancel=stop)
+        self.assertIn(("DELETE", "/api/v1/uploads/u1", None), Handler.log)
+
+    def test_an_empty_file_is_refused_before_anything_is_sent(self):
+        empty = self.file.with_name("empty.txt")
+        empty.write_bytes(b"")
+        with self.assertRaises(ApiError):
+            self.client.upload(empty)
+        self.assertEqual(Handler.log, [])
+
+    def test_default_lifetime(self):
+        self.assertEqual(self.client.default_ttl(), 86400)
 
 
 class HelpersTests(unittest.TestCase):

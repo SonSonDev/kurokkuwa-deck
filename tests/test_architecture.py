@@ -16,7 +16,7 @@ ALLOWED = {
 PURE_APP_MODULES = {"browser.py", "listing.py", "filekinds.py", "settings.py", "actions.py", "fileops.py", "trash.py", "jobs.py", "preview.py"}
 PURE_LAUNCHER_MODULES = {"desktop.py", "state.py", "home.py", "pad.py", "pad_editor.py", "running.py", "windows.py",
                          "actions.py", "paths.py"}
-PURE_SILENTFILL_MODULES = {"client.py", "connection.py", "state.py", "rows.py", "system.py", "worker.py", "actions.py"}
+PURE_SILENTFILL_MODULES = {"client.py", "connection.py", "state.py", "rows.py", "system.py", "worker.py", "actions.py", "localfiles.py", "transfer.py"}
 PURE_UI_MODULES = {"metrics.py", "views.py"}  # no Pygame either, apps' pure logic imports them
 
 

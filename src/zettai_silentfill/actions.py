@@ -12,6 +12,7 @@ SILENTFILL_ACTIONS: tuple[Action, ...] = (
     _a("items.copy", "Copy the text or the link", "items", "ctrl+c"),
     _a("items.download", "Download the file", "items", "ctrl+s"),
     _a("items.open_link", "Open the link in the browser", "items", "ctrl+o"),
+    _a("items.upload", "Upload a file…", "items", "ctrl+u"),
     _a("items.add", "Add a text or a link", "items", "ctrl+n"),
     _a("items.paste", "Add what is in the clipboard", "items", "ctrl+v"),
     _a("items.delete", "Delete", "items", "delete"),

@@ -1,5 +1,12 @@
 # Decisions (newest first)
 
+## 2026-11-28 — Silent Fill uploads: own thread, the server's chunks, resume by asking the server
+- Choice: a file is sent with the server's protocol (create, then full-size chunks with `Upload-Offset`, the last one shorter; the server refuses other sizes). The request body is read piece by piece, so progress and cancel work inside a 20 MiB chunk. A failed chunk (cut connection, 400/409) is retried up to 6 times with a growing wait, each time from the offset the server reports (`GET /uploads/<id>`), as the web app does. Cancel or final failure deletes the partial upload on the server.
+- The upload runs on its own worker thread so the list, previews and deletes stay usable during a 2 GiB transfer; only one upload at a time (a queue can come later). Progress is two integers written by that thread and read by the UI (no lock).
+- The file is chosen by typing its path with Tab completion: the screen has no touch and the explorer's picker is another app; a "send from the explorer" hand-off is a possible later feature. Items get the server's default lifetime (`GET /settings`), like the web app's composer.
+- Found on the way: a text file's preview is JSON (`{text, truncated}`), not plain text; the client now reads it that way.
+- Revert: `git revert` the commit.
+
 ## 2026-11-28 — French is complete and kept complete; the language is a shared setting
 - Choice: the whole catalog was translated in one pass with a short glossary (favoris, étiquettes, corbeille, volet, aperçu, raccourci, balle…), neutral register, placeholders preserved (checked by `tools/i18n.py check`). A test now fails when any string is untranslated, so a new feature carries its French from the start; the failure message names the command to list what is missing.
 - The language is a setting in the shared settings file (General group), applied live through the store's change notifications, so one choice serves all apps; "auto" falls back to the appearance file's older field, then the system's language.

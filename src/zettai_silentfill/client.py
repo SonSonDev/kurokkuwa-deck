@@ -6,12 +6,16 @@ The server hides the app under a secret path but the API lives at `/api/v1` of t
 from __future__ import annotations
 
 import json
+import mimetypes
 import re
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from http.cookiejar import Cookie, CookieJar
+from collections.abc import Callable
 from pathlib import Path
 
 SESSION_COOKIE = "sf_session"
@@ -19,6 +23,8 @@ SESSION_COOKIE = "sf_session"
 USER_AGENT = "zettai-silentfill/0.1"
 TIMEOUT_S = 20
 CHUNK = 256 * 1024
+UPLOAD_ATTEMPTS = 6          # tries per chunk before giving up (the wait grows: 1, 2, 4… seconds)
+Progress = Callable[[int, int], None]   # (bytes sent, total bytes)
 
 
 class ApiError(Exception):
@@ -90,6 +96,29 @@ def unique_path(folder: Path, name: str) -> Path:
     return target
 
 
+class Cancelled(Exception):
+    """The user stopped an upload; what the server had received was deleted."""
+
+
+class _ChunkBody:
+    """The bytes of one upload chunk, read piece by piece so progress and cancel work inside a 20 MiB request."""
+
+    def __init__(self, handle, length: int, base: int, total: int, progress: Progress | None, cancel: threading.Event | None):
+        self._handle, self._left, self._sent, self._total = handle, length, base, total
+        self._progress, self._cancel = progress, cancel
+
+    def read(self, size: int = -1) -> bytes:
+        if self._cancel is not None and self._cancel.is_set():
+            raise Cancelled()
+        size = self._left if size is None or size < 0 else min(size, self._left)
+        data = self._handle.read(min(size, CHUNK))
+        self._left -= len(data)
+        self._sent += len(data)
+        if self._progress:
+            self._progress(self._sent, self._total)
+        return data
+
+
 class SilentFillClient:
     def __init__(self, origin: str, session: str = ""):
         self.origin = normalise_origin(origin)
@@ -131,6 +160,11 @@ class SilentFillClient:
             body["ttlSeconds"] = ttl_seconds
         return Item.parse(self._json("POST", "/items", body)["item"])
 
+    def default_ttl(self) -> int | None:
+        """The lifetime new items get unless told otherwise (shared setting of the server; None = never expires)."""
+        value = self._json("GET", "/settings").get("defaultTtlSeconds")
+        return value if isinstance(value, int) and not isinstance(value, bool) else None
+
     def delete(self, item_id: str) -> None:
         self._json("DELETE", f"/items/{urllib.parse.quote(item_id, safe='')}")
 
@@ -138,7 +172,9 @@ class SilentFillClient:
         return list(self._json("GET", "/tags").get("tags", []))
 
     def text_preview(self, item_id: str) -> str:
-        return self._bytes(f"/items/{urllib.parse.quote(item_id, safe='')}/preview", limit=64 * 1024).decode("utf-8", "replace")
+        """The first lines of a text file (the server answers `{"text": …, "truncated": …}`)."""
+        data = self._json("GET", f"/items/{urllib.parse.quote(item_id, safe='')}/preview")
+        return str(data.get("text") or "")
 
     def thumbnail(self, item_id: str) -> bytes:
         return self._bytes(f"/items/{urllib.parse.quote(item_id, safe='')}/thumbnail", limit=4 * 1024 * 1024)
@@ -159,6 +195,72 @@ class SilentFillClient:
             tmp.unlink(missing_ok=True)
             raise
         return target
+
+    def upload(self, path: Path, ttl_seconds: int | None = None, progress: Progress | None = None,
+               cancel: threading.Event | None = None, sleep: Callable[[float], None] | None = None) -> Item:
+        """Send a file in the server's chunks (resumable). A chunk that fails is retried from where the server stopped;
+        cancelling deletes the partial upload on the server. Returns the new item."""
+        size = path.stat().st_size
+        if size == 0:
+            raise ApiError(0, "the file is empty")
+        wait = sleep or (cancel.wait if cancel is not None else time.sleep)
+        body: dict = {"name": path.name, "size": size, "mime": mimetypes.guess_type(path.name)[0] or "application/octet-stream"}
+        if ttl_seconds is not None:
+            body["ttlSeconds"] = ttl_seconds
+        info = self._json("POST", "/uploads", body)
+        upload_id, chunk, offset = str(info["id"]), int(info["chunkSize"]), int(info.get("offset", 0))
+        base = f"/uploads/{urllib.parse.quote(upload_id, safe='')}"
+        try:
+            with path.open("rb") as handle:
+                failures = 0
+                while True:
+                    handle.seek(offset)
+                    length = min(chunk, size - offset)
+                    try:
+                        answer = self._put_chunk(base, handle, offset, length, size, progress, cancel)
+                    except ApiError as exc:
+                        if exc.status in (400, 409) or exc.status == 0:
+                            failures += 1
+                            if failures >= UPLOAD_ATTEMPTS:
+                                raise
+                            wait(2 ** (failures - 1))
+                            if cancel is not None and cancel.is_set():
+                                raise Cancelled() from exc
+                            offset = int(self._json("GET", base)["offset"])      # where the server really is
+                            continue
+                        raise
+                    failures = 0
+                    offset = int(answer["offset"])
+                    if answer.get("item"):
+                        return Item.parse(answer["item"])
+        except (Cancelled, ApiError, OSError):
+            try:
+                self._json("DELETE", base)
+            except ApiError:
+                pass
+            raise
+
+    def _put_chunk(self, base: str, handle, offset: int, length: int, total: int, progress, cancel) -> dict:
+        req = urllib.request.Request(f"{self.origin}/api/v1{base}", data=_ChunkBody(handle, length, offset, total, progress, cancel),
+                                     method="PUT")
+        req.add_header("User-Agent", USER_AGENT)
+        req.add_header("Content-Type", "application/octet-stream")
+        req.add_header("Content-Length", str(length))
+        req.add_header("Upload-Offset", str(offset))
+        try:
+            with self._opener.open(req, timeout=TIMEOUT_S * 3) as resp:
+                return json.loads(resp.read() or b"{}")
+        except urllib.error.HTTPError as exc:
+            message, code, retry = _problem(exc)
+            raise ApiError(exc.code, message, code, retry) from exc
+        except Cancelled:
+            raise
+        except urllib.error.URLError as exc:
+            if isinstance(exc.reason, Cancelled):
+                raise exc.reason from None
+            raise ApiError(0, str(exc.reason)) from exc
+        except (TimeoutError, OSError) as exc:
+            raise ApiError(0, str(exc)) from exc
 
     # --- plumbing
     def _open(self, method: str, path: str, data: bytes | None = None):

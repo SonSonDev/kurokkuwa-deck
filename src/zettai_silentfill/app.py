@@ -37,7 +37,10 @@ from .rows import preview_view
 from .screen import compute_panes, draw_screen, list_viewport
 from .state import FILTER_LABELS, ListState
 from .system import copy_to_clipboard, download_dir, is_web_address, open_in_browser, read_clipboard
+from .localfiles import check_uploadable, complete_path, expand
+from .transfer import UploadJob
 from .worker import Worker
+from .client import Cancelled
 
 APP_NAME = "zettai-silentfill"
 TOAST_SECONDS = 3.5
@@ -74,6 +77,8 @@ class App:
         self.client: SilentFillClient | None = None
         self.downloads = downloads or download_dir()
         self.worker = Worker()
+        self.uploader = Worker()                  # its own thread: a big upload must not hold up the list and the previews
+        self.upload: UploadJob | None = None
         self.state = ListState()
         self.layers: list = []
         self.running, self.dirty = True, True
@@ -340,6 +345,9 @@ class App:
                 if getattr(top, "after_close", None):
                     top.after_close()
                 self._reap_layers()
+        elif action == "nav.cancel" and self.upload is not None:
+            self.upload.cancel.set()
+            self.toast(tr("Cancelling the upload…"))
         elif action.startswith("nav."):
             self.state.move(action, list_viewport(self._panes()))
         elif action.startswith("items."):
@@ -363,6 +371,8 @@ class App:
                 self._download(item)
         elif action == "items.open_link":
             self._open_link(item)
+        elif action == "items.upload":
+            self._ask_upload()
         elif action == "items.add":
             self._ask_new_item("")
         elif action == "items.paste":
@@ -415,6 +425,45 @@ class App:
         elif not open_in_browser(item.body):
             self.toast(tr("Could not open the browser"))
 
+    def _ask_upload(self) -> None:
+        reasons = {"missing": tr("No such file"), "folder": tr("This is a folder"), "unreadable": tr("The file cannot be read"),
+                   "empty": tr("The file is empty")}
+
+        def submit(text: str) -> str | None:
+            path = expand(text)
+            problem = check_uploadable(path)
+            if problem:
+                return reasons[problem]
+            self._upload(path)
+            return None
+        start = str(self.downloads.parent) + "/"
+        self.push(TextInputLayer(tr("Upload"), tr("Path of the file to send"), start, submit, select="end", max_len=1000,
+                                 complete=complete_path, hint=tr("Tab completes the name, Enter sends")))
+
+    def _upload(self, path: Path) -> None:
+        if self.client is None:
+            return
+        if self.upload is not None:
+            self.toast(tr("An upload is already running"))
+            return
+        client, job = self.client, UploadJob(path.name)
+        self.upload = job
+
+        def run():
+            return client.upload(path, client.default_ttl(), job.progress, job.cancel)
+
+        def done(_item, error: Exception | None) -> None:
+            self.upload = None
+            if error is None:
+                self.toast(tr("Uploaded {name}", name=path.name))
+                self.refresh()
+            elif isinstance(error, Cancelled):
+                self.toast(tr("Upload cancelled"))
+            else:
+                self._failed(error, tr("Upload failed"))
+        self.uploader.submit(run, done)
+        self.toast(tr("Uploading {name}…", name=path.name))
+
     def _ask_new_item(self, text: str) -> None:
         self.push(TextInputLayer(tr("New item"), tr("A text or a link"), text,
                                  lambda value: self._create(value) or None, select="end", max_len=2000, paste=read_clipboard))
@@ -430,7 +479,7 @@ class App:
                 self.refresh()
             else:
                 self._failed(error, tr("Could not add"))
-        self.worker.submit(lambda: client.create(content.strip()), done)
+        self.worker.submit(lambda: client.create(content.strip(), client.default_ttl()), done)
 
     def _ask_delete(self, item: Item | None) -> None:
         if item is None:
@@ -534,7 +583,8 @@ class App:
         self.state.follow(list_viewport(panes))
         keys = self.keymap.keys_for("app.help")
         draw_screen(p, panes, self.state, self._preview(), server=self.connection.origin,
-                    hint_key=format_chord(keys[0]) if keys else "–", toast=self._toast, busy=self.worker.pending > 0)
+                    hint_key=format_chord(keys[0]) if keys else "–", toast=self._toast, busy=self.worker.pending > 0,
+                    transfer=tr("sending {name} {percent} %", name=self.upload.name, percent=self.upload.percent) if self.upload else "")
         for layer in self.layers:
             layer.draw(p)
         self.skin.paint_foreground(p)
@@ -552,17 +602,20 @@ class App:
                 clock.tick(30)
         finally:
             self.ball.stop()
+            if self.upload is not None:
+                self.upload.cancel.set()      # the server drops the partial file
             self.worker.stop()
+            self.uploader.stop()
 
     def tick(self) -> None:
         """One turn of the loop (also driven by the tests)."""
         for ev in pygame.event.get():
             self.handle_event(ev)
-        if self.worker.poll():
+        if self.worker.poll() | self.uploader.poll():
             self.dirty = True
         self._auto_refresh()
         self.on_ball(self.ball.poll(held_modifiers(), active=pygame.key.get_focused()))
-        if self.worker.pending or (self._target and time.monotonic() - self._target[1] < PREVIEW_DELAY_S * 2):
+        if self.worker.pending or self.upload or (self._target and time.monotonic() - self._target[1] < PREVIEW_DELAY_S * 2):
             self.dirty = True
         if self._toast and time.monotonic() > self._toast_until:
             self.dirty = True

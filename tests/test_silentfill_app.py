@@ -46,8 +46,22 @@ class FakeClient:
             raise ApiError(401, "Sign in.")
         return [i for i in FakeClient.items if query in i.title]
 
+    def default_ttl(self):
+        return 3600
+
+    def upload(self, path, ttl_seconds=None, progress=None, cancel=None, sleep=None):
+        from zettai_silentfill.client import Cancelled
+        FakeClient.calls.append(("upload", path.name, ttl_seconds))
+        if path.name == "slow.bin":
+            progress(5, 10)
+            if not cancel.wait(5):
+                raise AssertionError("never cancelled")
+            raise Cancelled()
+        progress(path.stat().st_size, path.stat().st_size)
+        return item(98, "file", title=path.name)
+
     def create(self, content, ttl_seconds=None):
-        FakeClient.calls.append(("create", content))
+        FakeClient.calls.append(("create", content, ttl_seconds))
         return item(99)
 
     def delete(self, item_id):
@@ -204,6 +218,82 @@ class AppTests(unittest.TestCase):
         self.addCleanup(setattr, module, "open_in_browser", original)
         self.press("ctrl+o")
         self.assertEqual(opened, [])
+
+
+class UploadAppTests(AppTests):
+    def send_path(self, name, content=b"data"):
+        path = self.root / name
+        path.write_bytes(content)
+        self.press("ctrl+u")
+        self.app.layers[-1].field.set(str(path))
+        self.app.on_chord("enter")
+        return path
+
+    def wait_until(self, condition):
+        for _ in range(300):
+            self.app.tick()
+            if condition():
+                return
+            time.sleep(0.01)
+        self.fail("timed out")
+
+    def test_upload_sends_the_file_with_the_default_lifetime_and_refreshes(self):
+        self.start()
+        self.send_path("notes.txt")
+        self.wait_until(lambda: self.app.upload is None and ("upload", "notes.txt", 3600) in FakeClient.calls)
+        self.assertEqual(self.app.layers, [])
+        self.wait_until(lambda: sum(1 for c in FakeClient.calls if c[0] == "list") >= 2)
+
+    def test_bad_paths_are_explained_and_keep_the_dialog_open(self):
+        self.start()
+        for text, expected in (("/no/such/file", "No such file"), (str(self.root), "This is a folder")):
+            self.press("ctrl+u")
+            layer = self.app.layers[-1]
+            layer.field.set(text)
+            self.app.on_chord("enter")
+            self.assertEqual(layer.error, expected)
+            self.press("escape")
+        empty = self.root / "empty.txt"
+        empty.write_bytes(b"")
+        self.press("ctrl+u")
+        self.app.layers[-1].field.set(str(empty))
+        self.app.on_chord("enter")
+        self.assertEqual(self.app.layers[-1].error, "The file is empty")
+        self.assertFalse([c for c in FakeClient.calls if c[0] == "upload"])
+
+    def test_escape_cancels_a_running_upload(self):
+        self.start()
+        self.send_path("slow.bin")
+        self.wait_until(lambda: self.app.upload is not None and self.app.upload.sent == 5)
+        self.app.draw()                                   # the footer shows the progress
+        self.press("escape")
+        self.wait_until(lambda: self.app.upload is None)
+        self.assertIn("cancelled", self.app._toast.lower())
+
+    def test_only_one_upload_at_a_time(self):
+        self.start()
+        self.send_path("slow.bin")
+        self.wait_until(lambda: self.app.upload is not None)
+        self.send_path("other.txt")
+        self.assertEqual([c for c in FakeClient.calls if c[0] == "upload"], [("upload", "slow.bin", 3600)])
+        self.app.upload.cancel.set()
+        self.wait_until(lambda: self.app.upload is None)
+
+
+class LocalFilesTests(unittest.TestCase):
+    def test_tab_completion(self):
+        from zettai_silentfill.localfiles import complete_path
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "Photos").mkdir()
+            (root / "Photo-notes.txt").write_text("x")
+            (root / ".secret").write_text("x")
+            (root / "Music").mkdir()
+            self.assertEqual(complete_path(f"{root}/Ph"), f"{root}/Photo")
+            self.assertEqual(complete_path(f"{root}/Mu"), f"{root}/Music/")
+            self.assertEqual(complete_path(f"{root}/"), f"{root}/")        # several choices, nothing in common
+            self.assertEqual(complete_path(f"{root}/.s"), f"{root}/.secret")
+            self.assertEqual(complete_path(f"{root}/zzz"), f"{root}/zzz")
 
 
 class ServerChangeTests(AppTests):
