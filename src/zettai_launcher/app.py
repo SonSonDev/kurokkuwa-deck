@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import signal
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -131,9 +132,14 @@ class LauncherApp:
         return home_viewport(self.skin, self.metrics)
 
     # --- events
+    def quit(self, reason: str) -> None:
+        """Stop the launcher (the session ends with it); the reason goes to launcher.log to diagnose surprise exits."""
+        print(f"launcher quit: {reason}", file=sys.stderr, flush=True)
+        self.running_flag = False
+
     def handle_event(self, ev: pygame.event.Event) -> None:
         if ev.type == pygame.QUIT:
-            self.running_flag = False
+            self.quit("window closed by the compositor (pygame.QUIT: Alt+F4, or the display went away)")
         elif ev.type == pygame.WINDOWFOCUSLOST:
             self.focused = False
         elif ev.type == pygame.WINDOWFOCUSGAINED:
@@ -197,7 +203,7 @@ class LauncherApp:
         self.dirty = True
         top = self.layers[-1] if self.layers else None
         if action == "app.quit":
-            self.running_flag = False
+            self.quit("app.quit action (Ctrl+Q)")
         elif action == "app.help":
             if isinstance(top, HelpLayer):
                 self.layers.pop()
@@ -301,7 +307,7 @@ class LauncherApp:
 
     def activate(self, app: AppEntry) -> None:
         if app.special == "quit":
-            self.running_flag = False
+            self.quit("Quit entry activated")
         elif app.special == "hidden":
             self.layers.append(hidden_layer(self.home, self.launch))
         else:
