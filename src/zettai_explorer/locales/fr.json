@@ -59,7 +59,6 @@
  "Could not open: {reason}": "Impossible d’ouvrir : {reason}",
  "Could not restore: {reason}": "Impossible de restaurer : {reason}",
  "Could not save the appearance: {error}": "Impossible d’enregistrer l’apparence : {error}",
- "Could not save the settings: {error}": "Impossible d’enregistrer les réglages : {error}",
  "Could not save: {reason}": "Impossible d’enregistrer : {reason}",
  "Could not undo: {reason}": "Impossible d’annuler : {reason}",
  "Created “{name}”": "« {name} » créé",

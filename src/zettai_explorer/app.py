@@ -65,7 +65,6 @@ class App:
         self.shared_dir = shared_dir or shared_config_dir()
         self.cache_dir = cache_dir or (shared_dir / "cache" if shared_dir else shared_cache_dir())
         self.ppi = ppi if ppi else detect_ppi()
-        self.settings = load_settings(self.cfg_dir / "settings.json")
         self.appearance: Appearance = load_appearance(self.shared_dir / "appearance.json")
         use_language("", self.appearance.language)       # until the settings are read
         self.keymap_path = self.cfg_dir / "keymap.json"
@@ -73,11 +72,13 @@ class App:
         self.keymap = Keymap(ACTIONS, CONTEXTS) if use_default_keys else load_keymap(ACTIONS, CONTEXTS, self.keymap_path)
         self.settings_store = SettingsStore(self.shared_dir / "settings.json")
         use_language(self.settings_store.get("general.language"), self.appearance.language)
+        self._import_view_settings()
+        self._syncing = False   # True while a browser's own change is written to the settings (see `_sync_browser_settings`)
         self.settings_store.subscribe(self._on_setting)
         self.ball = TrackballInput(self.settings_store)  # the device is opened by run(), never by tests
-        s = self.settings
-        make = lambda: BrowserState(start_dir, view=s.view, show_hidden=s.show_hidden,
-                                    sort=SortSpec(SortKey(s.sort_key), s.sort_reverse, s.dirs_first))
+        get = self.settings_store.get
+        make = lambda: BrowserState(start_dir, view=get("explorer.view"), show_hidden=get("explorer.show_hidden"),
+                                    sort=self._sort_setting())
         self.browsers = [make(), make()]   # the second one is only shown in the "two lists" layout
         self.active = 0
         self.parent_column = ParentColumn()
@@ -111,7 +112,7 @@ class App:
         self.running = True
         self.dirty = True
         self._toast, self._toast_until = "", 0.0
-        for problem in (*self.settings.problems, *self.appearance.problems, *self.keymap.problems, *self.settings_store.problems,
+        for problem in (*self.appearance.problems, *self.keymap.problems, *self.settings_store.problems,
                         *skins.CUSTOM_PROBLEMS):
             self.toast(problem)
         self._apply_appearance()
@@ -140,23 +141,56 @@ class App:
     def toast(self, text: str) -> None:
         self._toast, self._toast_until, self.dirty = text, time.monotonic() + TOAST_SECONDS, True
 
-    def _save_settings(self) -> None:
+    def _sort_setting(self) -> SortSpec:
+        get = self.settings_store.get
+        return SortSpec(SortKey(get("explorer.sort_key")), get("explorer.sort_reverse"), get("explorer.dirs_first"))
+
+    def _import_view_settings(self) -> None:
+        """The folder view used to live in the explorer's own `settings.json`: take it over once, keep the old file aside."""
+        old = self.cfg_dir / "settings.json"
+        if not old.exists():
+            return
+        legacy = load_settings(old)
+        if legacy.problems:          # unreadable: leave it alone rather than lose it
+            return
+        store = self.settings_store
+        for key, value in (("view", legacy.view), ("show_hidden", legacy.show_hidden), ("sort_key", legacy.sort_key),
+                           ("sort_reverse", legacy.sort_reverse), ("dirs_first", legacy.dirs_first)):
+            if store.is_default("explorer." + key):
+                store.set("explorer." + key, value)
         try:
-            self.settings.save(self.cfg_dir / "settings.json")
-        except OSError as exc:
-            self.toast(tr("Could not save the settings: {error}", error=exc))
+            old.rename(old.with_name("settings.json.migrated"))
+        except OSError:
+            pass
 
     def _on_setting(self, key: str) -> None:
         if key == "general.language":
             use_language(self.settings_store.get(key), self.appearance.language)
             self.dirty = True
+        elif key.startswith("explorer.") and not self._syncing:   # changed in the Settings screen: every list follows
+            get = self.settings_store.get
+            sort = self._sort_setting()
+            for b in self.browsers:
+                b.view = get("explorer.view")
+                if b.show_hidden != get("explorer.show_hidden"):
+                    b.show_hidden = get("explorer.show_hidden")
+                    b.reload()
+                if b.sort != sort:
+                    b.set_sort(key=sort.key, reverse=sort.reverse, dirs_first=sort.dirs_first)
+            self.dirty = True
 
     def _sync_browser_settings(self) -> None:
-        b, s = self.browser, self.settings
-        now = (b.view, b.show_hidden, b.sort.key.value, b.sort.reverse, b.sort.dirs_first)
-        if now != (s.view, s.show_hidden, s.sort_key, s.sort_reverse, s.dirs_first):
-            s.view, s.show_hidden, s.sort_key, s.sort_reverse, s.dirs_first = now
-            self._save_settings()
+        """What the user changed in the explorer itself (V, Ctrl+H, the sort) is remembered in the settings."""
+        b, store = self.browser, self.settings_store
+        wanted = {"view": b.view, "show_hidden": b.show_hidden, "sort_key": b.sort.key.value,
+                  "sort_reverse": b.sort.reverse, "dirs_first": b.sort.dirs_first}
+        self._syncing = True
+        try:
+            for name, value in wanted.items():
+                if store.get("explorer." + name) != value:
+                    store.set("explorer." + name, value)
+        finally:
+            self._syncing = False
 
     def _save_keymap(self, km: Keymap) -> None:
         if not self.use_default_keys:

@@ -162,6 +162,22 @@ REGISTRY.add(S(_F + "verify", "choice", N_("Check moves between disks"),
 REGISTRY.group(Group("explorer", N_("Explorer"), N_("How the file explorer uses the width of the screen and what its preview shows."), order=15))
 
 _E = "explorer."
+REGISTRY.add(S(_E + "view", "choice", N_("Folder view"),
+               N_("How the files of a folder are drawn; V switches in the explorer."), "list", (
+                   C("list", N_("List"), N_("One row per item with its size and date.")),
+                   C("grid", N_("Grid"), N_("Icons in rows, as many as the width allows.")))))
+REGISTRY.add(S(_E + "show_hidden", "toggle", N_("Show hidden files"),
+               N_("Files whose name starts with a dot are listed; Ctrl+H switches in the explorer."), False))
+REGISTRY.add(S(_E + "sort_key", "choice", N_("Sort by"),
+               N_("What the files of a folder are ordered by."), "name", (
+                   C("name", N_("Name"), N_("Alphabetical, numbers in their natural order: img2 before img10.")),
+                   C("size", N_("Size"), N_("Smallest first.")),
+                   C("date", N_("Date"), N_("Oldest first.")),
+                   C("kind", N_("Type"), N_("Grouped by kind of file: pictures, videos, documents…")))))
+REGISTRY.add(S(_E + "sort_reverse", "toggle", N_("Reverse the order"),
+               N_("Turns the sort the other way round: largest or newest first, Z before A."), False))
+REGISTRY.add(S(_E + "dirs_first", "toggle", N_("Folders first"),
+               N_("Folders are listed before files, whatever the sort."), True))
 REGISTRY.add(S(_E + "layout", "choice", N_("Layout"),
                N_("How many panes the explorer shows side by side; Auto chooses from the width of the window."), "auto", (
                    C("auto", N_("Automatic"), N_("One pane when narrow, two when wide, three when very wide.")),

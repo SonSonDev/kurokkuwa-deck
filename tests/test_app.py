@@ -61,8 +61,8 @@ class AppRoutingTests(unittest.TestCase):
 
     def test_view_and_hidden_choices_are_saved(self):
         self.press("v", "ctrl+h")
-        saved = json.loads((self.cfg / "settings.json").read_text())
-        self.assertEqual((saved["view"], saved["show_hidden"]), ("grid", True))
+        saved = json.loads((self.cfg / "shared" / "settings.json").read_text())["values"]
+        self.assertEqual((saved["explorer.view"], saved["explorer.show_hidden"]), ("grid", True))
 
     def test_rebinding_a_key_in_the_editor_changes_behaviour_and_is_saved(self):
         self.press("ctrl+k")
@@ -158,3 +158,54 @@ class AppRoutingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ViewSettingsTests(unittest.TestCase):
+    """The folder view (view, hidden files, sort) lives in the shared settings registry."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.home = self.root / "home"
+        self.home.mkdir()
+        (self.home / "a.txt").write_text("x")
+        (self.home / ".hid").write_text("x")
+        self.cfg = self.root / "cfg"
+        self.screen = pygame.display.set_mode((1280, 720))
+
+    def make(self):
+        return App(self.screen, start_dir=str(self.home), cfg_dir=self.cfg, shared_dir=self.cfg / "shared", ppi=295)
+
+    def test_the_old_explorer_file_is_taken_over_once(self):
+        self.cfg.mkdir()
+        (self.cfg / "settings.json").write_text('{"view": "grid", "show_hidden": true, "sort_key": "size", "sort_reverse": true}')
+        app = self.make()
+        self.assertEqual((app.browser.view, app.browser.show_hidden, app.browser.sort.key.value, app.browser.sort.reverse),
+                         ("grid", True, "size", True))
+        self.assertFalse((self.cfg / "settings.json").exists())
+        self.assertTrue((self.cfg / "settings.json.migrated").exists())
+        again = self.make()  # next launch reads the shared settings, the old file is gone
+        self.assertEqual((again.browser.view, again.browser.sort.key.value), ("grid", "size"))
+
+    def test_an_unreadable_old_file_is_left_alone(self):
+        self.cfg.mkdir()
+        (self.cfg / "settings.json").write_text("{")
+        app = self.make()
+        self.assertEqual(app.browser.view, "list")
+        self.assertTrue((self.cfg / "settings.json").exists())
+
+    def test_what_the_user_does_in_the_explorer_is_remembered(self):
+        app = self.make()
+        app.on_chord("v")
+        self.assertEqual(app.settings_store.get("explorer.view"), "grid")
+        self.assertEqual(self.make().browser.view, "grid")
+
+    def test_the_settings_screen_changes_every_list(self):
+        app = self.make()
+        self.assertNotIn(".hid", [e.name for e in app.browser.entries])
+        app.settings_store.set("explorer.show_hidden", True)
+        app.settings_store.set("explorer.sort_reverse", True)
+        for b in app.browsers:
+            self.assertTrue(b.show_hidden and b.sort.reverse)
+        self.assertIn(".hid", [e.name for e in app.browser.entries])
