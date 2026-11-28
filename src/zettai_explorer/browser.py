@@ -1,0 +1,217 @@
+"""State and behaviour of the folder browser. Pure: no Pygame import, the UI only draws it and feeds it actions."""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, replace
+
+from .listing import Entry, Listing, ListingError, SortKey, SortSpec, list_dir
+from .ui.metrics import scroll_to
+
+_REASONS = {"not_found": "this folder no longer exists", "not_a_directory": "this is not a folder",
+            "permission_denied": "permission denied", "io_error": "the folder cannot be read"}
+
+
+# Actions this state implements; the application tells the user about the others ("not available yet").
+HANDLED_ACTIONS = frozenset({
+    "nav.up", "nav.down", "nav.left", "nav.right", "nav.page_up", "nav.page_down", "nav.first", "nav.last",
+    "nav.cancel", "browser.open", "browser.parent", "browser.back", "browser.forward", "browser.refresh",
+    "browser.hidden", "browser.view", "select.toggle", "select.extend_up", "select.extend_down", "select.all",
+    "select.none", "select.invert"})
+
+
+@dataclass(frozen=True)
+class Viewport:
+    """What the view currently shows: needed to move by a page or a grid row."""
+    rows: int = 10
+    columns: int = 1
+
+
+@dataclass(frozen=True)
+class OpenFile:
+    """Effect: the user asked to open a file; the application decides how."""
+    entry: Entry
+
+
+class BrowserState:
+    def __init__(self, path: str, *, view: str = "list", show_hidden: bool = False, sort: SortSpec = SortSpec()):
+        self.path = os.path.abspath(path)
+        self.view = view
+        self.show_hidden = show_hidden
+        self.sort = sort
+        self.cursor = 0
+        self.top = 0  # first visible row (list) or grid row, kept by `follow`
+        self.selected: set[str] = set()  # paths of the selected entries of the current folder
+        self.notice = ""  # one-line message for the status bar; the application shows then clears it
+        self._back: list[str] = []
+        self._forward: list[str] = []
+        self._memory: dict[str, str] = {}  # folder -> name under the cursor when it was left
+        self._anchor: int | None = None  # start of a Shift+arrow selection
+        self._base: set[str] = set()
+        self.listing: Listing | ListingError = list_dir(self.path, show_hidden=show_hidden, sort=sort)
+        self._place_cursor(None)
+
+    # --- reading
+    @property
+    def entries(self) -> tuple[Entry, ...]:
+        return self.listing.entries if isinstance(self.listing, Listing) else ()
+
+    @property
+    def error(self) -> str | None:
+        if isinstance(self.listing, ListingError):
+            return _REASONS.get(self.listing.reason, self.listing.reason)
+        return None
+
+    @property
+    def current(self) -> Entry | None:
+        return self.entries[self.cursor] if self.entries else None
+
+    # --- loading
+    def _place_cursor(self, name: str | None) -> None:
+        names = [e.name for e in self.entries]
+        self.cursor = names.index(name) if name in names else min(self.cursor, max(0, len(names) - 1))
+
+    def reload(self) -> None:
+        keep = self.current.name if self.current else None
+        self.listing = list_dir(self.path, show_hidden=self.show_hidden, sort=self.sort)
+        paths = {e.path for e in self.entries}
+        self.selected &= paths
+        self._anchor = None
+        self._place_cursor(keep)
+
+    def _go(self, path: str, *, record: bool = True, focus: str | None = None) -> bool:
+        path = os.path.abspath(path)
+        if path == self.path:
+            return False
+        result = list_dir(path, show_hidden=self.show_hidden, sort=self.sort)
+        if isinstance(result, ListingError):  # stay where we are
+            self.notice = f"Cannot open {os.path.basename(path) or path}: {_REASONS.get(result.reason, result.reason)}"
+            return False
+        if self.current:
+            self._memory[self.path] = self.current.name
+        if record:
+            self._back.append(self.path)
+            self._forward.clear()
+        self.path, self.listing = path, result
+        self.selected.clear()
+        self._anchor = None
+        self.top = 0
+        self._place_cursor(focus or self._memory.get(path))
+        if focus is None and path not in self._memory:
+            self.cursor = 0
+        return True
+
+    # --- actions
+    def handle(self, action: str, vp: Viewport = Viewport()) -> OpenFile | None:
+        """Apply an action id; returns an effect for the application, if any."""
+        if not action.startswith("select.extend"):
+            self._anchor = None
+        grid = self.view == "grid"
+        cols = max(1, vp.columns) if grid else 1
+        page = max(1, vp.rows) * cols
+        if action == "nav.up":
+            self._move(-cols)
+        elif action == "nav.down":
+            self._move(cols)
+        elif action == "nav.left":
+            self._move(-1) if grid else self.go_parent()
+        elif action == "nav.right":
+            self._move(1) if grid else self._open_dir_only()
+        elif action == "nav.page_up":
+            self._move(-page)
+        elif action == "nav.page_down":
+            self._move(page)
+        elif action == "nav.first":
+            self.cursor = 0
+        elif action == "nav.last":
+            self.cursor = max(0, len(self.entries) - 1)
+        elif action == "nav.cancel":
+            self.selected.clear() if self.selected else self.go_parent()
+        elif action == "browser.open":
+            return self.open_current()
+        elif action == "browser.parent":
+            self.go_parent()
+        elif action == "browser.back":
+            self.history(-1)
+        elif action == "browser.forward":
+            self.history(1)
+        elif action == "browser.refresh":
+            self.reload()
+            self.notice = "Refreshed"
+        elif action == "browser.hidden":
+            self.show_hidden = not self.show_hidden
+            self.reload()
+        elif action == "browser.view":
+            self.view = "grid" if self.view == "list" else "list"
+        elif action == "select.toggle":
+            self._toggle_current()
+        elif action in ("select.extend_up", "select.extend_down"):
+            self._extend(-cols if action.endswith("up") else cols)
+        elif action == "select.all":
+            self.selected = {e.path for e in self.entries}
+        elif action == "select.none":
+            self.selected.clear()
+        elif action == "select.invert":
+            self.selected = {e.path for e in self.entries} - self.selected
+        return None
+
+    def _move(self, delta: int) -> None:
+        self.cursor = min(max(self.cursor + delta, 0), max(0, len(self.entries) - 1))
+
+    def open_current(self) -> OpenFile | None:
+        cur = self.current
+        if cur is None:
+            return None
+        if cur.is_dir:
+            self._go(cur.path)
+            return None
+        return OpenFile(cur)
+
+    def _open_dir_only(self) -> None:
+        if self.current and self.current.is_dir:
+            self._go(self.current.path)
+
+    def go_parent(self) -> None:
+        parent = os.path.dirname(self.path)
+        if parent != self.path:
+            self._go(parent, focus=os.path.basename(self.path))
+
+    def history(self, step: int) -> None:
+        src, dst = (self._back, self._forward) if step < 0 else (self._forward, self._back)
+        if not src:
+            return
+        target = src.pop()
+        dst.append(self.path)
+        if not self._go(target, record=False):  # unreachable now: put the stack back as it was
+            dst.pop()
+            src.append(target)
+
+    # --- selection
+    def _toggle_current(self) -> None:
+        cur = self.current
+        if cur is None:
+            return
+        self.selected ^= {cur.path}
+        self._move(1)
+
+    def _extend(self, delta: int) -> None:
+        if not self.entries:
+            return
+        if self._anchor is None:
+            self._anchor, self._base = self.cursor, set(self.selected)
+        self._move(delta)
+        lo, hi = sorted((self._anchor, self.cursor))
+        self.selected = self._base | {e.path for e in self.entries[lo:hi + 1]}
+
+    # --- sorting
+    def set_sort(self, *, key: SortKey | None = None, reverse: bool | None = None, dirs_first: bool | None = None) -> None:
+        self.sort = replace(self.sort, key=key or self.sort.key,
+                            reverse=self.sort.reverse if reverse is None else reverse,
+                            dirs_first=self.sort.dirs_first if dirs_first is None else dirs_first)
+        self.reload()
+
+    # --- view support
+    def follow(self, vp: Viewport) -> None:
+        """Scroll so that the cursor is visible (called by the view, which knows the viewport)."""
+        row = self.cursor // max(1, vp.columns) if self.view == "grid" else self.cursor
+        total = -(-len(self.entries) // max(1, vp.columns)) if self.view == "grid" else len(self.entries)
+        self.top = scroll_to(self.top, row, vp.rows, total)

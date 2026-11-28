@@ -193,3 +193,8 @@ class DefaultRegistryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FormatHelpKeyTests(unittest.TestCase):
+    def test_help_key_is_shown_as_question_mark(self):
+        self.assertEqual(format_chord("shift+/"), "?")

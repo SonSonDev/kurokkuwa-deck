@@ -17,3 +17,10 @@
 ## 2026-11-28 — Standard library tests, no new dependency
 - Choice: `unittest` (pytest is not installed); runtime dependencies are Debian packages (`python3-pygame`, `python3-pil`).
 - Why: library policy (ask before adding anything); nothing to install or maintain.
+
+## 2026-11-28 — Scale unit and size classes
+- Choice: one unit = 1/160 inch (Android's dp), derived from the real density (`wlr-randr` physical size, 295 ppi on the uConsole, override `ZETTAI_PPI`), times the user's size setting. Size classes by width in units: compact < 600, medium < 840, expanded.
+- Why: the layout must adapt to portrait, 800x480, external HDMI and a user-chosen size without any hard-coded pixel; Android's thresholds are well-tried. Default density (row 44 units, text 15 units) shows 6 rows on the uConsole; the Gruvbox theme is denser (38 units).
+
+## 2026-11-28 — Menu items run after their menu closes
+- Bug found by the first app-level test: an item run while its menu was still the top layer sent its action back to the menu instead of the browser. The menu now hands its item to the app, which runs it after removing the layer.

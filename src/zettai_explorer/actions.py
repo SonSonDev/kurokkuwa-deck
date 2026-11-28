@@ -36,7 +36,9 @@ ACTIONS: tuple[Action, ...] = (
     # --- global
     _a("app.help", "Show shortcuts", "global", "shift+/", "f1"),
     _a("app.menu", "Actions menu", "global", "tab"),
-    _a("app.settings", "Settings", "global", "ctrl+,"),
+    _a("app.theme", "Next theme", "global", "ctrl+t"),
+    _a("app.scale_up", "Larger interface", "global", "ctrl+=", "ctrl++"),
+    _a("app.scale_down", "Smaller interface", "global", "ctrl+-"),
     _a("app.keymap", "Customize shortcuts", "global", "ctrl+k"),
     _a("app.quit", "Quit", "global", "ctrl+q"),
     # --- moving the focus (every list-like context)
@@ -95,6 +97,7 @@ ACTIONS: tuple[Action, ...] = (
     _a("viewer.fullscreen", "Hide the bars", "viewer", "f"),
     # --- shortcut customisation screen
     _a("keymap.rebind", "Change the shortcut", "keymap", "enter"),
+    _a("keymap.add", "Add a shortcut", "keymap", "a"),
     _a("keymap.clear", "Remove the shortcut", "keymap", "delete"),
     _a("keymap.reset", "Restore the default", "keymap", "r"),
     _a("keymap.reset_all", "Restore all defaults", "keymap", "ctrl+shift+r"),

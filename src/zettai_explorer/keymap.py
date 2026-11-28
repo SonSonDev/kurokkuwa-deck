@@ -67,6 +67,8 @@ def normalize_chord(text: str) -> str:
 
 def format_chord(chord: str) -> str:
     """Human-readable chord for menus and the help overlay: 'ctrl+shift+c' -> 'Ctrl+Shift+C'."""
+    if chord == "shift+/":
+        return "?"  # on the US layout the help key is read as the character it types
     names = {"escape": "Esc", "enter": "Enter", "pageup": "PgUp", "pagedown": "PgDn", "backspace": "Backspace",
              "delete": "Del", "insert": "Ins", "space": "Space", "tab": "Tab"}
     out = []
