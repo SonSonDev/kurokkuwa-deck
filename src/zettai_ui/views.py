@@ -60,3 +60,42 @@ class HelpRow:
     keys: str = ""            # already formatted: "Ctrl+C   ·   Ins"
     customized: bool = False
     focused: bool = False
+
+
+@dataclass(frozen=True)
+class HomeHeaderView:
+    app: str                  # "Zettai · Home"
+    title: str                # "Applications"
+    clock: str                # "14:27"
+    date: str                 # "Sat 28 Nov"
+    status: str               # "83 %  ·  2 running"
+    running: tuple[str, ...] = ()  # names of the apps kept in the background
+
+
+@dataclass(frozen=True)
+class AppView:
+    index: int
+    name: str
+    icon: object | None       # a Surface (any size, the skin scales it) or None
+    key: str                  # one-character hotkey label ("1".."9", "0") or ""
+    special: str = ""         # "quit" or "hidden" for the launcher's own entries
+    running: bool = False     # kept in the background
+    starting: bool = False    # launched, window not shown yet
+    spin: float = 0.0         # degrees, for the loading indicator
+    focused: bool = False
+    moving: bool = False      # the icon is being moved (custom order)
+
+
+@dataclass(frozen=True)
+class HomeLayout:
+    """Cells of the home grid, decided by the skin from the window size."""
+    cols: int
+    rows: int                 # rows visible at once
+    x: int
+    y: int
+    cell_w: int
+    cell_h: int
+
+    def cell(self, row: int, col: int) -> tuple[int, int, int, int]:
+        """(x, y, w, h) of the cell at visible row `row`, column `col`."""
+        return self.x + col * self.cell_w, self.y + row * self.cell_h, self.cell_w, self.cell_h

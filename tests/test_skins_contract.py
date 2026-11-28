@@ -9,7 +9,7 @@ from zettai_ui.fonts import has_glyphs, load_font
 from zettai_ui.metrics import make_metrics
 from zettai_ui.painter import Painter
 from zettai_ui.skin import TYPE_ROLES, contrast_ratio, make_skin, skin_class, skin_keys
-from zettai_ui.views import Columns, FooterView, HeaderView, HelpRow, MenuRow, RowView
+from zettai_ui.views import AppView, Columns, FooterView, HeaderView, HelpRow, HomeHeaderView, MenuRow, RowView
 
 SIZES = ((1280, 720, 295), (720, 1280, 295), (800, 480, 160), (1920, 1080, 96), (320, 240, 96))
 LONG = "a-very-long-file-name-" * 8 + "end.tar.gz"
@@ -19,6 +19,10 @@ COMPACT = Columns(compact=True, size=False, date=False, kind=False)
 def row(i=0, name="photo.jpg", **kw):
     stem, ext = (name.rsplit(".", 1)[0], "." + name.rsplit(".", 1)[1]) if "." in name else (name, "")
     return RowView(i, name, stem, ext, "image", False, "3.4 MB", "2026-08-12", "3.4 MB  ·  2026-08-12", **kw)
+
+
+def app(name="Notes", **kw):
+    return AppView(0, name, kw.pop("icon", None), "1", **kw)
 
 
 def changed(a, b) -> int:
@@ -144,6 +148,70 @@ class SkinContract(unittest.TestCase):
                                 paint(p, rect, builder(text, focused))
                         px[text] = pygame.surfarray.array3d(surface.subsurface(rect)).astype(int)
                     self.assertGreater(changed(px[""], px["Rename the file"]), 100, "the label must be drawn")
+        self.for_each_skin(check)
+
+    # --- home screen (launcher)
+    def test_home_layout_fits_every_size(self):
+        def check(skin):
+            for w, h, ppi in SIZES[:4]:
+                m = make_metrics(w, h, ppi)
+                lay = skin.home_layout(m)
+                self.assertGreaterEqual(min(lay.cols, lay.rows), 1)
+                self.assertLessEqual(lay.x + lay.cols * lay.cell_w, w, f"{w}x{h}: columns inside the screen")
+                self.assertLessEqual(lay.y + lay.rows * lay.cell_h, h - m.px(skin.footer_u), f"{w}x{h}: rows above the footer")
+                self.assertGreaterEqual(lay.cols * lay.rows, 4, f"{w}x{h}: room for a handful of apps")
+        self.for_each_skin(check)
+
+    def app_pixels(self, skin, **state):
+        p, surface = self.painter(skin)
+        lay = skin.home_layout(p.m)
+        rect = pygame.Rect(*lay.cell(0, 0))
+        skin.paint_background(p)
+        skin.paint_app(p, rect, app(**state))
+        return pygame.surfarray.array3d(surface.subsurface(rect)).astype(int)
+
+    def test_home_focus_running_and_moving_are_visible(self):
+        def check(skin):
+            plain, focus = self.app_pixels(skin), self.app_pixels(skin, focused=True)
+            self.assertGreater(changed(plain, focus), 1500, "focus must be unmistakable")
+            self.assertGreater(changed(plain, self.app_pixels(skin, running=True)), 20, "running must show")
+            self.assertGreater(changed(plain, self.app_pixels(skin, moving=True)), 100, "moving must show")
+            self.assertGreater(changed(plain, self.app_pixels(skin, starting=True, spin=40)), 60, "loading must show")
+            self.assertGreater(changed(focus, self.app_pixels(skin, focused=True, running=True)), 20, "running shows on focus too")
+        self.for_each_skin(check)
+
+    def test_home_long_names_stay_inside_their_cell(self):
+        def check(skin):
+            for focused in (False, True):
+                px = {}
+                for label, name in (("short", "A"), ("long", LONG)):
+                    p, surface = self.painter(skin)
+                    lay = skin.home_layout(p.m)
+                    rect = pygame.Rect(*lay.cell(0, 0))
+                    skin.paint_background(p)
+                    skin.paint_app(p, rect, app(name=name, focused=focused, running=True))
+                    px[label] = pygame.surfarray.array3d(surface.subsurface(pygame.Rect(rect.right - 3, rect.y, 6, rect.h))).tolist()
+                self.assertEqual(px["short"], px["long"], f"focused={focused}")
+        self.for_each_skin(check)
+
+    def test_home_draws_everywhere(self):
+        icon = pygame.Surface((64, 48), pygame.SRCALPHA)
+        icon.fill((200, 80, 20, 255))
+        header = HomeHeaderView("Zettai · Home", "Applications", "14:27", "Sat 28 Nov", "83 %  ·  2 running", ("Notes", "Browser"))
+
+        def check(skin):
+            for w, h, ppi in SIZES:
+                p, _ = self.painter(skin, w, h, ppi)
+                lay = skin.home_layout(p.m)
+                skin.paint_background(p)
+                for hv in (header, HomeHeaderView("", "", "", "", ""), HomeHeaderView(LONG, LONG, LONG, LONG, LONG, (LONG,) * 6)):
+                    skin.paint_home_header(p, pygame.Rect(0, 0, w, h - p.m.px(skin.footer_u)), hv)
+                for name in ("", "x", "é à ç", LONG):
+                    for state in ({}, {"focused": True}, {"icon": icon}, {"icon": icon, "focused": True, "running": True},
+                                  {"starting": True, "spin": 200}, {"moving": True, "focused": True}, {"special": "quit"}):
+                        skin.paint_app(p, pygame.Rect(*lay.cell(0, 0)), app(name=name, **state))
+                skin.paint_progress(p, p.rect, 0.4, LONG)
+                skin.paint_progress(p, p.rect, 0, "")
         self.for_each_skin(check)
 
     # --- everything draws, at every size, with awkward content

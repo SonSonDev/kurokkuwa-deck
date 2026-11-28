@@ -21,7 +21,7 @@
 - End each task by saying which docs were updated. If doc and code disagree, say so.
 
 ## Architecture rules
-- Three packages under `src/`, dependencies only downward (enforced by `tests/test_architecture.py`): `zettai_core` (pure: actions, keymap, appearance, formatting; no Pygame) ← `zettai_ui` (Pygame toolkit: metrics, fonts, skins, layers, item views) ← `zettai_explorer` (this app; other apps will sit beside it). Split files around ~400 lines. Pure logic (keymap, listing, browser state, file operations) has **no Pygame import** and is unit-tested.
+- Three packages under `src/`, dependencies only downward (enforced by `tests/test_architecture.py`): `zettai_core` (pure: actions, keymap, appearance, formatting; no Pygame) ← `zettai_ui` (Pygame toolkit: metrics, fonts, skins, layers, item and home views) ← the apps: `zettai_explorer` and `zettai_launcher` (more will sit beside them). Split files around ~400 lines. Pure logic (keymap, listing, browser state, file operations) has **no Pygame import** and is unit-tested.
 - Apps only talk to the toolkit through view models and layers; no `pygame.draw` or font loading in an app.
 - UI: one state object per screen (pure), a thin adapter that turns it into view models, drawing done by the skin.
 - The file system is the truth for files. `FileOperations` is the only code that mutates files; errors are modelled (result types), never swallowed.

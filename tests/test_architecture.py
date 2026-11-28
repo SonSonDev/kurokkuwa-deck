@@ -9,9 +9,12 @@ ALLOWED = {
     "zettai_core": {"zettai_core"},
     "zettai_ui": {"zettai_core", "zettai_ui", "pygame"},
     "zettai_explorer": {"zettai_core", "zettai_ui", "zettai_explorer", "pygame"},
+    "zettai_launcher": {"zettai_core", "zettai_ui", "zettai_launcher", "pygame"},
 }
 # modules of the app that must stay free of Pygame (pure logic: unit-tested without a display)
 PURE_APP_MODULES = {"browser.py", "listing.py", "filekinds.py", "settings.py", "actions.py"}
+PURE_LAUNCHER_MODULES = {"desktop.py", "state.py", "home.py", "pad.py", "pad_editor.py", "running.py", "windows.py",
+                         "actions.py", "paths.py"}
 PURE_UI_MODULES = {"metrics.py", "views.py"}  # no Pygame either, apps' pure logic imports them
 
 
@@ -51,12 +54,14 @@ class ArchitectureTests(unittest.TestCase):
     def test_pure_modules_never_import_pygame(self):
         for name in PURE_APP_MODULES:
             self.assertNotIn("pygame", imports_of(SRC / "zettai_explorer" / name), name)
+        for name in PURE_LAUNCHER_MODULES:
+            self.assertNotIn("pygame", imports_of(SRC / "zettai_launcher" / name), name)
         for name in PURE_UI_MODULES:
             self.assertNotIn("pygame", imports_of(SRC / "zettai_ui" / name), name)
 
     def test_screens_do_not_draw_primitives_themselves(self):
         """Drawing belongs to skins: the explorer's screen code must not call pygame.draw or load fonts."""
-        for path in (SRC / "zettai_explorer").rglob("*.py"):
+        for path in [*(SRC / "zettai_explorer").rglob("*.py"), *(SRC / "zettai_launcher").rglob("*.py")]:
             text = path.read_text(encoding="utf-8")
             self.assertNotIn("pygame.draw", text, path.name)
             self.assertNotIn("font.Font", text, path.name)

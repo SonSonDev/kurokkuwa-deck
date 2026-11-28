@@ -99,6 +99,23 @@ class Painter:
         shade.fill((*color, alpha))
         self.surface.blit(shade, (0, 0))
 
+    def image(self, img: pygame.Surface, rect) -> None:
+        """Draw an icon centred in `rect`, scaled to fit (aspect kept)."""
+        from .icons import scaled
+        rect = pygame.Rect(rect)
+        s = scaled(img, max(1, min(rect.w, rect.h)))
+        self.surface.blit(s, s.get_rect(center=rect.center))
+
+    def spinner(self, center, radius: int, color: Color, angle: float) -> None:
+        """A rotating arc with a fading tail: the "loading" indicator."""
+        import math
+        box = pygame.Rect(0, 0, radius * 2, radius * 2)
+        box.center = center
+        for k in range(12):
+            a = math.radians(angle - k * 9)
+            fade = tuple(round(color[i] + (self.skin.palette.bg[i] - color[i]) * k / 12) for i in range(3))
+            pygame.draw.arc(self.surface, fade, box, a - 0.16, a, max(3, radius // 4))
+
     def tick(self, center, radius: int, color: Color) -> None:
         """A check mark, drawn (no font glyph needed)."""
         cx, cy, r = center[0], center[1], radius

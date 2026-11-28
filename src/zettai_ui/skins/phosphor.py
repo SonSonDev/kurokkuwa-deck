@@ -5,7 +5,7 @@ import pygame
 
 from ..painter import Painter
 from ..skin import Color, Palette, Skin, TypeStyle, mix, register
-from ..views import Columns, FooterView, HeaderView, RowView
+from ..views import AppView, Columns, FooterView, HeaderView, HomeHeaderView, RowView
 from ._kit import split_columns
 
 _BG: Color = (5, 8, 6)
@@ -24,9 +24,11 @@ class Phosphor(Skin):
     default_variant = "green"
     fonts = {"ui": "plex-mono", "mono": "plex-mono", "display": "plex-mono"}
     type = {"small": TypeStyle("mono", 11.5), "label": TypeStyle("mono", 10), "body": TypeStyle("mono", 14),
-            "cell": TypeStyle("mono", 12.5), "title": TypeStyle("mono", 16.3, True), "display": TypeStyle("mono", 16.3, True)}
+            "cell": TypeStyle("mono", 12.5), "title": TypeStyle("mono", 16.3, True), "display": TypeStyle("mono", 16.3, True),
+            "clock": TypeStyle("mono", 32, True), "heading": TypeStyle("mono", 15, True)}
     header_u, col_head_u, footer_u, row_u = 80.0, 20.6, 29.3, 32.6
     margin_u, tile_u, layer_row_u = 15.0, 104.0, 29.0
+    home_header_u, home_cell_u = 65.0, (300.0, 33.0)
     inverse_focus = True
     required_glyphs = "…·—↑↓█"
 
@@ -110,3 +112,34 @@ class Phosphor(Skin):
         label = p.text(" " + v.hint_label, "cell", pal.dim, (key.right, cy), anchor="midleft")
         text, color = (v.toast, pal.text) if v.toast else (v.status, pal.dim)
         p.text(text, "cell", color, (rect.right - pad, cy), anchor="midright", max_w=rect.w - label.right - 3 * pad)
+
+    # --- home screen: a menu of numbered entries
+    def paint_home_header(self, p: Painter, rect: pygame.Rect, v: HomeHeaderView) -> None:
+        pal, m = self.palette, p.m
+        pad, h = m.px(self.margin_u), m.px(self.home_header_u)
+        p.text(v.app.upper().replace(" · ", ".").replace(" ", "."), "heading", pal.text, (rect.x + pad, rect.y + m.px(8)),
+               max_w=rect.w // 2)
+        p.text("> home█", "cell", pal.dim, (rect.x + pad, rect.y + m.px(8) + p.line_h("heading")))
+        clock = p.text(v.clock, "clock", pal.text, (rect.right - pad, rect.y + m.px(4)), anchor="topright")
+        p.text(v.date, "cell", pal.dim, (rect.right - pad, clock.bottom), anchor="topright")
+        p.hline(rect.x, rect.right, rect.y + h - 1, pal.line, 1.1)
+
+    def paint_app(self, p: Painter, rect: pygame.Rect, v: AppView) -> None:
+        pal, m = self.palette, p.m
+        bg, fg = self.focus_colors() if v.focused else (None, pal.text)
+        rect = rect.inflate(-m.px(6), -m.px(2))
+        if bg:
+            p.fill(rect, bg)
+        cy, pad = rect.centery, m.px(8)
+        key = f"[{v.key}]" if v.key else "   "
+        k = p.text(key, "body", fg, (rect.x + pad, cy), anchor="midleft", bold=True)
+        right = rect.right - pad
+        if v.starting:
+            right = p.text("|/-\\"[int(v.spin / 90) % 4], "body", fg, (right, cy), anchor="midright", bold=True).left - pad
+        elif v.running:
+            s = m.px(6)
+            p.fill(pygame.Rect(right - s, cy - s // 2, s, s), fg)
+            right -= s + pad
+        p.text(v.name, "body", fg, (k.right + pad, cy), anchor="midleft", bold=v.focused or v.moving, max_w=right - k.right - pad, mode="middle")
+        if v.moving:
+            p.border(rect, fg if v.focused else pal.accent, 1.1)

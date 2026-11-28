@@ -5,7 +5,7 @@ import pygame
 
 from ..painter import Painter
 from ..skin import Palette, Skin, TypeStyle, register
-from ..views import Columns, FooterView, HeaderView, RowView
+from ..views import AppView, Columns, FooterView, HeaderView, HomeHeaderView, HomeLayout, RowView
 from ._kit import split_columns
 
 
@@ -22,9 +22,12 @@ class Swiss(Skin):
     default_variant = "light"
     fonts = {"ui": "plex-sans", "mono": "plex-sans", "display": "plex-sans"}
     type = {"small": TypeStyle("ui", 11.5), "label": TypeStyle("ui", 9.6, True), "body": TypeStyle("ui", 16.3),
-            "cell": TypeStyle("ui", 12.5), "title": TypeStyle("ui", 12, True), "display": TypeStyle("display", 38, True)}
+            "cell": TypeStyle("ui", 12.5), "title": TypeStyle("ui", 12, True), "display": TypeStyle("display", 38, True),
+            "clock": TypeStyle("display", 62, True), "heading": TypeStyle("ui", 27, True)}
     header_u, col_head_u, footer_u, row_u = 94.0, 0.0, 28.3, 33.0
     margin_u, tile_u, layer_row_u = 24.0, 104.0, 30.0
+    home_header_u, home_cell_u = 26.0, (200.0, 62.0)
+    panel_u = 239.0  # the clock panel beside the grid (landscape only)
     inverse_focus = False
 
     def selected_colors(self):
@@ -105,3 +108,61 @@ class Swiss(Skin):
         label = p.text(v.hint_label, "cell", pal.dim, (c[0] + r + m.px(6), cy), anchor="midleft")
         text, color = (v.toast, pal.accent) if v.toast else (v.status, pal.dim)
         p.text(text, "cell", color, (rect.right - pad, cy), anchor="midright", max_w=rect.w - label.right - 3 * pad)
+
+    # --- home screen: the clock in a side panel, the applications as big type
+    def _wide(self, m) -> bool:
+        return m.landscape and m.width_u >= 600
+
+    def home_layout(self, m) -> HomeLayout:
+        wide = self._wide(m)
+        top = m.px(self.home_header_u + (0 if wide else 56))
+        x0 = m.px(self.panel_u) if wide else 0
+        w, h = m.width - x0, max(1, m.height - top - m.px(self.footer_u))
+        cols = 2 if w >= m.px(2 * self.home_cell_u[0]) else 1
+        rows = max(1, int(h // m.px(self.home_cell_u[1])))
+        return HomeLayout(cols, rows, x0, top, w // cols, h // rows)
+
+    def paint_home_header(self, p: Painter, rect: pygame.Rect, v: HomeHeaderView) -> None:
+        pal, m = self.palette, p.m
+        pad, strip = m.px(self.margin_u), m.px(self.home_header_u)
+        p.text(v.app.upper(), "label", pal.dim, (rect.x + pad, rect.y + strip // 2), anchor="midleft")
+        right = m.px(self.panel_u) if self._wide(m) else rect.w
+        p.text(v.status.upper(), "label", pal.dim, (rect.right - pad, rect.y + strip // 2), anchor="midright")
+        if self._wide(m):
+            panel = pygame.Rect(0, rect.y + strip, right, rect.h - strip)
+            p.hline(rect.x, rect.right, rect.y + strip, pal.text, 1.1)
+            p.vline(panel.right - 1, panel.y, panel.bottom, pal.line)
+            clock = p.text(v.clock, "clock", pal.text, (panel.x + pad, panel.y + m.px(12)), max_w=panel.w - pad - m.px(8))
+            p.text(v.date, "body", pal.text, (panel.x + pad, clock.bottom + m.px(6)), bold=True, max_w=panel.w - 2 * pad)
+            y = panel.bottom - m.px(12)
+            for name in reversed(v.running[:4]):
+                y -= p.line_h("cell") + m.px(2)
+                pygame.draw.circle(p.surface, pal.accent, (panel.x + pad + m.px(4), y + p.line_h("cell") // 2), m.px(3))
+                p.text(name, "cell", pal.dim, (panel.x + pad + m.px(14), y), max_w=panel.w - 2 * pad - m.px(14))
+        else:
+            p.text(v.clock, "display", pal.text, (rect.x + pad, rect.y + strip + m.px(2)))
+            p.text(v.date, "cell", pal.dim, (rect.right - pad, rect.y + strip + m.px(24)), anchor="midright")
+            p.hline(rect.x, rect.right, rect.y + m.px(self.home_header_u + 56), pal.text, 1.1)
+
+    def paint_app(self, p: Painter, rect: pygame.Rect, v: AppView) -> None:
+        pal, m = self.palette, p.m
+        bg, fg = self.focus_colors() if v.focused else (None, pal.text)
+        if bg:
+            p.fill(rect, bg)
+        p.hline(rect.x, rect.right, rect.bottom - 1, pal.line)
+        if v.focused:
+            p.fill(pygame.Rect(rect.x, rect.y, m.px(5.4), rect.h), pal.accent)
+        pad = m.px(18)
+        num = p.text(f"{v.index + 1:02d}" if not v.special else "··", "label", pal.accent if v.focused else pal.dim,
+                     (rect.x + pad, rect.y + m.px(9)))
+        right = rect.right - pad
+        if v.starting:
+            p.spinner((right - m.px(9), rect.centery), m.px(9), pal.accent, v.spin)
+            right -= m.px(26)
+        elif v.running:
+            pygame.draw.circle(p.surface, pal.accent, (right - m.px(5), rect.centery), m.px(3.5))
+            right -= m.px(14)
+        p.text(v.name, "heading", fg, (rect.x + pad, rect.bottom - m.px(7)), anchor="bottomleft", bold=v.focused or v.moving,
+               max_w=right - rect.x - pad, mode="middle")
+        if v.moving:
+            p.border(rect.inflate(-m.px(4), -m.px(4)), pal.accent, 1.5)

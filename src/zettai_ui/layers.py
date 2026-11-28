@@ -7,7 +7,7 @@ A layer may set `after_close`: the application runs it once the layer is gone (s
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import pygame
 
@@ -86,6 +86,56 @@ class MenuLayer(_Scroller):
             it = self.items[idx]
             p.skin.paint_menu_row(p, pygame.Rect(content.x, content.y + i * row_h, content.w, row_h),
                                   MenuRow(it.label, it.hint, it.checked, idx == self.cursor))
+        p.skin.paint_scrollbar(p, content, self.top, self.visible, self.total)
+
+
+class ActionListLayer(_Scroller):
+    """A list the application fills and handles: rows come from `rows()`, every action that is not a movement goes to
+    `on_action(action, cursor)` (return "close" to close the layer). Used for recents, hidden apps, gamepad setup…
+
+    `banner()` is an optional line under the list; `raw=(wants, handler)` makes the layer read keys raw (capture)."""
+
+    wants_raw_keys = False
+
+    def __init__(self, title: str, context: str, rows: Callable[[], list[MenuRow]],
+                 on_action: Callable[[str, int], str | None], banner: Callable[[], str] | None = None,
+                 raw: tuple[Callable[[], bool], Callable[[str], None]] | None = None):
+        self.title, self.context, self._rows, self._on_action, self._banner, self._raw = title, context, rows, on_action, banner, raw
+        self.after_close: Callable[[], None] | None = None
+
+    @property
+    def wants_raw_keys(self) -> bool:  # type: ignore[override]
+        return bool(self._raw and self._raw[0]())
+
+    def raw_chord(self, chord: str) -> None:
+        if self._raw:
+            self._raw[1](chord)
+
+    def handle(self, action: str) -> str | None:
+        self.total = len(self._rows())
+        if self.move(action):
+            return None
+        return self._on_action(action, self.cursor)
+
+    def draw(self, p: Painter) -> None:
+        rows = self._rows()
+        self.total = len(rows)
+        self.cursor = min(self.cursor, max(0, self.total - 1))
+        content, row_h, _ = _layer_frame(p, self.title)
+        text = self._banner() if self._banner else ""
+        if text:
+            p.skin.paint_banner(p, pygame.Rect(content.x, content.bottom - row_h, content.w, row_h), text, self.wants_raw_keys)
+            content = pygame.Rect(content.x, content.y, content.w, content.h - row_h)
+        self.visible = max(1, content.h // row_h)
+        self.top = scroll_to(self.top, self.cursor, self.visible, self.total)
+        if not rows:
+            p.skin.paint_message(p, content, "Nothing here", "")
+        for i in range(self.visible):
+            idx = self.top + i
+            if idx >= self.total:
+                break
+            p.skin.paint_menu_row(p, pygame.Rect(content.x, content.y + i * row_h, content.w, row_h),
+                                  replace(rows[idx], focused=idx == self.cursor))
         p.skin.paint_scrollbar(p, content, self.top, self.visible, self.total)
 
 

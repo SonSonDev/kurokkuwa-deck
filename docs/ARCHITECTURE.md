@@ -18,16 +18,23 @@ src/
     skin.py               Skin base class, Palette, TypeStyle, SkinLayout, registry, contrast maths
     skins/                one file per look: silkscreen, phosphor, swiss; custom.py = skins declared in JSON
     painter.py fonts.py   drawing primitives in units; font loading with fallbacks (bundled fonts in fonts/)
-    itemview.py           lay out and draw a list or a grid of RowViews through the skin
+    itemview.py homeview.py   lay out and draw a list/grid of RowViews, or the home grid of AppViews, through the skin
+    icons.py              application icons from the system themes
     layers.py             menu, help and shortcut editor layers (talk to the skin only)
     input.py display.py   key events -> chords; real density from wlr-randr
-  zettai_explorer/        the file explorer (one app; the launcher and others will sit beside it)
+  zettai_launcher/        the launcher (home screen of the labwc session), the second app on the toolkit
+    desktop.py state.py home.py   .desktop files and launcher.conf; remembered state (order, usage, hidden); grid selection    (pure)
+    running.py windows.py         apps kept in the background, followed through `wlrctl` (injectable runner)       (pure)
+    pad.py pad_editor.py          gamepad profiles and the state machine of their editor                           (pure)
+    screens.py actions.py paths.py   recents / hidden / gamepad lists as toolkit layers; actions; every file path
+    app.py                        window, loop, signals (USR1), polling every 0.5 s, routing chord -> action -> layer or grid
+  zettai_explorer/        the file explorer
     actions.py            explorer actions and contexts, on top of the common ones
     listing.py filekinds.py browser.py settings.py        pure logic and state
     browser_screen.py     BrowserState -> view models -> skin
     app.py                window, event loop, routing chord -> action -> layer or screen
 tests/                    unittest; test_skins_contract.py checks every skin; test_app.py drives the app headless
-tools/shots.py            screenshots of every skin and variant at four window sizes
+tools/shots.py shots_launcher.py   screenshots of every skin and variant at four window sizes (explorer, launcher)
 ```
 
 ## Data flow

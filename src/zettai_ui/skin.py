@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 import pygame
 
 from .metrics import Metrics
-from .views import Columns, FooterView, HeaderView, HelpRow, MenuRow, RowView
+from .views import AppView, Columns, FooterView, HeaderView, HelpRow, HomeHeaderView, HomeLayout, MenuRow, RowView
 
 if TYPE_CHECKING:
     from .painter import Painter
@@ -92,7 +92,7 @@ class SkinLayout:
     body: pygame.Rect  # between the header (+ column heads) and the footer
 
 
-TYPE_ROLES = ("small", "label", "body", "cell", "title", "display")
+TYPE_ROLES = ("small", "label", "body", "cell", "title", "display", "clock", "heading")
 
 
 class Skin:
@@ -103,7 +103,8 @@ class Skin:
     fonts: dict[str, str] = {"ui": "plex-sans", "mono": "plex-mono", "display": "plex-sans"}
     type: dict[str, TypeStyle] = {
         "small": TypeStyle("ui", 11.5), "label": TypeStyle("ui", 10), "body": TypeStyle("ui", 15),
-        "cell": TypeStyle("ui", 12), "title": TypeStyle("ui", 18, True), "display": TypeStyle("ui", 28, True)}
+        "cell": TypeStyle("ui", 12), "title": TypeStyle("ui", 18, True), "display": TypeStyle("ui", 28, True),
+        "clock": TypeStyle("ui", 30, True), "heading": TypeStyle("ui", 22, True)}
     # unit sizes (see metrics.py: 1 unit = 1/160 inch)
     header_u = 54.0
     col_head_u = 0.0
@@ -112,6 +113,8 @@ class Skin:
     tile_u = 100.0
     margin_u = 12.0
     layer_row_u = 30.0   # rows of menus, help and the shortcut editor
+    home_header_u = 60.0   # home screen (launcher): header height
+    home_cell_u = (120.0, 120.0)  # smallest home cell (width, height): decides the number of columns and rows
     inverse_focus = False  # focused item = filled accent with `on_accent` text (else: soft highlight)
     required_glyphs = "…·—↑↓"  # characters the skin draws as text: every font it uses must have them (tested)
 
@@ -179,6 +182,32 @@ class Skin:
         h = max(p.m.px(16), rect.h * visible // total)
         y = rect.top + (rect.h - h) * top // max(1, total - visible)
         p.fill(pygame.Rect(rect.right - w - p.m.px(2), y, w, h), mix(self.palette.bg, self.palette.dim, 0.75))
+
+    # --- home screen (launcher): a grid of applications
+    def home_layout(self, m: Metrics) -> HomeLayout:
+        """Cells of the grid, filling the space between the header and the footer."""
+        margin, header, footer = m.px(self.margin_u), m.px(self.home_header_u), m.px(self.footer_u)
+        w, h = m.width - 2 * margin, max(1, m.height - header - footer)
+        cols = max(1, int(w // m.px(self.home_cell_u[0])))
+        rows = max(1, int(h // m.px(self.home_cell_u[1])))
+        return HomeLayout(cols, rows, margin, header, w // cols, h // rows)
+
+    def paint_home_header(self, p: "Painter", rect: pygame.Rect, v: HomeHeaderView) -> None:
+        """`rect` is the whole screen above the footer: the skin may also draw side panels."""
+        raise NotImplementedError
+
+    def paint_app(self, p: "Painter", rect: pygame.Rect, v: AppView) -> None:
+        raise NotImplementedError
+
+    def paint_progress(self, p: "Painter", rect: pygame.Rect, fraction: float, label: str) -> None:
+        """Loading screen: a bar and what is being done."""
+        pal, m = self.palette, p.m
+        w, h = min(rect.w // 2, m.px(230)), m.px(5)
+        bar = pygame.Rect(rect.centerx - w // 2, rect.centery, w, h)
+        p.fill(bar, pal.line)
+        if fraction > 0:
+            p.fill(pygame.Rect(bar.x, bar.y, max(h, int(w * min(1.0, fraction))), h), pal.accent)
+        p.text(label, "small", pal.dim, (rect.centerx, bar.bottom + m.px(14)), anchor="midtop")
 
     # --- layers (menus, help, shortcut editor): defaults built on the palette, skins override to differ
     def paint_panel(self, p: "Painter", rect: pygame.Rect, title: str) -> pygame.Rect:

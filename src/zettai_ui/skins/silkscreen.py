@@ -5,8 +5,8 @@ import pygame
 
 from ..painter import Painter
 from ..skin import Palette, Skin, TypeStyle, mix, register
-from ..views import Columns, FooterView, HeaderView, RowView
-from ._kit import draw_crumbs, split_columns
+from ..views import AppView, Columns, FooterView, HeaderView, HomeHeaderView, RowView
+from ._kit import draw_crumbs, monogram, split_columns
 
 
 def _pal(accent: str) -> Palette:
@@ -22,9 +22,11 @@ class Silkscreen(Skin):
     default_variant = "orange"
     fonts = {"ui": "space-grotesk", "mono": "space-mono", "display": "space-grotesk"}
     type = {"small": TypeStyle("mono", 10.5), "label": TypeStyle("mono", 9.6), "body": TypeStyle("ui", 15.8),
-            "cell": TypeStyle("mono", 12), "title": TypeStyle("ui", 17, True), "display": TypeStyle("ui", 20.6)}
+            "cell": TypeStyle("mono", 12), "title": TypeStyle("ui", 17, True), "display": TypeStyle("ui", 20.6),
+            "clock": TypeStyle("mono", 24), "heading": TypeStyle("ui", 26)}
     header_u, col_head_u, footer_u, row_u = 87.0, 21.0, 28.0, 31.5
     margin_u, tile_u, layer_row_u = 19.5, 104.0, 28.0
+    home_header_u, home_cell_u = 78.0, (125.0, 120.0)
     inverse_focus = True
 
     # --- geometry of the row columns, shared by the heads and the rows
@@ -123,3 +125,43 @@ class Silkscreen(Skin):
         label = p.text(v.hint_label.upper(), "label", pal.dim, (key.right + m.px(12), cy), anchor="midleft")
         text, color = (v.toast, pal.accent) if v.toast else (v.status.upper(), pal.dim)
         p.text(text, "label", color, (rect.right - pad, cy), anchor="midright", max_w=rect.w - label.right - 3 * pad)
+
+    # --- home screen: a matrix of numbered cells
+    def paint_home_header(self, p: Painter, rect: pygame.Rect, v: HomeHeaderView) -> None:
+        pal, m = self.palette, p.m
+        pad, strip = m.px(self.margin_u), m.px(32.6)
+        sq = m.px(7.6)
+        p.fill(pygame.Rect(rect.x + pad, rect.y + (strip - sq) // 2, sq, sq), pal.accent)
+        label = p.text(v.app.upper(), "label", pal.dim, (rect.x + pad + sq + m.px(6), rect.y + strip // 2), anchor="midleft")
+        p.text(v.status.upper(), "label", pal.dim, (rect.right - pad, rect.y + strip // 2), anchor="midright",
+               max_w=rect.w - label.right - 2 * pad)
+        y = rect.y + strip + m.px(2)
+        clock = p.text(v.clock, "clock", pal.text, (rect.right - pad, y), anchor="topright")
+        p.text(v.date.upper(), "label", pal.dim, (clock.left - m.px(8), clock.bottom - m.px(4)), anchor="bottomright")
+        p.text(v.title, "heading", pal.text, (rect.x + pad, y), max_w=clock.left - 2 * pad)
+
+    def paint_app(self, p: Painter, rect: pygame.Rect, v: AppView) -> None:
+        pal, m = self.palette, p.m
+        bg, fg = self.focus_colors() if v.focused else (None, pal.text)
+        sub = fg if v.focused else pal.dim
+        if bg:
+            p.fill(rect, bg)
+        p.vline(rect.right - 1, rect.y, rect.bottom, pal.line)
+        p.hline(rect.x, rect.right, rect.bottom - 1, pal.line)
+        pad = m.px(8.7)
+        p.text(f"{v.index + 1:02d}" if not v.special else "··", "cell", sub, (rect.x + pad, rect.y + pad))
+        if v.running:
+            s = m.px(7)
+            p.fill(pygame.Rect(rect.right - pad - s, rect.y + pad + m.px(2), s, s), pal.on_accent if v.focused else pal.accent)
+        box = max(m.px(16), min(rect.w - 2 * pad, round(rect.h * 0.40)))
+        centre = (rect.centerx, rect.y + round(rect.h * 0.48))
+        if v.icon is not None:
+            p.image(v.icon, pygame.Rect(centre[0] - box // 2, centre[1] - box // 2, box, box))
+        else:
+            p.text(monogram(v.name), "clock", sub, centre, anchor="center")
+        if v.starting:
+            p.spinner(centre, box // 2 + m.px(3), fg, v.spin)
+        p.text(v.name, "body", fg, (rect.x + pad, rect.bottom - pad), anchor="bottomleft", bold=v.focused,
+               max_w=rect.w - 2 * pad, mode="middle")
+        if v.moving:
+            p.border(rect.inflate(-m.px(5), -m.px(5)), pal.on_accent if v.focused else pal.accent, 2)

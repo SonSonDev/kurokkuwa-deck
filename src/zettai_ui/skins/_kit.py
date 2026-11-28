@@ -43,3 +43,7 @@ def draw_crumbs(p: Painter, x: int, y: int, crumbs: Sequence[str], avail: int, r
         x = p.text(s, role, color, (x, y), bold=True).right
         if not last:
             x = p.text(f" {sep} ", role, sep_color, (x, y), bold=True).right
+
+
+def monogram(name: str) -> str:
+    return (name.strip()[:1] or "?").upper()

@@ -1,0 +1,143 @@
+"""Gamepad profiles: which key each button sends, per context (launcher, every app, one app).
+
+The `gamepad-keys` service turns the uConsole's buttons into keys; the launcher tells it which mapping applies by
+writing `/run/gamepad-keys.map` as the focus changes. This module only holds, edits and stores the profiles.
+"""
+from __future__ import annotations
+
+import copy
+import re
+from collections.abc import Callable
+from pathlib import Path
+
+from zettai_core.jsonstore import read_json, write_json
+
+BUTTONS = ["A", "B", "X", "Y", "L", "R"]  # L/R are the mouse buttons: their click always goes through, keys are added
+BINDING_RE = re.compile(r"^KEY_[A-Z0-9_]+(\+KEY_[A-Z0-9_]+)*$")
+DEFAULT_PAD = {
+    "launcher": {"layer": None, "layer_map": {},
+                 "base": {"A": "KEY_ENTER", "B": "KEY_LEFTCTRL+KEY_O", "X": "KEY_TAB", "Y": "KEY_LEFTCTRL+KEY_C",
+                          "L": "KEY_LEFTALT+KEY_LEFT", "R": "KEY_LEFTALT+KEY_RIGHT"}},
+    "default": {"layer": "Y", "base": {"A": "KEY_ENTER", "B": "KEY_ESC", "X": "KEY_TAB"},
+                "layer_map": {"A": "KEY_LEFTCTRL+KEY_C", "X": "KEY_LEFTCTRL+KEY_V", "B": "KEY_LEFTCTRL+KEY_O"}},
+}
+KEY_LABELS = {"LEFTCTRL": "Ctrl", "RIGHTCTRL": "Ctrl", "LEFTALT": "Alt", "RIGHTALT": "AltGr", "LEFTSHIFT": "Shift",
+              "RIGHTSHIFT": "Shift", "LEFTMETA": "Super", "ENTER": "Enter", "ESC": "Esc", "LEFT": "←", "RIGHT": "→",
+              "UP": "↑", "DOWN": "↓", "PAGEUP": "Page ↑", "PAGEDOWN": "Page ↓", "SPACE": "Space", "BACKSPACE": "Backspace",
+              "DELETE": "Del", "HOME": "Home", "END": "End", "TAB": "Tab", "INSERT": "Ins"}
+PRESETS = [("None", ""), ("Capture a key…", "@capture"), ("Enter", "KEY_ENTER"), ("Esc", "KEY_ESC"),
+           ("Tab", "KEY_TAB"), ("Space", "KEY_SPACE"), ("Backspace", "KEY_BACKSPACE"), ("Del", "KEY_DELETE"),
+           ("Ctrl (held)", "KEY_LEFTCTRL"), ("Alt (held)", "KEY_LEFTALT"), ("Shift (held)", "KEY_LEFTSHIFT"),
+           ("Ctrl+C", "KEY_LEFTCTRL+KEY_C"), ("Ctrl+V", "KEY_LEFTCTRL+KEY_V"), ("Ctrl+X", "KEY_LEFTCTRL+KEY_X"),
+           ("Ctrl+Z", "KEY_LEFTCTRL+KEY_Z"), ("Ctrl+S", "KEY_LEFTCTRL+KEY_S"), ("Ctrl+W", "KEY_LEFTCTRL+KEY_W"),
+           ("Ctrl+T", "KEY_LEFTCTRL+KEY_T"), ("Ctrl+F", "KEY_LEFTCTRL+KEY_F"), ("Alt+←", "KEY_LEFTALT+KEY_LEFT"),
+           ("Alt+→", "KEY_LEFTALT+KEY_RIGHT"), ("Alt+Tab", "KEY_LEFTALT+KEY_TAB"), ("Page ↑", "KEY_PAGEUP"),
+           ("Page ↓", "KEY_PAGEDOWN"), ("Home", "KEY_HOME"), ("End", "KEY_END"), ("F5", "KEY_F5"),
+           ("Launcher home (Ctrl+O)", "KEY_LEFTCTRL+KEY_O")]
+
+_MOD_KEYS = {"ctrl": "KEY_LEFTCTRL", "alt": "KEY_LEFTALT", "shift": "KEY_LEFTSHIFT", "super": "KEY_LEFTMETA"}
+_SPECIAL = {"enter": "ENTER", "escape": "ESC", "tab": "TAB", "space": "SPACE", "backspace": "BACKSPACE",
+            "delete": "DELETE", "insert": "INSERT", "left": "LEFT", "right": "RIGHT", "up": "UP", "down": "DOWN",
+            "home": "HOME", "end": "END", "pageup": "PAGEUP", "pagedown": "PAGEDOWN"}
+
+
+def binding_label(b: str) -> str:
+    if not b:
+        return "—"
+    txt = "+".join(KEY_LABELS.get(p[4:], p[4:]) for p in b.split("+"))
+    return txt + (" (Home)" if b == "KEY_LEFTCTRL+KEY_O" else "")
+
+
+def chord_to_binding(chord: str) -> str | None:
+    """'ctrl+c' -> 'KEY_LEFTCTRL+KEY_C'; a lone modifier ('ctrl') -> 'KEY_LEFTCTRL' (the button acts as that modifier
+    while held); None when the key has no evdev name we support."""
+    *mods, key = chord.split("+") if not chord.endswith("++") else [*chord[:-2].split("+"), "+"]
+    if not mods and key in _MOD_KEYS:
+        return _MOD_KEYS[key]
+    if key in _SPECIAL:
+        name = _SPECIAL[key]
+    elif len(key) == 1 and key.isalnum():
+        name = key.upper()
+    elif re.fullmatch(r"f([1-9]|1[0-2])", key):
+        name = key.upper()
+    else:
+        return None
+    if any(m not in _MOD_KEYS for m in mods):
+        return None
+    return "+".join([_MOD_KEYS[m] for m in ("ctrl", "alt", "shift", "super") if m in mods] + ["KEY_" + name])
+
+
+class PadStore:
+    """All profiles, with the app-specific ones created on first edit. `on_change` runs after every edit."""
+
+    def __init__(self, path: Path, on_change: Callable[[], None] = lambda: None):
+        self.path = Path(path)
+        self.on_change = on_change
+        self.profiles: dict[str, dict] = copy.deepcopy(DEFAULT_PAD)
+        self.problems: list[str] = []
+        self._load()
+
+    def _load(self) -> None:
+        try:
+            data = (read_json(self.path) or {}).get("profiles", {})
+        except (OSError, ValueError, AttributeError) as exc:
+            self.problems.append(f"{self.path}: unreadable ({exc}); default profiles used")
+            return
+        if not isinstance(data, dict):
+            return
+        clean = lambda m: {b: v for b, v in (m or {}).items() if b in BUTTONS and BINDING_RE.match(str(v))}
+        for name, prof in data.items():
+            if isinstance(prof, dict):
+                self.profiles[name] = {"layer": prof.get("layer") if prof.get("layer") in BUTTONS else None,
+                                       "base": clean(prof.get("base")), "layer_map": clean(prof.get("layer_map"))}
+
+    def save(self) -> None:
+        write_json(self.path, {"profiles": self.profiles})
+
+    def profile_for(self, ctx: str) -> dict:
+        """Profile used for a context: 'launcher', 'app:<Name>' (falls back to 'default')."""
+        return self.profiles.get(ctx) if ctx == "launcher" or ctx in self.profiles else self.profiles["default"]
+
+    def view(self, scope: str) -> tuple[dict, bool]:
+        """(profile shown for `scope`, inherited?): an app without its own profile shows the default one."""
+        if scope.startswith("app:") and scope not in self.profiles:
+            return self.profiles["default"], True
+        return self.profiles[scope], False
+
+    def _edit(self, scope: str) -> dict:
+        if scope.startswith("app:") and scope not in self.profiles:  # first edit: the app gets its own copy
+            self.profiles[scope] = copy.deepcopy(self.profiles["default"])
+        return self.profiles[scope]
+
+    def set_binding(self, scope: str, button: str, layer_col: bool, binding: str) -> None:
+        prof = self._edit(scope)
+        m = prof["layer_map"] if layer_col else prof["base"]
+        if binding:
+            m[button] = binding
+        else:
+            m.pop(button, None)
+        self._changed()
+
+    def set_layer(self, scope: str, button: str | None) -> None:
+        self._edit(scope)["layer"] = button
+        self._changed()
+
+    def reset(self, scope: str) -> None:
+        """An app profile is deleted (it follows the default again); the others return to their factory values."""
+        if scope.startswith("app:"):
+            self.profiles.pop(scope, None)
+        else:
+            self.profiles[scope] = copy.deepcopy(DEFAULT_PAD[scope])
+        self._changed()
+
+    def _changed(self) -> None:
+        self.save()
+        self.on_change()
+
+
+def write_map(path: str | Path, profile: dict | None) -> None:
+    """Tell the gamepad-keys service which mapping applies now (`None`: it falls back to its own config)."""
+    try:
+        write_json(Path(path), profile or {})
+    except OSError:
+        pass

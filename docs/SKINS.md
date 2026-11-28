@@ -28,6 +28,12 @@ Stored in `~/.config/zettai/appearance.json` (`{"skin": "swiss", "variant": "dar
 4. Draw only through the `Painter` (`p.text`, `p.fill`, `p.border`, `p.hline`, `p.tick`…) with sizes in **units** (`p.m.px(n)`), never raw pixels, and never a colour that is not in the palette.
 5. Run `PYTHONPATH=src python3 -m unittest discover -s tests`: the contract tests check your skin and every variant (contrast, a visible focus and selection, long names that never reach the edge, glyphs present in the fonts, everything drawing at five window sizes). Then `python3 tools/shots.py OUT yourskin` and look at the pictures.
 
+## Home screen hooks (the launcher)
+`home_layout(m)` (cells of the grid: a matrix in Silkscreen, a two-column menu in Phosphor, a clock panel beside big type in Swiss),
+`paint_home_header` (given the whole screen above the footer, so a skin can draw side panels), `paint_app` (an `AppView`: number or
+hotkey, icon or monogram, running mark, loading spinner, focus, moving) and `paint_progress` (the loading screen). Type roles
+`clock` and `heading` exist for them. The contract tests check layout fit, visible focus/running/moving/loading, no overflow.
+
 ## Add a new component
 Add a view model in `views.py`, a `paint_*` hook with a palette-based default on `Skin`, implement it in the skins that want a special look, and add it to the contract test's "everything draws" list.
 

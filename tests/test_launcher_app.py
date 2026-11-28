@@ -1,0 +1,273 @@
+"""The launcher application driven headless, with fake windows and processes (no compositor, no real apps)."""
+import json
+import os
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+import pygame
+
+from test_launcher_logic import FakeProc, FakeWindows
+from zettai_launcher.actions import ACTIONS, CONTEXTS, INTENDED_SHADOWS
+from zettai_launcher.app import LauncherApp
+from zettai_launcher.paths import Paths
+from zettai_core.keymap import Keymap
+from zettai_ui.layers import HelpLayer, MenuLayer
+
+
+class LauncherAppTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        r = self.root = Path(tmp.name)
+        (r / "apps").mkdir()
+        for name, exe in (("Alpha", "sh"), ("Beta", "sh"), ("Gamma", "sh"), ("Delta", "sh"), ("Ghost", "no-such-binary-xyz"), ("Quiet", "sh")):
+            (r / "apps" / f"{name}.desktop").write_text(f"[Desktop Entry]\nType=Application\nName={name}\nExec={exe}\n")
+        (r / "launcher.conf").write_text("hide = Quiet\nraw = Delta\n")
+        self.paths = Paths(conf=r / "launcher.conf", state=r / "state.json", pad=r / "pad.json", pad_map=r / "map.json",
+                           pad_mode=r / "mode", registry=r / "reg.json", mainpid=r / "pid", keymap=r / "keymap.json",
+                           shared=r / "shared", app_dirs=(str(r / "apps"),))
+        self.screen = pygame.display.set_mode((1280, 720))
+        self.win = FakeWindows()
+        self.app = self.make()
+
+    def make(self, **kw):
+        return LauncherApp(self.screen, self.paths, windows=self.win, popen=FakeProc, ppi=295, **kw)
+
+    def press(self, *chords):
+        for c in chords:
+            self.app.on_chord(c)
+        self.app.draw()  # every state must also render
+
+    def names(self):
+        return [a.name for a in self.app.home.apps]
+
+    def test_grid_content_and_specials(self):
+        self.assertEqual(self.names(), ["Alpha", "Beta", "Delta", "Gamma", "Hidden", "Quit"])  # Ghost (missing) and Quiet (conf) are hidden
+        self.assertEqual([a.name for a in self.app.home.hidden_apps], ["Ghost", "Quiet"])
+
+    def test_navigation_and_launch(self):
+        self.press("right", "enter")
+        self.assertEqual(self.app.running.entries[0].name, "Beta")
+        self.assertEqual(self.app.running.entries[0].proc.argv, ["sh"])
+        self.assertEqual(json.loads(self.paths.state.read_text())["usage"], {"Beta": 1})
+
+    def test_repeated_enter_does_not_start_twice_and_a_visible_app_is_resumed(self):
+        self.press("enter", "enter")
+        self.assertEqual(len(self.app.running.entries), 1)
+        self.win.wins.append(("alpha-app", "Alpha"))
+        self.app.running.refresh()
+        self.press("enter")
+        self.assertEqual(len(self.app.running.entries), 1)
+        self.assertEqual(self.win.calls[-1], ("focus", "app_id:alpha-app"))
+
+    def test_quick_launch_keys(self):
+        self.press("3")
+        self.assertEqual((self.app.home.selected, self.app.running.entries[0].name), (2, "Delta"))
+        self.press("0")   # app 10 does not exist: nothing happens
+        self.assertEqual(len(self.app.running.entries), 1)
+
+    def test_quit_entry_and_ctrl_q(self):
+        self.press("end", "enter")
+        self.assertFalse(self.app.running_flag)
+        app = self.make()
+        app.on_chord("ctrl+q")
+        self.assertFalse(app.running_flag)
+
+    def test_hide_and_restore_through_the_hidden_screen(self):
+        self.press("h")
+        self.assertNotIn("Alpha", self.names())
+        self.assertEqual(json.loads(self.paths.state.read_text())["hidden"], ["Alpha"])
+        self.press("end", "left", "enter")        # the Hidden entry (just before Quit)
+        self.assertEqual(self.app.layers[-1].context, "hidden")
+        self.press("tab")                          # restore the first hidden app (Alpha)
+        self.assertIn("Alpha", self.names())
+        self.press("escape")
+        self.assertEqual(self.app.layers, [])
+
+    def test_hidden_screen_opens_an_app(self):
+        self.press("end", "left", "enter", "down", "enter")   # Ghost is missing: second row is Quiet
+        self.assertEqual(self.app.layers, [])
+        self.assertEqual(self.app.running.entries[0].name, "Quiet")
+
+    def test_failed_launch_offers_to_hide_it(self):
+        self.press("enter")
+        self.app.running.entries[0].proc.returncode = 1
+        self.app.running.entries[0].t0 -= 10
+        self.app.poll()
+        self.assertIn("did not open", self.app._toast)
+        self.press("h")
+        self.assertNotIn("Alpha", self.names())
+
+    def test_moving_an_icon(self):
+        self.press("m", "right", "right")
+        self.assertEqual(self.names()[:3], ["Beta", "Delta", "Alpha"])
+        self.press("enter")
+        self.assertFalse(self.app.home.moving)
+        self.assertEqual(json.loads(self.paths.state.read_text())["order"][:3], ["Beta", "Delta", "Alpha"])
+        self.assertEqual(json.loads(self.paths.state.read_text())["sort"], "custom")
+
+    def test_recents_layer_resume_close_and_close_all(self):
+        self.press("enter", "right", "enter")
+        for n in ("Alpha", "Beta"):
+            self.win.wins.append((n.lower(), n))
+        self.app.running.refresh()
+        self.press("r")
+        self.assertEqual(self.app.layers[-1].context, "recents")
+        self.press("tab")                         # Tab closes the selected app here, it does not open the menu
+        self.assertTrue(self.app.running.entries[0].closing)
+        self.press("down", "down", "enter")       # "Close all"
+        self.assertTrue(all(e.closing for e in self.app.running.entries))
+        self.press("r")
+        self.assertEqual(self.app.layers, [])
+
+    def test_settings_menu_and_its_submenus(self):
+        self.press("tab")
+        menu = self.app.layers[-1]
+        self.assertIsInstance(menu, MenuLayer)
+        menu.cursor = [i.label for i in menu.items].index("Sort…")
+        self.press("enter")
+        self.assertEqual(self.app.layers[-1].title, "Sort by")
+        self.app.layers[-1].cursor = 2
+        self.press("enter")
+        self.assertEqual(self.app.state.sort, "usage")
+        self.assertEqual(json.loads(self.paths.state.read_text())["sort"], "usage")
+        self.press("tab")
+        menu = self.app.layers[-1]
+        menu.cursor = [i.label for i in menu.items].index("Background apps…")
+        self.press("enter")
+        self.app.layers[-1].cursor = 0
+        self.press("enter")
+        self.assertEqual(self.app.state.bg_max, 2)
+
+    def test_background_limit_is_applied(self):
+        self.app.state.bg_max = 2
+        for _ in range(3):
+            self.press("enter", "right")
+        self.assertEqual(sum(1 for e in self.app.running.entries if not e.closing), 2)
+
+    def test_appearance_is_shared_and_saved(self):
+        self.press("ctrl+shift+t")
+        saved = json.loads((self.paths.shared / "appearance.json").read_text())
+        self.assertEqual((saved["skin"], saved["variant"]), (self.app.skin.key, self.app.skin.variant))
+        self.press("alt+right", "alt+left")
+        self.press("ctrl+t")
+        menu = self.app.layers[-1]
+        menu.cursor = next(i for i, it in enumerate(menu.items) if it.label.startswith("Swiss · dark"))
+        self.press("enter")
+        self.assertEqual((self.app.skin.key, self.app.skin.variant), ("swiss", "dark"))
+        self.press("down", "enter")   # still fully usable after the swap
+
+    def test_pad_screen_edits_the_profile_and_applies_it(self):
+        self.press("g")
+        layer = self.app.layers[-1]
+        self.assertEqual(layer.context, "pad")
+        self.press("down", "down", "enter")        # row "A" of the default profile: opens the preset list
+        self.assertEqual(layer.cursor, 2)           # on the current binding (Enter)
+        layer.cursor = 4                            # Tab
+        self.press("enter")
+        self.assertEqual(self.app.pad_store.profiles["default"]["base"]["A"], "KEY_TAB")
+        self.assertEqual(layer.cursor, 2)           # back on the row we edited
+        self.press("delete")
+        self.assertNotIn("A", self.app.pad_store.profiles["default"]["base"])
+        self.press("up", "up", "left")             # profile: default -> launcher
+        self.assertEqual(self.app.layers[-1]._rows()[0].hint, "Launcher")
+        self.press("escape")
+        self.assertEqual(self.app.layers, [])
+
+    def test_pad_capture_reads_keys_raw_and_a_lone_modifier_on_release(self):
+        self.press("g", "down", "down", "enter")
+        layer = self.app.layers[-1]
+        layer.cursor = 1
+        self.press("enter")                         # "Capture a key…"
+        self.assertTrue(layer.wants_raw_keys)
+        ev = lambda t, k, m=0: pygame.event.Event(t, key=k, mod=m, unicode="")
+        self.app.handle_event(ev(pygame.KEYDOWN, pygame.K_LCTRL, pygame.KMOD_LCTRL))
+        self.app.handle_event(ev(pygame.KEYDOWN, pygame.K_c, pygame.KMOD_LCTRL))   # Ctrl+C, not Ctrl alone
+        self.app.handle_event(ev(pygame.KEYUP, pygame.K_LCTRL))
+        self.assertEqual(self.app.pad_store.profiles["default"]["base"]["A"], "KEY_LEFTCTRL+KEY_C")
+        self.press("enter")
+        layer.cursor = 1
+        self.press("enter")
+        self.app.handle_event(ev(pygame.KEYDOWN, pygame.K_LSHIFT, pygame.KMOD_LSHIFT))
+        self.app.handle_event(ev(pygame.KEYUP, pygame.K_LSHIFT))
+        self.assertEqual(self.app.pad_store.profiles["default"]["base"]["A"], "KEY_LEFTSHIFT")
+
+    def test_gamepad_mapping_follows_the_window_in_front(self):
+        self.app.focused = False
+        self.press("enter")                                # Alpha, then Delta (an emulator: "raw"), one at a time
+        self.win.wins.append(("alpha", "Alpha"))
+        self.app.running.refresh()
+        self.press("right", "right", "enter")
+        self.win.wins.append(("delta", "Delta"))
+        self.app.running.refresh()
+        self.app.poll()
+        self.assertEqual(self.app.pad_ctx, "default")   # no window in front: the default profile
+        self.win.active = "delta"
+        self.app.poll()
+        self.assertEqual((self.app.pad_ctx, self.paths.pad_mode.read_text()), ("app:Delta", "raw"))
+        self.app.focused = True
+        self.app.poll()
+        self.assertEqual((self.app.pad_ctx, self.paths.pad_mode.read_text()), ("launcher", "keys"))
+        self.assertEqual(json.loads(self.paths.pad_map.read_text()), self.app.pad_store.profiles["launcher"])
+
+    def test_go_home_closes_everything(self):
+        self.press("tab", "m")
+        self.app.go_home()
+        self.assertEqual((self.app.layers, self.app.home.moving), ([], False))
+
+    def test_help_lists_the_launcher_shortcuts(self):
+        self.press("shift+/")
+        layer = self.app.layers[-1]
+        self.assertIsInstance(layer, HelpLayer)
+        labels = [r.label for r in layer.rows]
+        self.assertIn("Recent apps", labels)
+        self.assertIn("Home", labels)  # the group title
+
+    def test_shortcuts_are_remappable_and_saved(self):
+        self.press("ctrl+k")
+        ed = self.app.layers[-1].editor
+        ed.cursor = [a.id for a in ed.actions].index("home.hide")
+        self.press("enter", "f9")
+        self.press("escape", "f9")
+        self.assertNotIn("Alpha", self.names())
+        self.assertEqual(json.loads(self.paths.keymap.read_text())["bindings"]["home.hide"], ["f9"])
+        self.assertEqual(self.make().keymap.resolve("home", "f9"), "home.hide")
+
+    def test_renders_at_every_size_with_every_skin(self):
+        from zettai_ui.skin import skin_class, skin_keys
+        for w, h, ppi in ((1280, 720, 295), (720, 1280, 295), (800, 480, 160), (1920, 1080, 96), (320, 240, 96)):
+            screen = pygame.display.set_mode((w, h))
+            for key in skin_keys():
+                app = LauncherApp(screen, self.paths, windows=self.win, popen=FakeProc, ppi=ppi)
+                for variant in skin_class(key).variants:
+                    app._set_look(key, variant)
+                    for chords in ([], ["tab"], ["escape", "g"], ["escape", "r"], ["escape", "shift+/"], ["escape", "ctrl+k"], ["escape", "m"]):
+                        for c in chords:
+                            app.on_chord(c)
+                        app.draw()
+                        app.layers.clear()
+                        app.home.stop_moving()
+
+    def test_a_missing_icon_theme_or_wlrctl_never_breaks_drawing(self):
+        self.win.wins = None
+        self.app.poll()
+        self.press("enter")
+        self.app.draw()
+
+    def test_defaults_have_no_unintended_shadowing(self):
+        km = Keymap(ACTIONS, CONTEXTS)
+        found = set()
+        for a in ACTIONS:
+            for k in a.keys:
+                for c in km.conflicts_for(a.id, k):
+                    found.add((a.id, c.action_id))
+                    self.assertEqual(c.kind, "shadow", f"{a.id} and {c.action_id} both use {k} in the same context")
+        self.assertEqual({p for p in found if p[0] in {x[0] for x in INTENDED_SHADOWS}}, INTENDED_SHADOWS)
+        self.assertEqual(found, INTENDED_SHADOWS | {(b, a) for a, b in INTENDED_SHADOWS})
+
+
+if __name__ == "__main__":
+    unittest.main()
