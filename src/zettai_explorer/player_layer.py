@@ -43,6 +43,7 @@ class PlayerLayer:
         self.bars = True
         self.closed = False
         self.after_close: Callable[[], None] | None = None
+        self.backgrounded = False            # closed on purpose but still playing: the explorer keeps it
         self.volume = 1.0
         self._muted = False
         self._seek_target: float | None = None
@@ -134,6 +135,12 @@ class PlayerLayer:
         if action in ("player.close", "nav.cancel"):
             self.close()
             return CLOSE
+        if action == "player.background":
+            if self.engine is None or self.info is None or self.info.has_video or not self.info.has_audio:
+                self._show(tr("Only sounds can play in the background"))
+                return None
+            self.backgrounded = self.closed = True
+            return CLOSE
         if action == "player.next":
             self.step_track(1)
         elif action == "player.prev":
@@ -177,6 +184,17 @@ class PlayerLayer:
         duration = self.info.duration if self.info else 0.0
         self._seek_target = min(max(0.0, to), max(0.0, duration - 0.2)) if duration else max(0.0, to)
         self._seek_at = self._now() + SEEK_SETTLE
+
+    def background_label(self) -> str:
+        """What the explorer's footer says while this layer plays in the background."""
+        e = self.engine
+        paused = e is not None and not e.playing and not e.ended
+        duration = self.info.duration if self.info else 0.0
+        clock = f"{format_duration(self.position())} / {format_duration(duration)}" if duration else format_duration(self.position())
+        return f"{'⏸' if paused else '♪'} {self.path.name}  {clock}"
+
+    def tick(self) -> None:
+        self._tick()
 
     def _tick(self) -> None:
         """Called at every draw: apply a settled seek, go on to the next file when this one has ended."""
@@ -226,7 +244,7 @@ class PlayerLayer:
             skin.paint_viewer_info(p, pygame.Rect(p.rect.w - width, top, width, max(1, bottom - top)), tuple(self.rows))
 
     def _hint(self) -> str:
-        return tr("Space plays · Left/Right seek · Up/Down volume · N/P next/previous · I details · Esc closes")
+        return tr("Space plays · Left/Right seek · Up/Down volume · N/P next/previous · B background · I details · Esc closes")
 
     def _draw_progress(self, p: Painter, rect: pygame.Rect, duration: float) -> None:
         pal = p.skin.palette

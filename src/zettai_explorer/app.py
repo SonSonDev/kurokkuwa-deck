@@ -112,6 +112,8 @@ class App:
         self.running = True
         self.dirty = True
         self._toast, self._toast_until = "", 0.0
+        self.background = None               # a PlayerLayer kept playing after its screen closed (music while browsing)
+        self._bg_label = ""
         for problem in (*self.appearance.problems, *self.keymap.problems, *self.settings_store.problems,
                         *skins.CUSTOM_PROBLEMS):
             self.toast(problem)
@@ -352,6 +354,7 @@ class App:
         for layer in [l for l in self.layers if getattr(l, "closed", False)]:
             self.layers.remove(layer)
             self.dirty = True
+            self._adopt_background(layer)
             if getattr(layer, "after_close", None):
                 layer.after_close()
 
@@ -386,9 +389,12 @@ class App:
             self._apply_appearance()
             self._save_appearance()
             self.toast(tr("Interface size: {percent} %", percent=round(self.appearance.ui_scale * 100)))
+        elif action.startswith("media."):
+            self._media_action(action)
         elif top is not None:
             if top.handle(action) == CLOSE or getattr(top, "closed", False):
                 self.layers.remove(top)
+                self._adopt_background(top)
                 if getattr(top, "after_close", None):
                     top.after_close()
                 self._reap_layers()                  # a dialog may have closed the layer below it (the editor after "Discard")
@@ -414,6 +420,48 @@ class App:
         else:
             label = next((a.title for a in ACTIONS if a.id == action), action)
             self.toast(tr("{action}: not available yet", action=label))
+
+    # --- music kept playing while browsing
+    def _adopt_background(self, layer) -> None:
+        if getattr(layer, "backgrounded", False):
+            self._stop_background()
+            layer.backgrounded = False
+            self.background = layer
+            self.toast(tr("Playing in the background"))
+
+    def _stop_background(self) -> None:
+        if self.background is not None:
+            self.background.close()
+            self.background = None
+            self.dirty = True
+
+    def _media_action(self, action: str) -> None:
+        bg = self.background
+        if bg is None or bg.engine is None:
+            self.toast(tr("No music in the background (B in the player keeps it playing)"))
+            return
+        if action == "media.stop":
+            self._stop_background()
+            self.toast(tr("Background music stopped"))
+        elif action == "media.toggle":
+            bg.handle("player.toggle")
+        elif action == "media.next":
+            bg.handle("player.next")
+        elif action == "media.prev":
+            bg.handle("player.prev")
+
+    def _tick_background(self) -> None:
+        bg = self.background
+        if bg is None:
+            return
+        if any(type(l).__name__ == "PlayerLayer" for l in self.layers):   # a player opened on top: it takes over the sound card
+            self._stop_background()
+            return
+        bg.tick()
+        label = bg.background_label()
+        if label != self._bg_label:
+            self._bg_label = label
+            self.dirty = True
 
     def _settings_action(self, action: str) -> None:
         if action == "gallery.clear_cache":
@@ -502,7 +550,8 @@ class App:
                 self.browsers[g.browser].follow(g.vp)
         keys = self.keymap.keys_for("app.help")
         draw_explorer(p, geoms, self.browsers, self.active, self.parent_column, self._preview_view(geoms),
-                      hint_key=format_chord(keys[0]) if keys else "–", toast=self._toast, cut=self.files.cut_paths, notes=self._notes)
+                      hint_key=format_chord(keys[0]) if keys else "–", toast=self._toast,
+                      playing=self._bg_label if self.background is not None else "", cut=self.files.cut_paths, notes=self._notes)
         for layer in self.layers:
             layer.draw(p)
         self.skin.paint_foreground(p)
@@ -516,6 +565,7 @@ class App:
         try:
             self._loop(clock)
         finally:
+            self._stop_background()
             self.ball.stop()
             self.preview.stop()
             if self._thumb_worker:
@@ -536,6 +586,7 @@ class App:
                 self.dirty = True
             if any(b.results is not None and b.results.source.running for b in self.browsers):
                 self.dirty = True
+            self._tick_background()
             self.on_ball(self.ball.poll(held_modifiers(), active=pygame.key.get_focused()))
             if self.layers and getattr(self.layers[-1], "live", False):
                 self.dirty = True

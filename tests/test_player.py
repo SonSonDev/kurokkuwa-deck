@@ -18,6 +18,7 @@ import pygame
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from zettai_explorer.player_engine import BYTES_PER_SECOND, MediaInfo, PlayerEngine, fit_size
 from zettai_explorer.player_layer import PlayerLayer
+from zettai_ui.layers import CLOSE
 from zettai_ui.metrics import make_metrics
 from zettai_ui.painter import Painter
 from zettai_ui.skin import make_skin
@@ -240,6 +241,24 @@ class LayerTests(unittest.TestCase):
         self.sink.heard = 0.2
         self.draw(layer)
         self.assertTrue(layer.engine.playing)
+
+    def test_background_keeps_the_sound_playing_after_the_screen_closes(self):
+        layer = self.layer(0)
+        wait_for(lambda: layer.engine is not None)
+        layer.info = MediaInfo(60.0, 0, 0, 0.0, has_audio=True, has_video=False)
+        self.assertEqual(layer.handle("player.background"), CLOSE)
+        self.assertTrue(layer.backgrounded and layer.closed)
+        self.assertIsNotNone(layer.engine)                       # not released: the sound goes on
+        self.assertIn(layer.path.name, layer.background_label())
+        layer.handle("player.toggle")
+        self.assertTrue(layer.background_label().startswith("⏸"))
+
+    def test_a_video_cannot_go_to_the_background(self):
+        layer = self.layer(0)
+        wait_for(lambda: layer.engine is not None)
+        layer.info = MediaInfo(60.0, 64, 48, 25.0, has_audio=True, has_video=True)
+        self.assertIsNone(layer.handle("player.background"))
+        self.assertFalse(layer.closed)
 
     def test_space_pauses_and_resumes(self):
         layer = self.layer()

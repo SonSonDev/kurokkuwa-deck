@@ -125,7 +125,13 @@ EXPLORER_ACTIONS: tuple[Action, ...] = (
     _a("player.prev", "Previous file (or the start)", "player", "p"),
     _a("player.info", "Details", "player", "i"),
     _a("player.fullscreen", "Hide the bars", "player", "f"),
+    _a("player.background", "Keep playing in the background", "player", "b"),
     _a("player.close", "Close", "player", "escape", "backspace"),
+    # --- music kept playing while browsing
+    _a("media.toggle", "Background music: play or pause", "browser", "ctrl+space"),
+    _a("media.next", "Background music: next", "browser", "ctrl+right"),
+    _a("media.prev", "Background music: previous", "browser", "ctrl+left"),
+    _a("media.stop", "Background music: stop", "browser", "ctrl+shift+space"),
     # --- picture editor
     _a("editor.apply", "Apply", "editor", "enter"),
     _a("editor.undo", "Undo", "editor", "ctrl+z"),

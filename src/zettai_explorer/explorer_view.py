@@ -86,7 +86,8 @@ class ParentColumn:
 
 
 def draw_explorer(p: Painter, geoms: list[PaneGeometry], browsers: list[BrowserState], active: int, parent: ParentColumn,
-                  preview: PreviewView, *, hint_key: str, toast: str, cut=frozenset(), notes=lambda paths: {}) -> None:
+                  preview: PreviewView, *, hint_key: str, toast: str, playing: str = "", cut=frozenset(),
+                  notes=lambda paths: {}) -> None:
     skin, m = p.skin, p.m
     lay = skin.layout(m, col_heads=False)
     skin.paint_background(p)
@@ -113,6 +114,7 @@ def draw_explorer(p: Painter, geoms: list[PaneGeometry], browsers: list[BrowserS
             skin.paint_preview(p, g.inner, preview)
     arrow = "↓" if b.sort.reverse else "↑"
     status = tr("sort: {key} {arrow}", key=tr_var(SORT_NAMES[b.sort.key.value]), arrow=arrow) + (("  ·  " + tr("hidden shown")) if b.show_hidden else "")
+    status = f"{playing}  ·  {status}" if playing else status
     skin.paint_footer(p, pygame.Rect(0, m.height - lay.footer_h, m.width, lay.footer_h), FooterView(hint_key, tr("shortcuts"), status, toast))
 
 
