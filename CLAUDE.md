@@ -1,9 +1,9 @@
-# CLAUDE.md — Zettai Explorer Pi (Python, Pygame)
+# CLAUDE.md — Zettai Deck (Python, Pygame)
 
 ## Context
 - Developer: experienced web front-end (Vue, TypeScript). Talk to them in **French**. Code, identifiers, comments, docs and commit messages in **English**.
 - Target: the ClockworkPi uConsole (Raspberry Pi CM4, Debian 12, Python 3.11), run from the launcher (labwc, Wayland). Personal tool, solo.
-- Companion of the Android app `sonsondev/zettai-explorer` (same product ideas, same docs method). Its features are the reference; this project adapts them to a 5-inch screen with no touch.
+- The repository holds the shared toolkit and every app of the family (explorer, launcher, more to come). The explorer is the companion of the Android app `sonsondev/zettai-explorer` (same product ideas, same docs method). Its features are the reference; this project adapts them to a 5-inch screen with no touch.
 
 ## Device rules (always apply; details in `~/docs/ETAT-INTERFACES.md`)
 - Screen 1280x720 landscape (110x62 mm, ~295 ppi), but **never hard-code it**: the layout follows the real window size (size classes, landscape and portrait, external HDMI).

@@ -9,7 +9,7 @@ from .app import App, open_window
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="zettai-explorer-pi", description="File manager and gallery for the uConsole")
+    ap = argparse.ArgumentParser(prog="zettai-explorer", description="File manager and gallery for the uConsole")
     ap.add_argument("folder", nargs="?", default=os.path.expanduser("~"), help="folder to open (default: home)")
     ap.add_argument("--default-keys", action="store_true",
                     help="ignore the saved shortcuts for this run (recovery if the keymap became unusable)")

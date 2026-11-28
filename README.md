@@ -1,22 +1,33 @@
-# Zettai Explorer Pi
+# Zettai Deck
 
-A file manager that is also a gallery, for the ClockworkPi uConsole (Raspberry Pi CM4, 5-inch 1280x720 screen, no touch).
-Personal tool. Companion of [zettai-explorer](https://github.com/SonSonDev/zettai-explorer) (Android).
+Apps for the ClockworkPi uConsole (Raspberry Pi CM4, 5-inch 1280x720 screen, no touch), built on one shared toolkit.
+Personal tool. The explorer is the companion of [zettai-explorer](https://github.com/SonSonDev/zettai-explorer) (Android).
 
-- Pygame, drawn entirely by the app through swappable **skins** (Silkscreen, Phosphor, Swiss; add your own): the layout follows the real window size.
+| Package | What |
+|---|---|
+| `zettai_core` | pure logic shared by every app: actions, remappable keymap, appearance, translation, formatting |
+| `zettai_ui` | Pygame toolkit: **swappable skins** (Silkscreen, Phosphor, Swiss; add your own), fonts, layers, list/grid/home views |
+| `zettai_explorer` | file manager and gallery (`zettai`) |
+| `zettai_launcher` | home screen of the labwc session (`launcher`) |
+
+- Drawn entirely by the toolkit: every look is a skin, the layout follows the real window size.
 - Keyboard and gamepad first; **every action can be remapped** (in-app screen or JSON file).
 - Shortcuts are not shown everywhere: `?` opens the list of those that apply on the current screen.
+- Translation prepared (English text as the key, JSON catalogs); French to come.
 
 ## Run and test
 
 ```
 PYTHONPATH=src python3 -m unittest discover -s tests   # unit tests
-PYTHONPATH=src python3 -m zettai_explorer      # the app (not written yet)
+PYTHONPATH=src python3 -m zettai_explorer [folder]     # the explorer
+PYTHONPATH=src python3 -m zettai_launcher              # the launcher (in a labwc session)
+python3 tools/shots.py OUT  |  tools/shots_launcher.py OUT   # headless screenshots of every skin
+python3 tools/i18n.py check                            # translation catalogs in sync
 ```
 
 Dependencies are Debian packages: `python3-pygame`, `python3-pil`.
 
 ## Documentation
 
-`docs/BRIEF.md` (why), `docs/SPEC.md` (features and status), `docs/ARCHITECTURE.md` (code map), `docs/SKINS.md` (how to add a look), `docs/DECISIONS.md` (decision log).
+`docs/BRIEF.md` (why), `docs/SPEC.md` (features and status), `docs/ARCHITECTURE.md` (code map), `docs/SKINS.md` (how to add a look), `docs/I18N.md` (translation), `docs/DECISIONS.md` (decision log).
 Device rules (screen, buttons, shortcuts): `~/docs/ETAT-INTERFACES.md` on the uConsole.

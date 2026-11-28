@@ -50,5 +50,5 @@ Pygame event → `zettai_ui.input` builds a chord → `Keymap.resolve(active con
 ## Rules
 - Pure logic (`zettai_core`, listing, browser state, file operations) never imports Pygame; `zettai_ui` never imports an app; apps never call `pygame.draw` or load fonts.
 - Layout is computed from the window size at every resize; no pixel constant outside skins (in units) and metrics.
-- Configuration: `~/.config/zettai/` (appearance, `skins/*.json`), `~/.config/zettai-explorer-pi/` (keymap, settings); thumbnails later in `~/.cache/zettai-explorer-pi/`. `ZETTAI_CONFIG_ROOT` moves everything (tests).
+- Configuration: `~/.config/zettai/` (appearance, `skins/*.json`), `~/.config/zettai-explorer/` (keymap, settings); thumbnails later in `~/.cache/zettai-deck/`. `ZETTAI_CONFIG_ROOT` moves everything (tests).
 - Text a skin draws must exist in its fonts: every skin lists `required_glyphs` and the contract tests check them (Font.metrics cannot: see `fonts.has_glyphs`).

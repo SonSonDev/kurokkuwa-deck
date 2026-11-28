@@ -1,5 +1,11 @@
 # Decisions (newest first)
 
+## 2026-11-28 — The repository is renamed zettai-deck
+- Choice: `zettai-explorer-pi` becomes `zettai-deck` (the uConsole is a "cyberdeck"); it holds the toolkit and all the apps. The explorer keeps its own app name `zettai-explorer` (command `zettai`, config folder `~/.config/zettai-explorer`, migrated automatically from `~/.config/zettai-explorer-pi`), the Python packages keep their names.
+- Why: the repository stopped being one app when the launcher moved onto the toolkit; more apps are planned.
+- Transition: `~/repos/zettai-explorer-pi` stays as a symbolic link to the new folder so older scripts and other sessions keep working; remove it once nothing refers to it.
+- Revert: rename the folder back and restore the previous paths in `~/.local/bin/{zettai,launcher,blackbox-view}`.
+
 ## 2026-11-28 — Translation prepared: English text as the key, JSON catalogs per package
 - Choice: `tr("English text", name=value)` / `trn` / `N_`, catalogs `src/<package>/locales/<lang>.json` (`""` = fall back to English), language from `appearance.json` (`language`, automatic by default). A tool extracts the strings from the code (AST) and keeps the catalogs in sync; tests fail on drift, on lost placeholders and on bare literals or f-strings given to things that display them. French catalogs are generated but empty and not selectable yet (not a priority, asked by the developer).
 - Why: no key naming to maintain, readable code, English works with no file, new strings cannot be forgotten, adding French later is filling four JSON files and adding a selector. Alternative considered: explicit keys (`menu.sort`), rejected as heavier for a solo project with the English text already acting as documentation.
@@ -26,7 +32,7 @@
 - Revert: the pure modules (`keymap`, `listing`, `ops`) do not depend on Pygame and can serve another front end.
 
 ## 2026-11-28 — Everything remappable, actions instead of keys
-- Choice: screens only receive action ids; a `Keymap` maps chords to actions per context, with user overrides in JSON (`~/.config/zettai-explorer-pi/keymap.json`), conflict detection and reserved system chords.
+- Choice: screens only receive action ids; a `Keymap` maps chords to actions per context, with user overrides in JSON (`~/.config/zettai-explorer/keymap.json`), conflict detection and reserved system chords.
 - Why: requested by the developer ("remap everything"); keyboard shortcuts are welcome besides the gamepad; the help overlay and the remap screen are generated from the registry, so they never drift.
 - Detail: the physical gamepad buttons are remapped by the launcher's profiles (`launcher-pad.json`), not here; they reach this app as keys.
 

@@ -1,5 +1,5 @@
 [project]
-name = "zettai-explorer-pi"
+name = "zettai-deck"
 version = "0.1.0"
 description = "File manager and gallery for the ClockworkPi uConsole (Pygame, keyboard and gamepad first)"
 requires-python = ">=3.11"

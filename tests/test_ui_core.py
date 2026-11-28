@@ -8,6 +8,7 @@ import pygame
 
 from zettai_core.formatting import format_date, format_size
 from zettai_core.appearance import Appearance, load_appearance
+from zettai_core.paths import app_config_dir, migrate_config, shared_config_dir
 from zettai_explorer.settings import Settings, load_settings
 from zettai_ui.display import parse_wlr_randr
 from zettai_ui.input import chord_from_event
@@ -145,6 +146,36 @@ class AppearanceTests(unittest.TestCase):
         self.path.write_text("[1,")
         a = load_appearance(self.path)
         self.assertEqual((a.skin, len(a.problems)), (Appearance().skin, 1))
+
+
+class PathsTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.old_env = os.environ.get("ZETTAI_CONFIG_ROOT")
+        os.environ["ZETTAI_CONFIG_ROOT"] = tmp.name
+        self.addCleanup(lambda: os.environ.pop("ZETTAI_CONFIG_ROOT") if self.old_env is None else os.environ.update(ZETTAI_CONFIG_ROOT=self.old_env))
+        self.root = Path(tmp.name)
+
+    def test_folders(self):
+        self.assertEqual(shared_config_dir(), self.root / "zettai")
+        self.assertEqual(app_config_dir("zettai-explorer"), self.root / "zettai-explorer")
+
+    def test_a_renamed_apps_config_is_moved_once(self):
+        (self.root / "old-name").mkdir()
+        (self.root / "old-name" / "keymap.json").write_text("{}")
+        self.assertTrue(migrate_config("old-name", "new-name"))
+        self.assertTrue((self.root / "new-name" / "keymap.json").exists())
+        self.assertFalse((self.root / "old-name").exists())
+        self.assertFalse(migrate_config("old-name", "new-name"))          # nothing left to move
+
+    def test_an_existing_new_config_is_never_overwritten(self):
+        (self.root / "old-name").mkdir()
+        (self.root / "new-name").mkdir()
+        (self.root / "new-name" / "keymap.json").write_text("mine")
+        self.assertFalse(migrate_config("old-name", "new-name"))
+        self.assertEqual((self.root / "new-name" / "keymap.json").read_text(), "mine")
+        self.assertTrue((self.root / "old-name").exists())
 
 
 if __name__ == "__main__":

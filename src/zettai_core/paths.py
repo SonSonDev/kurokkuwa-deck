@@ -19,3 +19,15 @@ def _root() -> Path:
     if os.environ.get("ZETTAI_CONFIG_ROOT"):
         return Path(os.environ["ZETTAI_CONFIG_ROOT"])
     return Path(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"))
+
+
+def migrate_config(old_name: str, new_name: str) -> bool:
+    """Move an app's config folder to its new name (once: nothing happens if the new one exists). True if moved."""
+    old, new = app_config_dir(old_name), app_config_dir(new_name)
+    if old.is_dir() and not new.exists():
+        try:
+            old.rename(new)
+            return True
+        except OSError:
+            return False
+    return False

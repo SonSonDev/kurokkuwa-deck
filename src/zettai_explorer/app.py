@@ -15,7 +15,7 @@ from zettai_core.appearance import Appearance, load_appearance
 from zettai_core.i18n import detect_language, set_language, tr, tr_var
 from zettai_core.keymap import Keymap, format_chord, load_keymap
 from zettai_core.keymap_editor import KeymapEditor
-from zettai_core.paths import app_config_dir, shared_config_dir
+from zettai_core.paths import app_config_dir, migrate_config, shared_config_dir
 from zettai_ui.display import detect_ppi
 from zettai_ui.input import chord_from_event
 from zettai_ui.itemview import viewport_for
@@ -31,7 +31,7 @@ from .browser_screen import SORT_NAMES, draw_browser
 from .listing import SortKey, SortSpec
 from .settings import load_settings
 
-APP_NAME = "zettai-explorer-pi"
+APP_NAME = "zettai-explorer"
 TOAST_SECONDS = 3.5
 SCALE_STEP = 0.1
 
@@ -40,6 +40,8 @@ class App:
     def __init__(self, screen: pygame.Surface, *, start_dir: str, cfg_dir: Path | None = None,
                  shared_dir: Path | None = None, ppi: float | None = None, use_default_keys: bool = False):
         self.screen = screen
+        if cfg_dir is None:
+            migrate_config("zettai-explorer-pi", APP_NAME)  # the app used to carry the name of the repository
         self.cfg_dir = cfg_dir or app_config_dir(APP_NAME)
         self.shared_dir = shared_dir or shared_config_dir()
         self.ppi = ppi if ppi else detect_ppi()

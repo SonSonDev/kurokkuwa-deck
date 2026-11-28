@@ -1,4 +1,4 @@
-"""Zettai Explorer Pi: file manager and gallery for the ClockworkPi uConsole."""
+"""Zettai Explorer: the file manager and gallery of Zettai Deck, for the ClockworkPi uConsole."""
 
 __version__ = "0.1.0"
 
