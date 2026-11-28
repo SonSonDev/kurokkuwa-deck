@@ -235,3 +235,13 @@ REGISTRY.add(S(_SF + "confirm_delete", "toggle", N_("Ask before deleting"),
                N_("Deleting removes the item and its file from the server for good, so a question comes first."), True))
 REGISTRY.add(S(_SF + "preview_images", "toggle", N_("Preview pictures"),
                N_("Downloads the thumbnail of the selected picture to show it; turn it off to save data."), True))
+
+REGISTRY.group(Group("launcher", N_("Launcher"), N_("The home screen that starts the other apps."), order=13))
+
+REGISTRY.add(S("launcher.background", "choice", N_("Apps kept in the background"),
+               N_("How many apps stay running after you leave them, so that opening them again is instant."), "4", (
+                   C("2", N_("2 apps"), N_("Saves the most memory.")),
+                   C("3", N_("3 apps"), N_("A little more room.")),
+                   C("4", N_("4 apps"), N_("A balanced start.")),
+                   C("6", N_("6 apps"), N_("For switching between many apps; uses more memory.")),
+                   C("8", N_("8 apps"), N_("The most; the device may slow down.")))))

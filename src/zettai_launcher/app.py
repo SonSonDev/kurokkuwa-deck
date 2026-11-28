@@ -72,6 +72,7 @@ class LauncherApp:
         self.keymap = Keymap(ACTIONS, CONTEXTS) if use_default_keys else load_keymap(ACTIONS, CONTEXTS, self.paths.keymap)
         self.settings_store = SettingsStore(self.paths.shared / "settings.json")
         use_language(self.settings_store.get("general.language"), self.appearance.language)
+        self._import_background_limit()
         self.settings_store.subscribe(self._on_setting)
         self.ball = TrackballInput(self.settings_store)  # the device is opened by run(), never by tests
         self.windows = windows or Windows()
@@ -90,9 +91,20 @@ class LauncherApp:
         progress(0.9, "Icons…")
 
     # --- appearance
+    def _import_background_limit(self) -> None:
+        """The limit used to be only in `launcher-state.json` (still written there, the previous launcher reads it)."""
+        store = self.settings_store
+        if store.is_default("launcher.background") and self.state.bg_max != int(store.get("launcher.background")):
+            store.set("launcher.background", str(self.state.bg_max))
+        self.state.bg_max = int(store.get("launcher.background"))
+
     def _on_setting(self, key: str) -> None:
         if key == "general.language":
             use_language(self.settings_store.get(key), self.appearance.language)
+            self.dirty = True
+        elif key == "launcher.background":
+            self.state.bg_max = int(self.settings_store.get(key))
+            self._save_state()
             self.dirty = True
 
     def _apply_appearance(self) -> None:
@@ -377,8 +389,7 @@ class LauncherApp:
         return MenuLayer(tr("Background apps"), items, cursor=BG_OPTIONS.index(self.state.bg_max))
 
     def _set_bg(self, n: int) -> None:
-        self.state.bg_max = n
-        self._save_state()
+        self.settings_store.set("launcher.background", str(n))  # the listener updates and saves the state
 
     def _reset_order(self) -> None:
         self.home.reset_order()

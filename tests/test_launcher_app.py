@@ -145,6 +145,25 @@ class LauncherAppTests(unittest.TestCase):
         self.press("enter")
         self.assertEqual(self.app.state.bg_max, 2)
 
+    def test_the_old_state_value_is_taken_over(self):
+        self.app.state.bg_max = 6
+        self.app._save_state()
+        again = self.make()
+        self.assertEqual(again.state.bg_max, 6)
+        self.assertEqual(again.settings_store.get("launcher.background"), "6")
+
+    def test_the_settings_screen_changes_the_limit_and_the_state_file(self):
+        self.app.settings_store.set("launcher.background", "8")
+        self.assertEqual(self.app.state.bg_max, 8)
+        self.assertEqual(json.loads(self.paths.state.read_text())["bg_max"], 8)
+        self.assertEqual(self.make().state.bg_max, 8)
+
+    def test_the_menu_writes_the_setting(self):
+        self.app._set_bg(3)
+        self.assertEqual(self.app.settings_store.get("launcher.background"), "3")
+        self.app.settings_store.set("launcher.background", "4")  # back to the default: still 4 at the next start
+        self.assertEqual(self.make().state.bg_max, 4)
+
     def test_background_limit_is_applied(self):
         self.app.state.bg_max = 2
         for _ in range(3):
