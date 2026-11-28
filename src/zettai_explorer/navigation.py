@@ -11,11 +11,15 @@ from pathlib import Path
 
 from zettai_core.i18n import N_, tr, tr_var
 from zettai_ui.dialogs import TextInputLayer
+from zettai_ui.layers import CLOSE, ActionListLayer
+from zettai_ui.views import MenuRow
+
+from . import places as places_mod
 
 from .browser import BrowserState
 from .search import ScanSource, name_predicate
 
-HANDLED = frozenset({"browser.goto", "browser.search", "browser.filter"})
+HANDLED = frozenset({"browser.goto", "browser.search", "browser.filter", "browser.places"})
 _PROBLEMS = {"missing": N_("This path does not exist"), "denied": N_("This folder cannot be opened")}
 
 
@@ -58,6 +62,7 @@ class NavController:
     def __init__(self, active: Callable[[], BrowserState], host, notify, include_hidden: Callable[[], bool] = lambda: False):
         self._active, self.host, self.notify = active, host, notify
         self.include_hidden = include_hidden
+        self.runner = None   # how to run the eject commands (tests pass a fake)
 
     @property
     def browser(self) -> BrowserState:
@@ -92,6 +97,36 @@ class NavController:
         self.host.push(TextInputLayer(tr("Go to"), tr("Type a path (~ is your home folder)"), start, submit, validate, select="end",
                                       complete=lambda v: complete_path(v, b.path, self.include_hidden()),
                                       hint=tr("Tab completes, Enter goes there")))
+
+    # --- places and drives
+    def _places(self) -> None:
+        home = os.path.expanduser("~")
+        state = {"places": places_mod.list_places(home)}
+
+        def rows() -> list[MenuRow]:
+            return [MenuRow(tr_var(p.label) if p.translate else p.label, p.detail) for p in state["places"]]
+
+        def on_action(action: str, cursor: int) -> str | None:
+            if not state["places"]:
+                return CLOSE if action == "nav.cancel" else None
+            place = state["places"][cursor]
+            if action == "nav.cancel":
+                return CLOSE
+            if action == "places.open":
+                if os.path.isdir(place.path):
+                    self.browser._go(place.path)
+                    return CLOSE
+                self.notify(tr("This folder does not exist yet"))
+            elif action == "places.eject":
+                if not place.ejectable:
+                    self.notify(tr("Only drives can be ejected"))
+                    return None
+                problem = places_mod.eject(place, self.runner)
+                self.notify(tr("“{name}” can be removed", name=place.label) if not problem else tr("Could not eject: {reason}", reason=problem))
+                state["places"] = places_mod.list_places(home)
+            return None
+
+        self.host.push(ActionListLayer(tr("Places"), "places", rows, on_action, lambda: tr("Enter goes there, E ejects a drive")))
 
     # --- search
     def _search(self) -> None:

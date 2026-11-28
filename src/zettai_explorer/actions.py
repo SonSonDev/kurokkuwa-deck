@@ -11,6 +11,7 @@ CONTEXTS: dict[str, Context] = {
     **COMMON_CONTEXTS,
     "browser": Context("list", "Files and folders"),
     "viewer": Context("global", "Viewer"),
+    "places": Context("list", "Places"),
 }
 
 EXPLORER_ACTIONS: tuple[Action, ...] = (
@@ -28,6 +29,9 @@ EXPLORER_ACTIONS: tuple[Action, ...] = (
     _a("browser.view", "List / grid", "browser", "v"),
     _a("browser.new_folder", "New folder", "browser", "ctrl+shift+n", "f7"),
     _a("browser.new_file", "New file", "browser", "ctrl+n"),
+    _a("browser.places", "Places and drives", "browser", "ctrl+p", "alt+home"),
+    _a("places.open", "Go there", "places", "enter"),
+    _a("places.eject", "Eject the drive", "places", "e"),
     _a("browser.filter", "Filter this list", "browser", "ctrl+shift+f"),
     _a("browser.layout", "Next layout", "browser", "ctrl+shift+l"),
     _a("pane.switch", "Switch pane", "browser", "ctrl+tab"),
