@@ -54,10 +54,13 @@ def draw_chart(p: Painter, skin: Skin, rect: pygame.Rect, v: ChartView) -> None:
         py = round(sy(y))
         p.dashed_hline(plot.left, plot.right, py, pal.danger, 4, 0.8)
         p.text(text, "label", pal.danger, (plot.right - m.px(4), py - m.px(2)), anchor="bottomright")
-    for x, text in v.markers:
+    taken = -10 ** 9   # left edge of the last label: a label that would overlap it is left out (the line stays)
+    for x, text in sorted(v.markers, key=lambda mk: -mk[0]):
         px = round(sx(x))
         p.vline(px, plot.top, plot.bottom, pal.danger, 1.2)
-        p.text(text, "label", pal.danger, (px - m.px(4), plot.top + m.px(3)), anchor="topright", bold=True)
+        if px - m.px(4) <= taken - m.px(6) or taken < -10 ** 8:
+            box = p.text(text, "label", pal.danger, (px - m.px(4), plot.bottom - m.px(3)), anchor="bottomright", bold=True)
+            taken = box.left
     for s in v.series:
         pts = [(sx(x), max(plot.top - 2, min(plot.bottom + 2, sy(y)))) for x, y in s.points]
         p.polyline(pts, colors[s.slot % len(colors)], 1.6)
