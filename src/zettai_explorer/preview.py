@@ -16,6 +16,7 @@ from pathlib import Path
 from zettai_core.formatting import format_date, format_size
 from zettai_core.i18n import N_, tr, tr_var, trn
 
+from . import media_preview
 from .filekinds import kind_of
 from .listing import natural_key
 
@@ -30,6 +31,7 @@ class PreviewLimits:
     images: bool = True
     max_image_bytes: int = 30 * 1024 * 1024
     thumb_px: int = 512
+    max_media_bytes: int = 8 * 1024 ** 3  # beyond this, only the plain facts (reading a huge file's index can be slow)
     text_bytes: int = 24_000
     text_lines: int = 80
     folder_entries: int = 200
@@ -72,11 +74,28 @@ def build_preview(path: str | Path, limits: PreviewLimits = PreviewLimits()) -> 
     sub = f"{format_size(st.st_size)}  ·  {format_date(st.st_mtime)}"
     if kind == "image":
         return _image(path, st, sub, limits)
+    if kind in media_preview.PREVIEWS and media_preview.tools_for(kind):
+        data = _media(path, st, sub, kind, limits)
+        if data is not None:
+            return data
     data = _text(path, st, sub, limits, force=kind in TEXT_KINDS)
     if data is not None:
         return data
     info = [(tr("Type"), tr_var(_KIND_NAMES.get(kind, _KIND_NAMES["other"]))), (tr("Size"), format_size(st.st_size)), *_facts(path, st)]
     return PreviewData("info", path.name, sub, info, note=tr("No preview for this type yet"))
+
+
+def _media(path: Path, st: os.stat_result, sub: str, kind: str, limits: PreviewLimits) -> PreviewData | None:
+    """A PDF, video or audio file: its facts and a picture (first page, a frame, the cover); None when the tools cannot read it."""
+    if st.st_size > limits.max_media_bytes:
+        return None
+    made = media_preview.PREVIEWS[kind](path, limits.thumb_px, limits.images)
+    if made is None:
+        return None
+    info = [(tr("Type"), tr_var(_KIND_NAMES[kind])), (tr("Size"), format_size(st.st_size)), *made.info, *_facts(path, st)[:1]]
+    if made.image is not None:
+        return PreviewData("image", path.name, sub, info, [], made.image)
+    return PreviewData("info", path.name, sub, info)
 
 
 def _text(path: Path, st: os.stat_result, sub: str, limits: PreviewLimits, force: bool) -> PreviewData | None:

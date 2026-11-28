@@ -238,3 +238,70 @@ class PaneLayoutTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MediaPreviewTests(Tmp):
+    """PDF, video and audio previews, with the real programs when they are installed and fakes otherwise."""
+
+    def fake(self, outputs):
+        import subprocess
+
+        def run(cmd):
+            out = outputs.get(cmd[0])
+            if out is None:
+                raise OSError("missing")
+            return subprocess.CompletedProcess(cmd, 0, out, b"")
+        return run
+
+    def test_pdf_facts_and_first_page(self):
+        from PIL import Image
+        import io
+        from zettai_explorer.media_preview import pdf_preview
+        png = io.BytesIO()
+        Image.new("RGB", (40, 60), "white").save(png, "PNG")
+        run = self.fake({"pdfinfo": b"Title: Plan\nPages: 7\nPage size: 595 x 842 pts (A4)\n", "pdftoppm": png.getvalue()})
+        made = pdf_preview(Path("x.pdf"), 512, True, run)
+        self.assertEqual(dict(made.info), {"Title": "Plan", "Pages": "7", "Page size": "595 x 842 pts"})
+        self.assertEqual(made.image[:2], (40, 60))
+
+    def test_a_missing_tool_gives_nothing(self):
+        from zettai_explorer.media_preview import audio_preview, pdf_preview, video_preview
+        for fn in (pdf_preview, video_preview, audio_preview):
+            self.assertIsNone(fn(Path("x"), 512, True, self.fake({})))
+
+    def test_audio_tags_are_found_whatever_their_case(self):
+        import json
+        from zettai_explorer.media_preview import audio_preview
+        probe = json.dumps({"streams": [{"codec_type": "audio", "codec_name": "flac", "sample_rate": "44100"}],
+                            "format": {"duration": "185.4", "bit_rate": "900000", "tags": {"TITLE": "Umi", "Artist": "Genji"}}})
+        made = audio_preview(Path("a.flac"), 512, True, self.fake({"ffprobe": probe.encode()}))
+        info = dict(made.info)
+        self.assertEqual((info["Title"], info["Artist"], info["Duration"], info["Sample rate"], info["Bitrate"]),
+                         ("Umi", "Genji", "3:05", "44.1 kHz", "900 kb/s"))
+        self.assertIsNone(made.image)  # no cover stream
+
+    def test_video_facts(self):
+        import json
+        from zettai_explorer.media_preview import video_preview
+        probe = json.dumps({"streams": [{"codec_type": "video", "codec_name": "h264", "width": 1920, "height": 1080,
+                                         "avg_frame_rate": "30000/1001"}, {"codec_type": "audio", "codec_name": "aac"}],
+                            "format": {"duration": "3725"}})
+        info = dict(video_preview(Path("v.mp4"), 512, False, self.fake({"ffprobe": probe.encode()})).info)
+        self.assertEqual((info["Duration"], info["Dimensions"], info["Frame rate"], info["Audio codec"]),
+                         ("1:02:05", "1920 × 1080", "30 fps", "aac"))
+
+    def test_unreadable_media_falls_back_to_plain_facts(self):
+        d = build_preview(self.write("broken.mp4", b"\x00" * 50))
+        self.assertEqual((d.kind, dict(d.info)["Type"]), ("info", "Video"))
+
+    @unittest.skipUnless(__import__("shutil").which("ffmpeg"), "ffmpeg not installed")
+    def test_real_video_and_audio(self):
+        import subprocess
+        v, a = self.root / "t.mp4", self.root / "t.mp3"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=320x240:rate=10:duration=2",
+                        "-f", "lavfi", "-i", "sine=duration=2", "-shortest", str(v)], check=True)
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=2", "-metadata", "title=Bip", str(a)], check=True)
+        dv, da = build_preview(v), build_preview(a)
+        self.assertEqual(dv.kind, "image")
+        self.assertEqual(dict(dv.info)["Dimensions"], "320 × 240")
+        self.assertEqual((da.kind, dict(da.info)["Title"], dict(da.info)["Duration"]), ("info", "Bip", "0:02"))
