@@ -15,12 +15,13 @@ import pygame
 from .player_engine import BYTES_PER_SECOND, CHANNELS, RATE
 
 BUFFERED_CHUNKS = 6      # 0.6 s of sound waiting in front of the channel
+DEFAULT_DEVICE_BUFFER = 4096   # samples held by the sound card driver (93 ms): 1024 crackled when the processor was busy
 
 
 class MixerSink:
-    def __init__(self) -> None:
+    def __init__(self, device_buffer: int = DEFAULT_DEVICE_BUFFER) -> None:
         if pygame.mixer.get_init() is None:
-            pygame.mixer.init(frequency=RATE, size=-16, channels=CHANNELS, buffer=1024)
+            pygame.mixer.init(frequency=RATE, size=-16, channels=CHANNELS, buffer=device_buffer)
         self._chan = pygame.mixer.Channel(0)
         self._queue: queue.Queue[bytes] = queue.Queue(BUFFERED_CHUNKS)
         self._lock = threading.Lock()

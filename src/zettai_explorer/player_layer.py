@@ -73,7 +73,7 @@ class PlayerLayer:
         sink = None
         if info.has_audio:
             try:
-                sink = (self._sink_factory or _mixer_sink)()
+                sink = self._sink_factory() if self._sink_factory else _mixer_sink(int(self.get("viewer.audio_buffer") or 4096))
             except Exception as exc:     # no sound card, busy device: play the picture anyway
                 self.note = tr("No sound: {reason}", reason=str(exc) or type(exc).__name__)
         width = int(self.get("viewer.video_size"))
@@ -264,6 +264,6 @@ class PlayerLayer:
         p.skin.paint_message(p, view, title, artist)
 
 
-def _mixer_sink():
+def _mixer_sink(device_buffer: int):
     from .player_audio import MixerSink
-    return MixerSink()
+    return MixerSink(device_buffer)

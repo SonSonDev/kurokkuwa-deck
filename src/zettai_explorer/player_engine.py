@@ -10,6 +10,7 @@ The sink and the process launcher are injected so the logic is tested without a 
 """
 from __future__ import annotations
 
+import os
 import subprocess
 import threading
 import time
@@ -23,6 +24,7 @@ from .media_preview import _number, probe_streams
 RATE, CHANNELS = 44100, 2
 BYTES_PER_SECOND = RATE * CHANNELS * 2
 CHUNK_SECONDS = 0.1
+DECODER_NICENESS = 10     # ffmpeg yields to the interface and the audio thread when the processors are all busy
 FRAME_BUFFER = 6          # decoded video frames kept ahead of the clock
 
 
@@ -193,6 +195,7 @@ class PlayerEngine:
     def _spawn(self, cmd: list[str], reader: Callable, generation: int, at: float) -> None:
         proc = self._popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
         self._procs.append(proc)
+        _lower_priority(proc)
         threading.Thread(target=reader, args=(proc, generation, at), daemon=True, name="player").start()
 
     def _base(self, at: float) -> list[str]:
@@ -200,7 +203,7 @@ class PlayerEngine:
 
     def _video_cmd(self, at: float) -> list[str]:
         w, h = self.size
-        return [*self._base(at), "-an", "-sn", "-vf", f"fps={self.fps:g},scale={w}:{h}", "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"]
+        return [*self._base(at), "-an", "-sn", "-sws_flags", "fast_bilinear", "-vf", f"fps={self.fps:g},scale={w}:{h}", "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"]
 
     def _audio_cmd(self, at: float) -> list[str]:
         return [*self._base(at), "-vn", "-sn", "-f", "s16le", "-acodec", "pcm_s16le", "-ar", str(RATE), "-ac", str(CHANNELS), "pipe:1"]
@@ -263,6 +266,16 @@ class PlayerEngine:
         self._stop_processes()
         if self.sink is not None:
             self.sink.close()
+
+
+def _lower_priority(proc) -> None:
+    """Decoding is the heaviest work: it must never starve the sound, whose gaps are heard as crackling."""
+    pid = getattr(proc, "pid", None)
+    if isinstance(pid, int):
+        try:
+            os.setpriority(os.PRIO_PROCESS, pid, DECODER_NICENESS)
+        except (OSError, AttributeError):
+            pass
 
 
 def _reap(proc) -> None:

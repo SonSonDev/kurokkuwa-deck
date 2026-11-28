@@ -103,6 +103,12 @@ REGISTRY.add(S(_V + "video_fps", "choice", N_("Video frame rate"),
                    C("15", N_("15 per second"), N_("Lightest for the processor.")),
                    C("24", N_("24 per second"), N_("Like a film.")),
                    C("30", N_("30 per second"), N_("Smoothest motion; needs more power."))), advanced=True))
+REGISTRY.add(S(_V + "audio_buffer", "choice", N_("Sound buffer"),
+               N_("Sound held ready by the sound card: larger removes crackling, smaller reacts faster (applies to the next file)."), "4096", (
+                   C("1024", N_("Short"), N_("Quickest reaction; may crackle when the processor is busy.")),
+                   C("2048", N_("Medium"), N_("A light safety margin.")),
+                   C("4096", N_("Long"), N_("Recommended: steady sound on the Raspberry Pi.")),
+                   C("8192", N_("Very long"), N_("Safest against crackling; sound lags a little behind the buttons."))), advanced=True))
 REGISTRY.add(S(_V + "preload", "number", N_("Pictures loaded ahead"),
                N_("Neighbouring pictures prepared in the background so the next one appears at once."), 1,
                minimum=0, maximum=4, step=1, unit=N_("pictures"), advanced=True))
