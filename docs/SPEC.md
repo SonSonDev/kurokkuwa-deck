@@ -72,6 +72,9 @@ Enter on a zip, tar (gz, bz2, xz) or 7z file opens it like a folder you cannot c
 - Settings: layout, refresh period (never / 30 s / 1 min / 5 min), ask before deleting, picture previews.
 - Not yet: uploading files, sharing links, editing tags, pinning, live sync, full-size picture viewer, French texts.
 
+## Editing (`done`)
+**F4** on a picture opens the picture editor (also E in the viewer): a list of tools beside the picture. Up and Down choose a tool, Left and Right change its value, Enter applies; Crop and Hide a zone open a window you move with the arrows, resize with + and -, reshape with A. Ctrl+Z and Ctrl+Y undo and redo, Ctrl+S saves a copy with a descriptive name; the original is never changed. "Remove the location" deletes the GPS position from the copy. **F4** on a video opens the video editor: start, end, sound, size, speed, or an animated GIF; "Make a copy" runs ffmpeg with progress and can be cancelled.
+
 ## L — Launcher (`zettai_launcher`, `done`, replaces the single-file launcher)
 - Same job as before: the home screen of the labwc session; apps start in their own process group, stay in the background (limit 2/3/4/6/8, default 4; the least recent is closed), are followed through `wlrctl`; Ctrl+O (compositor) returns home; launcher-kill and launcher-home keep working (`launcher-running.json`, `launcher-main.pid`, USR1).
 - Built on the toolkit: shared skin and size (same files as every Zettai app), remappable keys (`~/.config/zettai-launcher/keymap.json`), contextual help (`?`), Appearance menu (Ctrl+T), skin-specific home layouts (matrix / menu / clock panel + big type).

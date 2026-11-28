@@ -40,6 +40,7 @@ src/
     actions.py            explorer actions and contexts, on top of the common ones
     listing.py filekinds.py browser.py settings.py        pure logic and state
     fileops.py trash.py jobs.py   copy/move/rename/create/delete (conflicts asked, temp-name writes, verified), freedesktop trash, worker-thread jobs (pure)
+    imageedit.py image_editor.py videoedit.py video_editor.py   picture and video editing: the model (pure), the layers
     archives.py archive_actions.py   safe reading and extraction of zip/tar/7z, and the explorer actions around it
     thumbs.py gallery.py gallery_layer.py   thumbnail cache and worker, the wall's grouping and layout (pure), the wall
     library.py organisation.py duplicates.py   favourites/tags/exclusions in SQLite with migrations, their actions, duplicate finder

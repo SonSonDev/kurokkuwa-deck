@@ -1,5 +1,11 @@
 # Decisions (newest first)
 
+## 2026-11-28 — Editing: operations on the original, always a copy
+- Choice: the picture is never modified in place; the editor keeps a list of operations (with fractional coordinates) and undo/redo is a pointer in that list, so any tool can be undone and the live view (small copy) and the saved file (full size) cannot disagree. Consecutive adjustments of one slider are one undo step. Saving writes a new file with a name that says what was done, atomically. "Hide a zone" replaces the pixels (it is not an overlay), so the hidden content cannot be recovered from the copy. The location is removed from the EXIF block but the rest (camera, date) is kept, as that is what "remove the location" means.
+- Video goes through ffmpeg as a job: the command is built from a plain `VideoPlan` (tested without running anything), run under a temporary name and renamed, with the percentage read from ffmpeg's progress output. Trimming alone copies the streams (instant, keyframe-accurate); the exact way re-encodes. The encoder is a setting because the CM4's hardware encoder may or may not suit someone.
+- Why a list of tools instead of a free-form canvas: everything stays reachable with a D-pad, a trackball and a few keys, as the rest of the apps.
+- Revert: nothing is changed in place, so there is nothing to undo on the files; `git revert` the M9 commits to remove the editors.
+
 ## 2026-11-28 — Silent Fill client: native, in this repository, standard-library HTTP
 - Choice: the owner's online drive (Silent Fill, a Node service) is reached from the uConsole by a native app, `zettai_silentfill`, in this repository, because the web app is poor on a 5-inch screen with no touch. It uses the server's public `/api/v1` (cookie session), so the server needed no change. Only the origin is configured: the secret path of the web app is not needed by the API.
 - Network calls run in one worker thread and come back through `Worker.poll()` on the UI thread (no locks in screens). No new dependency: `urllib` + `http.cookiejar`.
