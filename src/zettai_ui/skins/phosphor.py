@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import pygame
 
+from zettai_core.i18n import N_, tr
+
 from ..painter import Painter
 from ..skin import Color, Palette, Skin, TypeStyle, mix, register
 from ..views import AppView, Columns, FooterView, HeaderView, HomeHeaderView, RowView
@@ -22,6 +24,7 @@ class Phosphor(Skin):
     label = "Phosphor"
     variants = {"green": _pal((166, 255, 192)), "amber": _pal((255, 194, 77)), "cyan": _pal((143, 233, 255))}
     default_variant = "green"
+    variant_labels = {"green": N_("green"), "amber": N_("amber"), "cyan": N_("cyan")}
     fonts = {"ui": "plex-mono", "mono": "plex-mono", "display": "plex-mono"}
     type = {"small": TypeStyle("mono", 11.5), "label": TypeStyle("mono", 10), "body": TypeStyle("mono", 14),
             "cell": TypeStyle("mono", 12.5), "title": TypeStyle("mono", 16.3, True), "display": TypeStyle("mono", 16.3, True),
@@ -64,10 +67,10 @@ class Phosphor(Skin):
 
     def paint_col_heads(self, p: Painter, rect: pygame.Rect, cols: Columns) -> None:
         pal, c = self.palette, self._cols(p, rect, cols)
-        p.text("NAME", "label", pal.dim, (c[1][0], rect.centery), anchor="midleft")
+        p.text(tr("Name").upper(), "label", pal.dim, (c[1][0], rect.centery), anchor="midleft")
         if not cols.compact:
-            p.text("SIZE", "label", pal.dim, (c[2][0] + c[2][1], rect.centery), anchor="midright")
-            p.text("DATE", "label", pal.dim, (c[3][0] + c[3][1], rect.centery), anchor="midright")
+            p.text(tr("Size").upper(), "label", pal.dim, (c[2][0] + c[2][1], rect.centery), anchor="midright")
+            p.text(tr("Date").upper(), "label", pal.dim, (c[3][0] + c[3][1], rect.centery), anchor="midright")
         p.dashed_hline(rect.x + p.m.px(self.margin_u), rect.right - p.m.px(self.margin_u), rect.bottom - 1, pal.line)
 
     def paint_row(self, p: Painter, rect: pygame.Rect, v: RowView, cols: Columns) -> None:
@@ -99,7 +102,7 @@ class Phosphor(Skin):
         pad = m.px(6)
         mark = (">" if v.focused else "") + ("*" if v.selected else "")
         p.text(mark, "cell", fg, (cell.x + pad, cell.y + pad), bold=True)
-        glyph = "[DIR]" if v.is_dir else v.ext.lstrip(".").upper()[:4] or "[ ]"
+        glyph = f"[{tr('DIR')}]" if v.is_dir else v.ext.lstrip(".").upper()[:4] or "[ ]"
         p.text(glyph, "title", fg if v.focused else pal.dim, (cell.centerx, cell.centery - m.px(6)), anchor="center", max_w=cell.w - 2 * pad)
         p.text(v.name, "small", fg, (cell.centerx, cell.bottom - pad), anchor="midbottom", bold=v.focused, max_w=cell.w - 2 * pad, mode="middle")
 

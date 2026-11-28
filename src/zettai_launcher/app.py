@@ -15,6 +15,8 @@ from pathlib import Path
 import pygame
 
 from zettai_core.appearance import Appearance, load_appearance
+from zettai_core.formatting import format_day
+from zettai_core.i18n import N_, detect_language, set_language, tr, trn, tr_var
 from zettai_core.keymap import Keymap, format_chord, load_keymap
 from zettai_core.keymap_editor import KeymapEditor
 from zettai_core.status import battery_percent
@@ -43,7 +45,7 @@ from .windows import Windows
 APP_ID = "launcher-ui"  # Wayland app_id of the launcher window: launcher-home and launcher-kill look for it
 TOAST_SECONDS = 15
 SCALE_STEP = 0.1
-SORT_LABELS = {"az": "Alphabetical", "custom": "Custom", "usage": "Most used"}
+SORT_LABELS = {"az": N_("Alphabetical"), "custom": N_("Custom"), "usage": N_("Most used")}
 
 
 class LauncherApp:
@@ -54,6 +56,7 @@ class LauncherApp:
         progress = on_progress or (lambda f, label: None)
         self.ppi = ppi if ppi else detect_ppi()
         self.appearance: Appearance = load_appearance(self.paths.shared / "appearance.json")
+        set_language(detect_language(self.appearance.language))
         self._apply_appearance()
         progress(0.3, "Applications…")
         self.conf = load_conf(self.paths.conf)
@@ -89,17 +92,17 @@ class LauncherApp:
     def _set_look(self, skin_key: str, variant: str) -> None:
         self.appearance.skin, self.appearance.variant = skin_key, variant
         self._apply_appearance()
-        self._save(lambda: self.appearance.save(self.paths.shared / "appearance.json"), "appearance")
-        self._set_toast(f"{self.skin.label} · {self.skin.variant}")
+        self._save(lambda: self.appearance.save(self.paths.shared / "appearance.json"), tr("appearance"))
+        self._set_toast(f"{self.skin.label} · {self.skin.variant_title()}")
 
     def _save(self, fn, what: str) -> None:
         try:
             fn()
         except OSError as exc:
-            self._set_toast(f"Could not save the {what}: {exc}")
+            self._set_toast(tr("Could not save the {what}: {error}", what=what, error=exc))
 
     def _save_state(self) -> None:
-        self._save(lambda: self.state.save(self.paths.state), "launcher state")
+        self._save(lambda: self.state.save(self.paths.state), tr("launcher state"))
 
     def _set_toast(self, text: str, app: str = "") -> None:
         self._toast, self._toast_until, self._toast_app, self.dirty = text, time.monotonic() + TOAST_SECONDS, app, True
@@ -175,12 +178,12 @@ class LauncherApp:
             else:
                 self.layers.append(HelpLayer(self.keymap, self.context))
         elif action == "app.menu":
-            if isinstance(top, MenuLayer) and top.title == "Settings":
+            if isinstance(top, MenuLayer) and top.key == "settings":
                 self.layers.pop()
             else:
                 self.layers.append(self._settings_menu())
         elif action == "app.look":
-            if not (isinstance(top, MenuLayer) and top.title == "Appearance"):
+            if not (isinstance(top, MenuLayer) and top.key == "look"):
                 self.layers.append(self._look_menu())
         elif action == "app.keymap":
             if not isinstance(top, KeymapLayer):
@@ -194,8 +197,8 @@ class LauncherApp:
             step = SCALE_STEP if action == "app.scale_up" else -SCALE_STEP
             self.appearance.ui_scale = round(min(2.0, max(0.6, self.appearance.ui_scale + step)), 2)
             self._apply_appearance()
-            self._save(lambda: self.appearance.save(self.paths.shared / "appearance.json"), "appearance")
-            self._set_toast(f"Interface size: {round(self.appearance.ui_scale * 100)} %")
+            self._save(lambda: self.appearance.save(self.paths.shared / "appearance.json"), tr("appearance"))
+            self._set_toast(tr("Interface size: {percent} %", percent=round(self.appearance.ui_scale * 100)))
         elif top is not None:
             if top.handle(action) == CLOSE:
                 self.layers.remove(top)
@@ -248,7 +251,7 @@ class LauncherApp:
             self._hide(self._toast_app if time.monotonic() < self._toast_until and self._toast_app else None)
         elif action == "home.move":
             if h.start_moving():
-                self._set_toast("Move the icon with the arrows, Enter when done")
+                self._set_toast(tr("Move the icon with the arrows, Enter when done"))
         elif action == "home.pad":
             self.layers.append(self._pad_screen())
         elif action == "home.settings":
@@ -292,30 +295,30 @@ class LauncherApp:
     # --- layers
     def _settings_menu(self) -> MenuLayer:
         items = [
-            MenuItem("Recent apps…", format_chord(self.keymap.keys_for("home.recents")[0]) if self.keymap.keys_for("home.recents") else "",
+            MenuItem(tr("Recent apps…"), format_chord(self.keymap.keys_for("home.recents")[0]) if self.keymap.keys_for("home.recents") else "",
                      run=lambda: self.run_action("home.recents")),
-            MenuItem("Sort…", SORT_LABELS[self.state.sort], run=lambda: self.layers.append(self._sort_menu())),
-            MenuItem("Appearance…", run=lambda: self.run_action("app.look")),
-            MenuItem("Background apps…", f"max {self.state.bg_max}", run=lambda: self.layers.append(self._bg_menu())),
-            MenuItem("Gamepad…", run=lambda: self.run_action("home.pad")),
-            MenuItem("Move the selected icon", run=lambda: self.run_action("home.move")),
-            MenuItem("Hide the selected icon", run=lambda: self.run_action("home.hide")),
-            MenuItem("Reset the order", run=self._reset_order),
-            MenuItem("Customize shortcuts…", run=lambda: self.run_action("app.keymap")),
+            MenuItem(tr("Sort…"), tr_var(SORT_LABELS[self.state.sort]), run=lambda: self.layers.append(self._sort_menu())),
+            MenuItem(tr("Appearance…"), run=lambda: self.run_action("app.look")),
+            MenuItem(tr("Background apps…"), tr("max {n}", n=self.state.bg_max), run=lambda: self.layers.append(self._bg_menu())),
+            MenuItem(tr("Gamepad…"), run=lambda: self.run_action("home.pad")),
+            MenuItem(tr("Move the selected icon"), run=lambda: self.run_action("home.move")),
+            MenuItem(tr("Hide the selected icon"), run=lambda: self.run_action("home.hide")),
+            MenuItem(tr("Reset the order"), run=self._reset_order),
+            MenuItem(tr("Customize shortcuts…"), run=lambda: self.run_action("app.keymap")),
         ]
-        return MenuLayer("Settings", items)
+        return MenuLayer(tr("Settings"), items, key="settings")
 
     def _sort_menu(self) -> MenuLayer:
-        items = [MenuItem(SORT_LABELS[s], checked=self.state.sort == s, run=lambda s=s: self._set_sort(s)) for s in SORTS]
-        return MenuLayer("Sort by", items, cursor=SORTS.index(self.state.sort))
+        items = [MenuItem(tr_var(SORT_LABELS[s]), checked=self.state.sort == s, run=lambda s=s: self._set_sort(s)) for s in SORTS]
+        return MenuLayer(tr("Sort by"), items, cursor=SORTS.index(self.state.sort))
 
     def _set_sort(self, sort: str) -> None:
         self.home.set_sort(sort)
         self._save_state()
 
     def _bg_menu(self) -> MenuLayer:
-        items = [MenuItem(f"{n} apps", checked=self.state.bg_max == n, run=lambda n=n: self._set_bg(n)) for n in BG_OPTIONS]
-        return MenuLayer("Background apps", items, cursor=BG_OPTIONS.index(self.state.bg_max))
+        items = [MenuItem(trn("{n} app", "{n} apps", n), checked=self.state.bg_max == n, run=lambda n=n: self._set_bg(n)) for n in BG_OPTIONS]
+        return MenuLayer(tr("Background apps"), items, cursor=BG_OPTIONS.index(self.state.bg_max))
 
     def _set_bg(self, n: int) -> None:
         self.state.bg_max = n
@@ -332,8 +335,8 @@ class LauncherApp:
             for variant in cls.variants:
                 on = key == self.skin.key and variant == self.skin.variant
                 current = len(items) if on else current
-                items.append(MenuItem(f"{cls.label} · {variant}", checked=on, run=lambda k=key, v=variant: self._set_look(k, v)))
-        return MenuLayer("Appearance", items, cursor=current)
+                items.append(MenuItem(f"{cls.label} · {cls(variant).variant_title()}", checked=on, run=lambda k=key, v=variant: self._set_look(k, v)))
+        return MenuLayer(tr("Appearance"), items, cursor=current, key="look")
 
     def _pad_screen(self):
         scopes = ["launcher", "default"]
@@ -346,7 +349,7 @@ class LauncherApp:
         self.running.refresh()
         while self.running.failed:
             name = self.running.failed.pop()
-            self._set_toast(f"“{name}” did not open     H  hides it", app=name)
+            self._set_toast(tr("“{name}” did not open     H  hides it", name=name), app=name)
         active = None  # the background app whose window is in front (if the launcher is not)
         if not self.focused:
             active = next((e for e in self.running.entries if e.visible and self.windows.is_active(self.running.match_args(e))), None)
@@ -382,12 +385,12 @@ class LauncherApp:
                  for i, a in enumerate(h.apps) if first <= i < first + vp.rows * vp.columns]
         keys = self.keymap.keys_for("app.help")
         pct = battery_percent()
-        parts = ([f"{pct} %"] if pct is not None else []) + ([f"{len(self.running.entries)} running"] if self.running.entries else [])
-        header = HomeHeaderView("Zettai · Home", "Applications", time.strftime("%H:%M"), time.strftime("%a %d %b"),
+        parts = ([f"{pct} %"] if pct is not None else []) + ([tr("{n} running", n=len(self.running.entries))] if self.running.entries else [])
+        header = HomeHeaderView(tr("Zettai · Home"), tr("Applications"), time.strftime("%H:%M"), format_day(),
                                 "  ·  ".join(parts),
                                 tuple(e.name for e in self.running.entries if e.visible))
         draw_home(p, header, views, h.top, len(h.apps),
-                  FooterView(format_chord(keys[0]) if keys else "–", "shortcuts", f"{len(h.real_apps)} apps", self._toast))
+                  FooterView(format_chord(keys[0]) if keys else "–", tr("shortcuts"), trn("{n} app", "{n} apps", len(h.real_apps)), self._toast))
         for layer in self.layers:
             layer.draw(p)
         self.skin.paint_foreground(p)

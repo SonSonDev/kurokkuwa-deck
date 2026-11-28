@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import pygame
 
+from zettai_core.i18n import N_
+
 from ..painter import Painter
 from ..skin import Palette, Skin, TypeStyle, register
 from ..views import AppView, Columns, FooterView, HeaderView, HomeHeaderView, HomeLayout, RowView
@@ -20,6 +22,7 @@ class Swiss(Skin):
                                  accent="#FF6B4A", on_accent="#14130F", line="#2C2A25", danger="#FF8A80"),
     }
     default_variant = "light"
+    variant_labels = {"light": N_("light"), "dark": N_("dark")}
     fonts = {"ui": "plex-sans", "mono": "plex-sans", "display": "plex-sans"}
     type = {"small": TypeStyle("ui", 11.5), "label": TypeStyle("ui", 9.6, True), "body": TypeStyle("ui", 16.3),
             "cell": TypeStyle("ui", 12.5), "title": TypeStyle("ui", 12, True), "display": TypeStyle("display", 38, True),

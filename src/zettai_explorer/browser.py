@@ -5,10 +5,11 @@ import os
 from dataclasses import dataclass, replace
 
 from .listing import Entry, Listing, ListingError, SortKey, SortSpec, list_dir
+from zettai_core.i18n import N_, tr, tr_var
 from zettai_ui.metrics import Viewport, scroll_to
 
-_REASONS = {"not_found": "this folder no longer exists", "not_a_directory": "this is not a folder",
-            "permission_denied": "permission denied", "io_error": "the folder cannot be read"}
+_REASONS = {"not_found": N_("this folder no longer exists"), "not_a_directory": N_("this is not a folder"),
+            "permission_denied": N_("permission denied"), "io_error": N_("the folder cannot be read")}
 
 
 # Actions this state implements; the application tells the user about the others ("not available yet").
@@ -51,7 +52,7 @@ class BrowserState:
     @property
     def error(self) -> str | None:
         if isinstance(self.listing, ListingError):
-            return _REASONS.get(self.listing.reason, self.listing.reason)
+            return tr_var(_REASONS.get(self.listing.reason, self.listing.reason))
         return None
 
     @property
@@ -77,7 +78,8 @@ class BrowserState:
             return False
         result = list_dir(path, show_hidden=self.show_hidden, sort=self.sort)
         if isinstance(result, ListingError):  # stay where we are
-            self.notice = f"Cannot open {os.path.basename(path) or path}: {_REASONS.get(result.reason, result.reason)}"
+            self.notice = tr("Cannot open {name}: {reason}", name=os.path.basename(path) or path,
+                             reason=tr_var(_REASONS.get(result.reason, result.reason)))
             return False
         if self.current:
             self._memory[self.path] = self.current.name
@@ -129,7 +131,7 @@ class BrowserState:
             self.history(1)
         elif action == "browser.refresh":
             self.reload()
-            self.notice = "Refreshed"
+            self.notice = tr("Refreshed")
         elif action == "browser.hidden":
             self.show_hidden = not self.show_hidden
             self.reload()

@@ -11,6 +11,7 @@ from dataclasses import dataclass, replace
 
 import pygame
 
+from zettai_core.i18n import tr
 from zettai_core.keymap import Keymap, format_chord
 from zettai_core.keymap_editor import KeymapEditor
 
@@ -62,8 +63,9 @@ class MenuLayer(_Scroller):
     context = "menu"
     wants_raw_keys = False
 
-    def __init__(self, title: str, items: list[MenuItem], cursor: int = 0):
-        self.title, self.items, self.total, self.cursor = title, items, len(items), cursor
+    def __init__(self, title: str, items: list[MenuItem], cursor: int = 0, key: str = ""):
+        """`key` identifies the menu in code (`title` is translated and shown)."""
+        self.title, self.items, self.total, self.cursor, self.key = title, items, len(items), cursor, key
         self.after_close: Callable[[], None] | None = None
 
     def handle(self, action: str) -> str | None:
@@ -129,7 +131,7 @@ class ActionListLayer(_Scroller):
         self.visible = max(1, content.h // row_h)
         self.top = scroll_to(self.top, self.cursor, self.visible, self.total)
         if not rows:
-            p.skin.paint_message(p, content, "Nothing here", "")
+            p.skin.paint_message(p, content, tr("Nothing here"), "")
         for i in range(self.visible):
             idx = self.top + i
             if idx >= self.total:
@@ -149,12 +151,12 @@ class HelpLayer(_Scroller):
         last = None
         for action, keys in keymap.help_entries(for_context):
             if action.context != last:
-                self.rows.append(HelpRow("header", keymap.contexts[action.context].label))
+                self.rows.append(HelpRow("header", keymap.contexts[action.context].title))
                 last = action.context
-            self.rows.append(HelpRow("action", action.label, "   ·   ".join(format_chord(k) for k in keys),
+            self.rows.append(HelpRow("action", action.title, "   ·   ".join(format_chord(k) for k in keys),
                                      keymap.is_customized(action.id)))
         self.total = len(self.rows)
-        self.title = "Shortcuts"
+        self.title = tr("Shortcuts")
 
     def move(self, action: str) -> bool:  # no cursor: the keys scroll the page
         step = _STEPS.get(action)
@@ -225,8 +227,8 @@ class KeymapLayer:
 
     def draw(self, p: Painter) -> None:
         ed, skin = self.editor, p.skin
-        content, row_h, _ = _layer_frame(p, "Customize shortcuts")
-        banner = ed.message or ("Press the new shortcut…  Esc cancels" if ed.mode == "capture" else "")
+        content, row_h, _ = _layer_frame(p, tr("Customize shortcuts"))
+        banner = ed.message or (tr("Press the new shortcut…  Esc cancels") if ed.mode == "capture" else "")
         if banner:
             skin.paint_banner(p, pygame.Rect(content.x, content.bottom - row_h, content.w, row_h), banner, ed.mode != "browse")
             content = pygame.Rect(content.x, content.y, content.w, content.h - row_h)
@@ -239,7 +241,7 @@ class KeymapLayer:
             if i == ed.cursor:
                 cursor_row = len(rows)
             keys = "   ·   ".join(format_chord(k) for k in ed.keymap.keys_for(a.id))
-            rows.append(HelpRow("action", a.label, keys, ed.keymap.is_customized(a.id), i == ed.cursor))
+            rows.append(HelpRow("action", a.title, keys, ed.keymap.is_customized(a.id), i == ed.cursor))
         self.visible = max(1, content.h // row_h)
         self.top = scroll_to(self.top, cursor_row, self.visible, len(rows))
         for i in range(self.visible):

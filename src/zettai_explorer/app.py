@@ -12,6 +12,7 @@ from pathlib import Path
 import pygame
 
 from zettai_core.appearance import Appearance, load_appearance
+from zettai_core.i18n import detect_language, set_language, tr, tr_var
 from zettai_core.keymap import Keymap, format_chord, load_keymap
 from zettai_core.keymap_editor import KeymapEditor
 from zettai_core.paths import app_config_dir, shared_config_dir
@@ -26,7 +27,7 @@ from zettai_ui import skins
 
 from .actions import ACTIONS, CONTEXTS
 from .browser import HANDLED_ACTIONS, BrowserState, OpenFile
-from .browser_screen import draw_browser
+from .browser_screen import SORT_NAMES, draw_browser
 from .listing import SortKey, SortSpec
 from .settings import load_settings
 
@@ -44,6 +45,7 @@ class App:
         self.ppi = ppi if ppi else detect_ppi()
         self.settings = load_settings(self.cfg_dir / "settings.json")
         self.appearance: Appearance = load_appearance(self.shared_dir / "appearance.json")
+        set_language(detect_language(self.appearance.language))
         self.keymap_path = self.cfg_dir / "keymap.json"
         self.use_default_keys = use_default_keys
         self.keymap = Keymap(ACTIONS, CONTEXTS) if use_default_keys else load_keymap(ACTIONS, CONTEXTS, self.keymap_path)
@@ -70,13 +72,13 @@ class App:
         try:
             self.appearance.save(self.shared_dir / "appearance.json")
         except OSError as exc:
-            self.toast(f"Could not save the appearance: {exc}")
+            self.toast(tr("Could not save the appearance: {error}", error=exc))
 
     def _set_look(self, skin_key: str, variant: str) -> None:
         self.appearance.skin, self.appearance.variant = skin_key, variant
         self._apply_appearance()
         self._save_appearance()
-        self.toast(f"{self.skin.label} · {self.skin.variant}")
+        self.toast(f"{self.skin.label} · {self.skin.variant_title()}")
 
     # --- helpers
     def toast(self, text: str) -> None:
@@ -86,7 +88,7 @@ class App:
         try:
             self.settings.save(self.cfg_dir / "settings.json")
         except OSError as exc:
-            self.toast(f"Could not save the settings: {exc}")
+            self.toast(tr("Could not save the settings: {error}", error=exc))
 
     def _sync_browser_settings(self) -> None:
         b, s = self.browser, self.settings
@@ -142,7 +144,7 @@ class App:
         elif action == "app.menu":
             self._toggle_actions_menu()
         elif action == "app.look":
-            if not (isinstance(top, MenuLayer) and top.title == "Appearance"):
+            if not (isinstance(top, MenuLayer) and top.key == "look"):
                 self.layers.append(self._look_menu())
         elif action == "app.keymap":
             if not isinstance(top, KeymapLayer):
@@ -154,7 +156,7 @@ class App:
             self.appearance.ui_scale = round(min(2.0, max(0.6, self.appearance.ui_scale + step)), 2)
             self._apply_appearance()
             self._save_appearance()
-            self.toast(f"Interface size: {round(self.appearance.ui_scale * 100)} %")
+            self.toast(tr("Interface size: {percent} %", percent=round(self.appearance.ui_scale * 100)))
         elif top is not None:
             if top.handle(action) == CLOSE:
                 self.layers.remove(top)
@@ -165,14 +167,14 @@ class App:
         elif action in HANDLED_ACTIONS:
             effect = self.browser.handle(action, self.viewport())
             if isinstance(effect, OpenFile):
-                self.toast(f"Opening “{effect.entry.name}” is not available yet")
+                self.toast(tr("Opening “{name}” is not available yet", name=effect.entry.name))
             self._sync_browser_settings()
             if self.browser.notice:
                 self.toast(self.browser.notice)
                 self.browser.notice = ""
         else:
-            label = next((a.label for a in ACTIONS if a.id == action), action)
-            self.toast(f"{label}: not available yet")
+            label = next((a.title for a in ACTIONS if a.id == action), action)
+            self.toast(tr("{action}: not available yet", action=label))
 
     # --- layers
     def _toggle_actions_menu(self) -> None:
@@ -183,11 +185,11 @@ class App:
         for action in self.keymap.actions.values():
             if action.context == "browser" and (action.id in HANDLED_ACTIONS or action.id == "browser.sort"):
                 keys = self.keymap.keys_for(action.id)
-                items.append(MenuItem(action.label, format_chord(keys[0]) if keys else "",
+                items.append(MenuItem(action.title, format_chord(keys[0]) if keys else "",
                                       run=lambda a=action.id: self.run_action(a)))
-        items.append(MenuItem("Appearance…", run=lambda: self.run_action("app.look")))
-        items.append(MenuItem("Customize shortcuts…", run=lambda: self.run_action("app.keymap")))
-        self.layers.append(MenuLayer("Actions", items))
+        items.append(MenuItem(tr("Appearance…"), run=lambda: self.run_action("app.look")))
+        items.append(MenuItem(tr("Customize shortcuts…"), run=lambda: self.run_action("app.keymap")))
+        self.layers.append(MenuLayer(tr("Actions"), items))
 
     def _look_menu(self) -> MenuLayer:
         items, current = [], 0
@@ -196,15 +198,15 @@ class App:
             for variant in cls.variants:
                 on = key == self.skin.key and variant == self.skin.variant
                 current = len(items) if on else current
-                items.append(MenuItem(f"{cls.label} · {variant}", checked=on, run=lambda k=key, v=variant: self._set_look(k, v)))
-        return MenuLayer("Appearance", items, cursor=current)
+                items.append(MenuItem(f"{cls.label} · {cls(variant).variant_title()}", checked=on, run=lambda k=key, v=variant: self._set_look(k, v)))
+        return MenuLayer(tr("Appearance"), items, cursor=current, key="look")
 
     def _sort_menu(self) -> MenuLayer:
         b = self.browser
-        items = [MenuItem(k.value.capitalize(), checked=b.sort.key is k, run=lambda k=k: self._set_sort(key=k)) for k in SortKey]
-        items.append(MenuItem("Reverse order", checked=b.sort.reverse, run=lambda: self._set_sort(reverse=not b.sort.reverse)))
-        items.append(MenuItem("Folders first", checked=b.sort.dirs_first, run=lambda: self._set_sort(dirs_first=not b.sort.dirs_first)))
-        return MenuLayer("Sort by", items)
+        items = [MenuItem(tr_var(SORT_NAMES[k.value]).capitalize(), checked=b.sort.key is k, run=lambda k=k: self._set_sort(key=k)) for k in SortKey]
+        items.append(MenuItem(tr("Reverse order"), checked=b.sort.reverse, run=lambda: self._set_sort(reverse=not b.sort.reverse)))
+        items.append(MenuItem(tr("Folders first"), checked=b.sort.dirs_first, run=lambda: self._set_sort(dirs_first=not b.sort.dirs_first)))
+        return MenuLayer(tr("Sort by"), items)
 
     def _set_sort(self, **kw) -> None:
         self.browser.set_sort(**kw)

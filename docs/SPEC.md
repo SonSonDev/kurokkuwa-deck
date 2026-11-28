@@ -2,6 +2,9 @@
 
 Reference: the Android app's `docs/SPEC.md` (sonsondev/zettai-explorer). Statuses: `done`, `next`, `planned`.
 
+## Languages
+English is complete; French is prepared (catalogs exist, untranslated) and will be selectable from Settings later. See `docs/I18N.md`.
+
 ## Principles (all screens)
 - Keyboard and gamepad first, no touch. The gamepad reaches the app as keys (`gamepad-keys` service: A Enter, B Esc, X Tab, Y layer: Y+A Ctrl+C, Y+X Ctrl+V, D-pad arrows); L/R are the trackball buttons. Remapping the physical buttons stays in the launcher's « Manette… » screen; this app remaps **keys to actions**.
 - Adaptive layout from the real window size: size classes (compact / medium / large) and orientation; one unit of scale derived from the real pixel density, plus a user size setting. Never 1280x720 hard-coded.

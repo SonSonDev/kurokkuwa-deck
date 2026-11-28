@@ -8,7 +8,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from zettai_core.i18n import tr
 from zettai_core.jsonstore import read_json, write_json
+
+from zettai_core.i18n import tr
 
 from .desktop import HIDDEN_ENTRY, QUIT_ENTRY, AppEntry
 
@@ -52,8 +55,8 @@ class LauncherState:
 
     def hide_reason(self, name: str, default_hidden: dict[str, str]) -> str:
         if name in self.hidden:
-            return "hidden by you"
-        return "command not found" if default_hidden.get(name) == "missing" else "hidden by default (launcher.conf)"
+            return tr("hidden by you")
+        return tr("command not found") if default_hidden.get(name) == "missing" else tr("hidden by default (launcher.conf)")
 
     # --- order
     def record_use(self, name: str) -> None:
@@ -90,11 +93,11 @@ def load_state(path: Path) -> LauncherState:
     try:
         data = read_json(path)
     except (OSError, ValueError) as exc:
-        s.problems.append(f"{path}: unreadable ({exc}); defaults used")
+        s.problems.append(tr("{path}: unreadable ({error}); defaults used", path=path, error=exc))
         return s
     if not isinstance(data, dict):
         if data is not None:
-            s.problems.append(f"{path}: not a JSON object; defaults used")
+            s.problems.append(tr("{path}: not a JSON object; defaults used", path=path))
         return s
     known = ("sort", "order", "usage", "bg_max", "hidden", "shown")
     for name in known:

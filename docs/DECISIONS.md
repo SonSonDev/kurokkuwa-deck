@@ -1,5 +1,11 @@
 # Decisions (newest first)
 
+## 2026-11-28 — Translation prepared: English text as the key, JSON catalogs per package
+- Choice: `tr("English text", name=value)` / `trn` / `N_`, catalogs `src/<package>/locales/<lang>.json` (`""` = fall back to English), language from `appearance.json` (`language`, automatic by default). A tool extracts the strings from the code (AST) and keeps the catalogs in sync; tests fail on drift, on lost placeholders and on bare literals or f-strings given to things that display them. French catalogs are generated but empty and not selectable yet (not a priority, asked by the developer).
+- Why: no key naming to maintain, readable code, English works with no file, new strings cannot be forgotten, adding French later is filling four JSON files and adding a selector. Alternative considered: explicit keys (`menu.sort`), rejected as heavier for a solo project with the English text already acting as documentation.
+- Details: units, decimal mark and day/month names are catalog entries (`formatting.py`) because `strftime` follows the system locale; menus are identified by `key=`, never by their translated title.
+- Revert: `git revert` the commit; `tr()` calls return their argument, so removing the catalogs alone changes nothing visible.
+
 ## 2026-11-28 — The launcher moves onto the toolkit (zettai_launcher)
 - Choice: the single-file launcher (1,070 lines) is rewritten as a package: pure modules (desktop entries, state, home grid, background apps, gamepad profiles and their editor) tested with fakes for `wlrctl` and processes, plus a thin app on `zettai_ui` (skins, layers, home views) and `zettai_core` (keymap, appearance). New skin hooks for the home screen, so each look lays the grid out its own way. The old script stays as `launcher-legacy`; `launcher` is a shim that falls back to it if the new one crashes at start.
 - Why: one look for all apps, remappable keys, tested logic, and a launcher that is no longer a monolith. The fallback is there because the launcher is the only way to start apps on a console-only device and could not be tried on the real screen from the development session (checked: headless unit tests, a headless labwc session where the window appeared with the right app_id and the pid file and USR1 worked).

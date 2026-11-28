@@ -15,6 +15,8 @@ from typing import TYPE_CHECKING
 
 import pygame
 
+from zettai_core.i18n import tr, tr_var
+
 from .metrics import Metrics
 from .views import AppView, ChartView, Columns, FooterView, HeaderView, HelpRow, HomeHeaderView, HomeLayout, MenuRow, RowView, StatView
 
@@ -100,6 +102,7 @@ class Skin:
     label = ""
     variants: dict[str, Palette] = {}
     default_variant = ""
+    variant_labels: dict[str, str] = {}  # variant -> English label (mark with N_), shown in the Appearance menu
     fonts: dict[str, str] = {"ui": "plex-sans", "mono": "plex-mono", "display": "plex-sans"}
     type: dict[str, TypeStyle] = {
         "small": TypeStyle("ui", 11.5), "label": TypeStyle("ui", 10), "body": TypeStyle("ui", 15),
@@ -121,6 +124,10 @@ class Skin:
     def __init__(self, variant: str | None = None):
         self.variant = variant if variant in self.variants else self.default_variant
         self.palette = self.variants[self.variant]
+
+    def variant_title(self, name: str | None = None) -> str:
+        name = name or self.variant
+        return tr_var(self.variant_labels.get(name, name))
 
     # --- geometry
     def layout(self, m: Metrics, col_heads: bool = True) -> SkinLayout:

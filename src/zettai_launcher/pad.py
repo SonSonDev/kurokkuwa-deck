@@ -10,6 +10,7 @@ import re
 from collections.abc import Callable
 from pathlib import Path
 
+from zettai_core.i18n import N_, tr
 from zettai_core.jsonstore import read_json, write_json
 
 BUTTONS = ["A", "B", "X", "Y", "L", "R"]  # L/R are the mouse buttons: their click always goes through, keys are added
@@ -25,15 +26,15 @@ KEY_LABELS = {"LEFTCTRL": "Ctrl", "RIGHTCTRL": "Ctrl", "LEFTALT": "Alt", "RIGHTA
               "RIGHTSHIFT": "Shift", "LEFTMETA": "Super", "ENTER": "Enter", "ESC": "Esc", "LEFT": "←", "RIGHT": "→",
               "UP": "↑", "DOWN": "↓", "PAGEUP": "Page ↑", "PAGEDOWN": "Page ↓", "SPACE": "Space", "BACKSPACE": "Backspace",
               "DELETE": "Del", "HOME": "Home", "END": "End", "TAB": "Tab", "INSERT": "Ins"}
-PRESETS = [("None", ""), ("Capture a key…", "@capture"), ("Enter", "KEY_ENTER"), ("Esc", "KEY_ESC"),
-           ("Tab", "KEY_TAB"), ("Space", "KEY_SPACE"), ("Backspace", "KEY_BACKSPACE"), ("Del", "KEY_DELETE"),
-           ("Ctrl (held)", "KEY_LEFTCTRL"), ("Alt (held)", "KEY_LEFTALT"), ("Shift (held)", "KEY_LEFTSHIFT"),
-           ("Ctrl+C", "KEY_LEFTCTRL+KEY_C"), ("Ctrl+V", "KEY_LEFTCTRL+KEY_V"), ("Ctrl+X", "KEY_LEFTCTRL+KEY_X"),
-           ("Ctrl+Z", "KEY_LEFTCTRL+KEY_Z"), ("Ctrl+S", "KEY_LEFTCTRL+KEY_S"), ("Ctrl+W", "KEY_LEFTCTRL+KEY_W"),
-           ("Ctrl+T", "KEY_LEFTCTRL+KEY_T"), ("Ctrl+F", "KEY_LEFTCTRL+KEY_F"), ("Alt+←", "KEY_LEFTALT+KEY_LEFT"),
-           ("Alt+→", "KEY_LEFTALT+KEY_RIGHT"), ("Alt+Tab", "KEY_LEFTALT+KEY_TAB"), ("Page ↑", "KEY_PAGEUP"),
-           ("Page ↓", "KEY_PAGEDOWN"), ("Home", "KEY_HOME"), ("End", "KEY_END"), ("F5", "KEY_F5"),
-           ("Launcher home (Ctrl+O)", "KEY_LEFTCTRL+KEY_O")]
+PRESETS = [(N_("None"), ""), (N_("Capture a key…"), "@capture"), (N_("Enter"), "KEY_ENTER"), (N_("Esc"), "KEY_ESC"),
+           (N_("Tab"), "KEY_TAB"), (N_("Space"), "KEY_SPACE"), (N_("Backspace"), "KEY_BACKSPACE"), (N_("Del"), "KEY_DELETE"),
+           (N_("Ctrl (held)"), "KEY_LEFTCTRL"), (N_("Alt (held)"), "KEY_LEFTALT"), (N_("Shift (held)"), "KEY_LEFTSHIFT"),
+           (N_("Ctrl+C"), "KEY_LEFTCTRL+KEY_C"), (N_("Ctrl+V"), "KEY_LEFTCTRL+KEY_V"), (N_("Ctrl+X"), "KEY_LEFTCTRL+KEY_X"),
+           (N_("Ctrl+Z"), "KEY_LEFTCTRL+KEY_Z"), (N_("Ctrl+S"), "KEY_LEFTCTRL+KEY_S"), (N_("Ctrl+W"), "KEY_LEFTCTRL+KEY_W"),
+           (N_("Ctrl+T"), "KEY_LEFTCTRL+KEY_T"), (N_("Ctrl+F"), "KEY_LEFTCTRL+KEY_F"), (N_("Alt+←"), "KEY_LEFTALT+KEY_LEFT"),
+           (N_("Alt+→"), "KEY_LEFTALT+KEY_RIGHT"), (N_("Alt+Tab"), "KEY_LEFTALT+KEY_TAB"), (N_("Page ↑"), "KEY_PAGEUP"),
+           (N_("Page ↓"), "KEY_PAGEDOWN"), (N_("Home"), "KEY_HOME"), (N_("End"), "KEY_END"), (N_("F5"), "KEY_F5"),
+           (N_("Launcher home (Ctrl+O)"), "KEY_LEFTCTRL+KEY_O")]
 
 _MOD_KEYS = {"ctrl": "KEY_LEFTCTRL", "alt": "KEY_LEFTALT", "shift": "KEY_LEFTSHIFT", "super": "KEY_LEFTMETA"}
 _SPECIAL = {"enter": "ENTER", "escape": "ESC", "tab": "TAB", "space": "SPACE", "backspace": "BACKSPACE",
@@ -45,7 +46,7 @@ def binding_label(b: str) -> str:
     if not b:
         return "—"
     txt = "+".join(KEY_LABELS.get(p[4:], p[4:]) for p in b.split("+"))
-    return txt + (" (Home)" if b == "KEY_LEFTCTRL+KEY_O" else "")
+    return txt + (" " + tr("(Home)") if b == "KEY_LEFTCTRL+KEY_O" else "")
 
 
 def chord_to_binding(chord: str) -> str | None:
@@ -81,7 +82,7 @@ class PadStore:
         try:
             data = (read_json(self.path) or {}).get("profiles", {})
         except (OSError, ValueError, AttributeError) as exc:
-            self.problems.append(f"{self.path}: unreadable ({exc}); default profiles used")
+            self.problems.append(tr("{path}: unreadable ({error}); default profiles used", path=self.path, error=exc))
             return
         if not isinstance(data, dict):
             return

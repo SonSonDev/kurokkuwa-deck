@@ -11,6 +11,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from zettai_core.i18n import tr
+
 from ..skin import Palette, _REGISTRY, register
 
 
@@ -22,7 +24,7 @@ def load_custom_skins(folder: Path) -> list[str]:
             spec = json.loads(path.read_text(encoding="utf-8"))
             _register_one(spec)
         except (OSError, ValueError, KeyError, TypeError) as exc:
-            problems.append(f"{path.name}: {exc}")
+            problems.append(tr("{file}: {error}", file=path.name, error=exc))
     return problems
 
 

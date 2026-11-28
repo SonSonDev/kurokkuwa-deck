@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .actions import Action, Context
+from .i18n import tr
 from .jsonstore import read_json, write_json
 
 MODIFIERS = ("ctrl", "alt", "shift", "super")
@@ -117,13 +118,13 @@ class Keymap:
         try:
             self._overrides[action_id] = tuple(dict.fromkeys(self._checked(c) for c in chords))
         except (ValueError, TypeError) as exc:
-            self.problems.append(f"{action_id}: {exc}; default keys kept")
+            self.problems.append(tr("{action}: {error}; default keys kept", action=action_id, error=exc))
 
     @staticmethod
     def _checked(chord: str) -> str:
         norm = normalize_chord(chord)
         if norm in RESERVED_CHORDS:
-            raise ReservedChordError(f"{norm} is reserved by the system")
+            raise ReservedChordError(tr("{chord} is reserved by the system", chord=norm))
         return norm
 
     # --- reading
@@ -224,6 +225,6 @@ def load_keymap(actions: Iterable[Action], contexts: Contexts, path: Path) -> Ke
         data = read_json(path)
     except (OSError, ValueError) as exc:
         km = Keymap(actions, contexts)
-        km.problems.append(f"{path}: unreadable ({exc}); defaults used, the file is kept as it is")
+        km.problems.append(tr("{path}: unreadable ({error}); defaults used, the file is kept as it is", path=path, error=exc))
         return km
     return Keymap(actions, contexts) if data is None else Keymap.from_dict(actions, contexts, data)

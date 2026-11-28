@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from zettai_core.i18n import tr, tr_var
 from zettai_ui.layers import CLOSE, ActionListLayer
 from zettai_ui.views import MenuRow
 
@@ -18,10 +19,10 @@ def recents_layer(running: Running, on_resume: Callable[[object], None]) -> Acti
     def rows() -> list[MenuRow]:
         out = []
         for e in running.entries:
-            sub = "closing…" if e.closing else ("terminal" if e.title == "launcher:" + e.name else e.title or "opening…")
+            sub = tr("closing…") if e.closing else (tr("terminal") if e.title == "launcher:" + e.name else e.title or tr("opening…"))
             out.append(MenuRow(e.name, sub))
         if running.entries:
-            out.append(MenuRow("Close all"))
+            out.append(MenuRow(tr("Close all")))
         return out
 
     def on_action(action: str, cursor: int) -> str | None:
@@ -37,7 +38,7 @@ def recents_layer(running: Running, on_resume: Callable[[object], None]) -> Acti
             running.close(running.entries[cursor])
         return None
 
-    return ActionListLayer("Recent apps", "recents", rows, on_action)
+    return ActionListLayer(tr("Recent apps"), "recents", rows, on_action)
 
 
 def hidden_layer(home: HomeState, on_open: Callable[[AppEntry], None]) -> ActionListLayer:
@@ -59,7 +60,7 @@ def hidden_layer(home: HomeState, on_open: Callable[[AppEntry], None]) -> Action
             return None if home.hidden_apps else CLOSE
         return None
 
-    return ActionListLayer("Hidden apps", "hidden", rows, on_action)
+    return ActionListLayer(tr("Hidden apps"), "hidden", rows, on_action)
 
 
 def pad_layer(editor: PadEditor) -> ActionListLayer:
@@ -70,7 +71,7 @@ def pad_layer(editor: PadEditor) -> ActionListLayer:
     def rows() -> list[MenuRow]:
         layer = box["layer"]
         if editor.mode == "pick":
-            return [MenuRow(name, checked=i == editor.pick) for i, (name, _) in enumerate(PRESETS)]
+            return [MenuRow(tr_var(name), checked=i == editor.pick) for i, (name, _) in enumerate(PRESETS)]
         if editor.mode == "browse":  # while capturing, the editor keeps the row being edited
             editor.cursor = min(layer.cursor, len(editor.rows()) - 1)
         return [MenuRow(r.label, r.value) for r in editor.rows()]
@@ -105,9 +106,9 @@ def pad_layer(editor: PadEditor) -> ActionListLayer:
 
     def banner() -> str:
         if editor.mode == "capture":
-            return "Press the new key (a modifier alone works too)  ·  Esc cancels"
+            return tr("Press the new key (a modifier alone works too)  ·  Esc cancels")
         return editor.message
 
-    layer = ActionListLayer("Gamepad", "pad", rows, on_action, banner, raw=(lambda: editor.wants_raw_keys, editor.raw_chord))
+    layer = ActionListLayer(tr("Gamepad"), "pad", rows, on_action, banner, raw=(lambda: editor.wants_raw_keys, editor.raw_chord))
     box["layer"] = layer
     return layer

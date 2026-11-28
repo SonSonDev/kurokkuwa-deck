@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
+from zettai_core.i18n import tr
 from zettai_core.jsonstore import read_json, write_json
 
 
@@ -35,12 +36,12 @@ def load_settings(path: Path) -> Settings:
     try:
         data = read_json(path)
     except (OSError, ValueError) as exc:
-        s.problems.append(f"{path}: unreadable ({exc}); defaults used")
+        s.problems.append(tr("{path}: unreadable ({error}); defaults used", path=path, error=exc))
         return s
     if data is None:
         return s
     if not isinstance(data, dict):
-        s.problems.append(f"{path}: not a JSON object; defaults used")
+        s.problems.append(tr("{path}: not a JSON object; defaults used", path=path))
         return s
     for f in fields(Settings):
         if f.name != "problems" and f.name in data:

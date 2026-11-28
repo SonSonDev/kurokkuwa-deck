@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from .actions import Action
+from .i18n import tr
 from .keymap import ConflictError, Keymap, ReservedChordError, format_chord
 
 
@@ -34,7 +35,7 @@ class KeymapEditor:
         self._pending: _Pending | None = None
 
     def group_label(self, context: str) -> str:
-        return self.keymap.contexts[context].label
+        return self.keymap.contexts[context].title
 
     @property
     def current(self) -> Action:
@@ -78,9 +79,10 @@ class KeymapEditor:
             return
         except ConflictError as exc:
             self._pending = _Pending(a.id, chords, exc.conflicts)
-            names = ", ".join(f"“{self.keymap.actions[c.action_id].label}”" for c in exc.conflicts)
+            names = ", ".join(f"“{self.keymap.actions[c.action_id].title}”" for c in exc.conflicts)
             self.mode = "confirm"
-            self.message = f"{format_chord(exc.conflicts[0].chord)} already does {names}. Enter takes it, Esc cancels."
+            self.message = tr("{key} already does {names}. Enter takes it, Esc cancels.",
+                              key=format_chord(exc.conflicts[0].chord), names=names)
             return
         self._done()
 
@@ -103,7 +105,7 @@ class KeymapEditor:
 
     def reset_all(self) -> None:
         self.keymap.reset_all()
-        self._done("All shortcuts restored")
+        self._done(tr("All shortcuts restored"))
 
     def _done(self, message: str = "") -> None:
         self.mode, self._pending = "browse", None
@@ -111,4 +113,4 @@ class KeymapEditor:
             self._save(self.keymap)
             self.message = message
         except OSError as exc:
-            self.message = f"Could not save the shortcuts: {exc}"
+            self.message = tr("Could not save the shortcuts: {error}", error=exc)

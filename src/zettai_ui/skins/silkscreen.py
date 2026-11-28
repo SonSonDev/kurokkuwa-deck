@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import pygame
 
+from zettai_core.i18n import N_, tr
+
 from ..painter import Painter
 from ..skin import Palette, Skin, TypeStyle, mix, register
 from ..views import AppView, Columns, FooterView, HeaderView, HomeHeaderView, RowView
@@ -20,6 +22,7 @@ class Silkscreen(Skin):
     label = "Silkscreen"
     variants = {"orange": _pal("#FF5A1F"), "mint": _pal("#2EE6A8"), "blue": _pal("#4DA3FF"), "yellow": _pal("#F5D90A")}
     default_variant = "orange"
+    variant_labels = {"orange": N_("orange"), "mint": N_("mint"), "blue": N_("blue"), "yellow": N_("yellow")}
     fonts = {"ui": "space-grotesk", "mono": "space-mono", "display": "space-grotesk"}
     type = {"small": TypeStyle("mono", 10.5), "label": TypeStyle("mono", 9.6), "body": TypeStyle("ui", 15.8),
             "cell": TypeStyle("mono", 12), "title": TypeStyle("ui", 17, True), "display": TypeStyle("ui", 20.6),
@@ -62,9 +65,10 @@ class Silkscreen(Skin):
 
     def paint_col_heads(self, p: Painter, rect: pygame.Rect, cols: Columns) -> None:
         pal, c = self.palette, self._cols(p, rect, cols)
-        names = ["No", "Name"] + (["Type"] if cols.kind and not cols.compact else []) + ([] if cols.compact else ["Size", "Date"])
+        names = [tr("No"), tr("Name")] + ([tr("Type")] if cols.kind and not cols.compact else []) + ([] if cols.compact else [tr("Size"), tr("Date")])
+        right_cols = () if cols.compact else (tr("Size"), tr("Date"))
         for i, ((x, w), name) in enumerate(zip(c, names)):
-            right = names[i] in ("Size", "Date")
+            right = name in right_cols
             p.text(name.upper(), "label", pal.dim, (x + w if right else x, rect.centery), anchor="midright" if right else "midleft")
         p.hline(rect.x, rect.right, rect.bottom - 1, pal.line)
 
@@ -94,7 +98,7 @@ class Silkscreen(Skin):
             p.text(text, "cell", sub, (x + w, cy), anchor="midright", max_w=w)
 
     def _tag(self, p: Painter, x: int, cy: int, v: RowView, color) -> None:
-        label = "DIR" if v.is_dir else (v.ext.lstrip(".").upper()[:4] or "—")
+        label = tr("DIR") if v.is_dir else (v.ext.lstrip(".").upper()[:4] or "—")
         pad = p.m.px(4)
         w, h = p.text_w(label, "label") + 2 * pad, p.line_h("label") + p.m.px(2)
         p.border(pygame.Rect(x, cy - h // 2, w, h), color, 1)
@@ -109,7 +113,7 @@ class Silkscreen(Skin):
         p.border(cell, bg or pal.line, 1)
         pad = m.px(7)
         p.text(f"{v.index + 1:02d}", "label", fg if v.focused else pal.accent if v.selected else pal.dim, (cell.x + pad, cell.y + pad))
-        self._tag(p, cell.right - pad - (p.text_w("DIR" if v.is_dir else (v.ext.lstrip('.').upper()[:4] or '—'), "label") + 2 * m.px(4)),
+        self._tag(p, cell.right - pad - (p.text_w(tr("DIR") if v.is_dir else (v.ext.lstrip('.').upper()[:4] or '—'), "label") + 2 * m.px(4)),
                   cell.y + pad + p.line_h("label") // 2, v, fg if v.focused else pal.dim)
         p.text(v.name, "small", fg, (cell.centerx, cell.bottom - pad), anchor="midbottom", bold=v.focused, max_w=cell.w - 2 * pad, mode="middle")
         if v.selected:

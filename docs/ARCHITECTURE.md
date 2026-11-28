@@ -11,7 +11,8 @@ src/
     keymap_editor.py      state machine of the shortcut editor
     appearance.py         skin, variant, UI scale: ONE file shared by all apps (~/.config/zettai/appearance.json)
     paths.py jsonstore.py config folders; atomic JSON files
-    formatting.py status.py   sizes and dates; clock and battery text
+    formatting.py status.py   sizes and dates (units and names from the catalogs); clock and battery text
+    i18n.py               tr / trn / tr_var / N_, language choice, catalogs (src/<package>/locales/<lang>.json)
   zettai_ui/              Pygame toolkit shared by every app
     metrics.py            scale unit from the real pixel density, size classes, Viewport, scroll   (pure)
     views.py              view models: HeaderView, FooterView, RowView, Columns, MenuRow, HelpRow (pure)
@@ -35,6 +36,7 @@ src/
     app.py                window, event loop, routing chord -> action -> layer or screen
 tests/                    unittest; test_skins_contract.py checks every skin; test_app.py drives the app headless
 tools/shots.py shots_launcher.py   screenshots of every skin and variant at four window sizes (explorer, launcher)
+tools/i18n.py             extract strings, keep the catalogs in sync, list what is untranslated
 ```
 
 ## Data flow

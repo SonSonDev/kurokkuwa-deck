@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from zettai_core.i18n import tr
+
 from .pad import BUTTONS, PRESETS, PadStore, binding_label, chord_to_binding
 
 
@@ -33,21 +35,21 @@ class PadEditor:
     def scope_label(self, scope: str | None = None) -> str:
         scope = scope or self.scope
         if scope == "launcher":
-            return "Launcher"
+            return tr("Launcher")
         if scope == "default":
-            return "All apps"
-        return scope[4:] + (" (own profile)" if scope in self.store.profiles else " (as All apps)")
+            return tr("All apps")
+        return scope[4:] + " " + (tr("(own profile)") if scope in self.store.profiles else tr("(as All apps)"))
 
     def rows(self) -> list[PadRow]:
         prof, _ = self.store.view(self.scope)
         layer = prof["layer"]
-        rows = [PadRow("scope", "Profile", self.scope_label()), PadRow("layer", "Layer button", layer or "None")]
+        rows = [PadRow("scope", tr("Profile"), self.scope_label()), PadRow("layer", tr("Layer button"), layer or tr("None"))]
         for b in BUTTONS:
-            note = "  (in addition to the click)" if b in "LR" else ""
+            note = "  " + tr("(in addition to the click)") if b in "LR" else ""
             rows.append(PadRow("bind", b + note, binding_label(prof["base"].get(b, "")), b, False))
             if layer:
                 rows.append(PadRow("bind", f"{layer} + {b}", binding_label(prof["layer_map"].get(b, "")), b, True))
-        rows.append(PadRow("reset", "Delete this app's profile" if self.scope.startswith("app:") else "Restore the defaults"))
+        rows.append(PadRow("reset", tr("Delete this app's profile") if self.scope.startswith("app:") else tr("Restore the defaults")))
         return rows
 
     @property
@@ -122,7 +124,7 @@ class PadEditor:
             return
         binding = chord_to_binding(chord)
         if binding is None:
-            self.message = "That key cannot be used for a button"
+            self.message = tr("That key cannot be used for a button")
             return
         row = self.current
         self.store.set_binding(self.scope, row.button, row.layer_col, binding)

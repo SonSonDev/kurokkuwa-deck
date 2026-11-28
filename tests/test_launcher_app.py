@@ -1,10 +1,13 @@
 """The launcher application driven headless, with fake windows and processes (no compositor, no real apps)."""
 import json
 import os
+import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame

@@ -29,6 +29,9 @@
 - Never block the UI loop with file I/O: thumbnails, listings of big folders and copies run in worker threads.
 - No global mutable state; no `except: pass`.
 
+## Translation (see `docs/I18N.md`)
+- Every user-visible string goes through `tr()`/`trn()`/`N_()` with a **literal** English text and `{placeholders}` (no f-strings, no concatenation); data (file names, paths, app names) is never translated. After adding or changing a string run `python3 tools/i18n.py update`; the tests fail when catalogs and code drift apart.
+
 ## Quality gates
 - `PYTHONPATH=src python3 -m unittest discover -s tests` green before saying a task is done (say what was run). New logic ships with tests; bug fixes start with a failing test.
 - Tests use temporary directories, **never real user folders**.
