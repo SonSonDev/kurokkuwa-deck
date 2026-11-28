@@ -57,6 +57,7 @@ class Swiss(Skin):
     def paint_row(self, p: Painter, rect: pygame.Rect, v: RowView, cols: Columns) -> None:
         pal, m = self.palette, p.m
         bg, fg = self.focus_colors() if v.focused else (None, pal.text)
+        fg = self.dimmed(fg, v, bg)
         if bg:
             p.fill(rect, bg)
         p.hline(rect.x, rect.right, rect.bottom - 1, pal.line)
@@ -87,6 +88,7 @@ class Swiss(Skin):
         pal, m = self.palette, p.m
         cell = rect.inflate(-m.px(4), -m.px(4))
         bg, fg = self.focus_colors() if v.focused else (None, pal.text)
+        fg = self.dimmed(fg, v, bg)
         if bg:
             p.fill(cell, bg)
         p.border(cell, pal.line, 1)

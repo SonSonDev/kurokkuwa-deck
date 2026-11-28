@@ -43,6 +43,7 @@ class RowView:
     meta: str                 # details for compact rows: "3.4 MB · 2026-08-12"
     focused: bool = False
     selected: bool = False
+    cut: bool = False         # waiting in the clipboard to be moved: shown dimmed
 
 
 @dataclass(frozen=True)

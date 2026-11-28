@@ -55,3 +55,26 @@ REGISTRY.add(S(_T + "typing_guard", "number", N_("Pause after typing"),
 REGISTRY.add(S(_T + "idle_reset", "number", N_("End of a roll"),
                N_("A pause this long ends a roll: the dead zone and the direction lock start again."), 250, minimum=100,
                maximum=1000, step=50, unit=N_("ms"), advanced=True))
+
+REGISTRY.group(Group("files", N_("Files"), N_("How the explorer copies, moves and deletes, and what it asks first."), order=20))
+
+_F = "files."
+REGISTRY.add(S(_F + "confirm_trash", "choice", N_("Ask before the trash"),
+               N_("Moving to the trash can be undone from the trash, so asking is optional."), "always", (
+                   C("always", N_("Always"), N_("A question before every move to the trash.")),
+                   C("several", N_("Only for several items"), N_("No question for one item, one for a selection.")),
+                   C("never", N_("Never"), N_("Straight to the trash; deleting for good is still always asked.")))))
+REGISTRY.add(S(_F + "on_conflict", "choice", N_("When a name is taken"),
+               N_("What a copy or move does when the destination already has an item with that name."), "ask", (
+                   C("ask", N_("Ask each time"), N_("A dialog shows both items and lets you choose.")),
+                   C("keep_both", N_("Keep both"), N_("The new item gets a free name such as “photo (1).jpg”.")),
+                   C("skip", N_("Skip"), N_("The existing item is left alone and the new one is not copied.")))))
+REGISTRY.add(S(_F + "progress", "choice", N_("Show the progress"),
+               N_("When the progress window appears; a short operation then ends with a message only."), "when_slow", (
+                   C("always", N_("Always"), N_("The progress window opens for every operation.")),
+                   C("when_slow", N_("Only when it takes time"), N_("It appears after about a second, so quick work stays quiet.")),
+                   C("never", N_("Never"), N_("Only a message at the end; Esc cannot cancel.")))))
+REGISTRY.add(S(_F + "verify", "choice", N_("Check moves between disks"),
+               N_("Before the original is removed, the copy is compared with it; a full check reads both files again."), "size", (
+                   C("size", N_("Size only"), N_("Fast: the copy must have the same size.")),
+                   C("full", N_("Full comparison"), N_("Slow on an SD card: a checksum of both files.")))))

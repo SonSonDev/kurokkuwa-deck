@@ -29,9 +29,11 @@ from zettai_ui.skin import make_skin, next_variant, skin_class, skin_keys
 from zettai_ui import skins
 
 from .actions import ACTIONS, CONTEXTS
+from . import operations
 from .browser import HANDLED_ACTIONS, BrowserState, OpenFile
 from .browser_screen import SORT_NAMES, draw_browser
 from .listing import SortKey, SortSpec
+from .trash import Trash
 from .settings import load_settings
 
 APP_NAME = "zettai-explorer"
@@ -41,7 +43,8 @@ SCALE_STEP = 0.1
 
 class App:
     def __init__(self, screen: pygame.Surface, *, start_dir: str, cfg_dir: Path | None = None,
-                 shared_dir: Path | None = None, ppi: float | None = None, use_default_keys: bool = False):
+                 shared_dir: Path | None = None, ppi: float | None = None, use_default_keys: bool = False,
+                 trash: Trash | None = None):
         self.screen = screen
         if cfg_dir is None:
             migrate_config("zettai-explorer-pi", APP_NAME)  # the app used to carry the name of the repository
@@ -60,6 +63,7 @@ class App:
         self.browser = BrowserState(start_dir, view=s.view, show_hidden=s.show_hidden,
                                     sort=SortSpec(SortKey(s.sort_key), s.sort_reverse, s.dirs_first))
         self.layers: list = []
+        self.files = operations.FileController(self.browser, self.settings_store, trash or Trash(), self, self.toast)
         self.running = True
         self.dirty = True
         self._toast, self._toast_until = "", 0.0
@@ -198,6 +202,8 @@ class App:
                     top.after_close()
         elif action == "browser.sort":
             self.layers.append(self._sort_menu())
+        elif self.files.handle(action):
+            pass
         elif action in HANDLED_ACTIONS:
             effect = self.browser.handle(action, self.viewport())
             if isinstance(effect, OpenFile):
@@ -214,6 +220,16 @@ class App:
         if action == "trackball.test":
             self.layers.append(trackball_test_layer(self.ball))
 
+    # --- LayerHost (what the file controller needs to show dialogs)
+    def push(self, layer) -> None:
+        self.layers.append(layer)
+        self.dirty = True
+
+    def remove(self, layer) -> None:
+        if layer in self.layers:
+            self.layers.remove(layer)
+            self.dirty = True
+
     def on_ball(self, steps) -> None:
         """Trackball steps become actions through the keymap (so they are remappable and depend on the context)."""
         if route_ball_steps(steps, self.keymap, self.context, self.layers[-1] if self.layers else None, self.run_action):
@@ -226,7 +242,7 @@ class App:
             return
         items = []
         for action in self.keymap.actions.values():
-            if action.context == "browser" and (action.id in HANDLED_ACTIONS or action.id == "browser.sort"):
+            if action.context == "browser" and (action.id in HANDLED_ACTIONS or action.id in operations.HANDLED or action.id == "browser.sort"):
                 keys = self.keymap.keys_for(action.id)
                 items.append(MenuItem(action.title, format_chord(keys[0]) if keys else "",
                                       run=lambda a=action.id: self.run_action(a)))
@@ -264,7 +280,7 @@ class App:
         vp = self.viewport()
         self.browser.follow(vp)
         keys = self.keymap.keys_for("app.help")
-        draw_browser(p, self.browser, vp, hint_key=format_chord(keys[0]) if keys else "–", toast=self._toast)
+        draw_browser(p, self.browser, vp, hint_key=format_chord(keys[0]) if keys else "–", toast=self._toast, cut=self.files.cut_paths)
         for layer in self.layers:
             layer.draw(p)
         self.skin.paint_foreground(p)
@@ -284,6 +300,7 @@ class App:
         while self.running:
             for ev in pygame.event.get():
                 self.handle_event(ev)
+            self.files.tick()
             self.on_ball(self.ball.poll(held_modifiers(), active=pygame.key.get_focused()))
             if self.layers and getattr(self.layers[-1], "live", False):
                 self.dirty = True

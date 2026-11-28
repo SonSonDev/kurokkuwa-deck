@@ -11,6 +11,7 @@ src/
     keymap_editor.py      state machine of the shortcut editor
     appearance.py         skin, variant, UI scale: ONE file shared by all apps (~/.config/zettai/appearance.json)
     settings_schema.py settings_defs.py settings_store.py   declared settings (groups, options, defaults), values in settings.json
+    textfield.py          single-line editing state (selection, word moves)
     trackball.py          raw ball movement -> steps (dead zone, speed boost, axis lock…), pure
     paths.py jsonstore.py config folders; atomic JSON files
     formatting.py status.py   sizes and dates (units and names from the catalogs); clock and battery text
@@ -23,6 +24,7 @@ src/
     painter.py fonts.py   drawing primitives in units; font loading with fallbacks (bundled fonts in fonts/)
     itemview.py homeview.py   lay out and draw a list/grid of RowViews, or the home grid of AppViews, through the skin
     icons.py              application icons from the system themes
+    dialogs.py            text input and choice dialogs (compact frame)
     settings_layer.py     the settings screen generated from the registry
     trackball_reader.py trackball_input.py   reads the ball (evdev thread), engine + settings + routing to actions
     layers.py             menu, help and shortcut editor layers (talk to the skin only)
@@ -36,6 +38,8 @@ src/
   zettai_explorer/        the file explorer
     actions.py            explorer actions and contexts, on top of the common ones
     listing.py filekinds.py browser.py settings.py        pure logic and state
+    fileops.py trash.py jobs.py   copy/move/rename/create/delete (conflicts asked, temp-name writes, verified), freedesktop trash, worker-thread jobs (pure)
+    operations.py job_layers.py   the file actions (clipboard, paste, rename, trash…) and the progress / name-clash / report layers
     browser_screen.py     BrowserState -> view models -> skin
     app.py                window, event loop, routing chord -> action -> layer or screen
 tests/                    unittest; test_skins_contract.py checks every skin; test_app.py drives the app headless

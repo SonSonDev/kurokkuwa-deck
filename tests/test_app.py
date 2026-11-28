@@ -99,7 +99,7 @@ class AppRoutingTests(unittest.TestCase):
         self.assertIn("f9", (self.cfg / "keymap.json").read_text())
 
     def test_unimplemented_action_says_so(self):
-        self.press("f2")
+        self.press("ctrl+l")
         self.assertIn("not available yet", self.app._toast)
 
     def test_colours_and_scale_keys_are_saved_in_the_shared_appearance(self):

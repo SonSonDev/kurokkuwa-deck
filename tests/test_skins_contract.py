@@ -118,6 +118,21 @@ class SkinContract(unittest.TestCase):
                 self.assertGreater(changed(focus, both), 20, "selection must still show on the focused row")
         self.for_each_skin(check)
 
+    def test_a_cut_item_looks_different_in_list_and_grid(self):
+        def check(skin):
+            for focused in (False, True):
+                plain = self.row_pixels(skin, focused=focused)
+                self.assertGreater(changed(plain, self.row_pixels(skin, focused=focused, cut=True)), 40, f"focused={focused}")
+            p, surface = self.painter(skin)
+            rect = pygame.Rect(0, 100, skin.layout(p.m).tile, skin.layout(p.m).tile)
+            shots = []
+            for cut in (False, True):
+                skin.paint_background(p)
+                skin.paint_tile(p, rect, row(cut=cut))
+                shots.append(pygame.surfarray.array3d(surface.subsurface(rect)).astype(int))
+            self.assertGreater(changed(*shots), 40)
+        self.for_each_skin(check)
+
     def test_long_names_never_reach_the_right_edge(self):
         def check(skin):
             for cols in (Columns(), COMPACT):

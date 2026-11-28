@@ -17,7 +17,8 @@ from zettai_ui.skin import skin_class, skin_keys
 SIZES = {"uconsole": (1280, 720, 295), "portrait": (720, 1280, 295), "small": (800, 480, 160), "hdmi": (1920, 1080, 96)}
 SCENES = {"1-list": [], "2-selected": ["space", "space", "shift+down", "shift+down"], "3-help": ["shift+/"],
           "4-actions": ["escape", "tab"], "5-look": ["escape", "ctrl+t"], "6-keymap": ["escape", "ctrl+k", "pagedown"],
-          "7-grid": ["escape", "v"]}
+          "7-grid": ["escape", "v"], "8-rename": ["escape", "escape", "f2"], "9-trash": ["escape", "escape", "delete"],
+          "a-properties": ["escape", "escape", "alt+enter"], "b-new-folder": ["escape", "escape", "ctrl+shift+n"]}
 
 
 def make_tree(root: Path) -> None:

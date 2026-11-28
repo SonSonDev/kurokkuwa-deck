@@ -30,19 +30,19 @@ def crumbs_of(path: str) -> tuple[str, ...]:
     return parts or ("/",)
 
 
-def row_view(i: int, e: Entry, focused: bool, selected: bool) -> RowView:
+def row_view(i: int, e: Entry, focused: bool, selected: bool, cut: bool = False) -> RowView:
     stem, ext = os.path.splitext(e.name) if not e.is_dir else (e.name, "")
     size = "" if e.is_dir else format_size(e.size)
     date = format_date(e.mtime, short=True)
     meta = tr("Folder") if e.is_dir else f"{size}  ·  {date}"
-    return RowView(i, e.name, stem or e.name, ext if stem else "", e.kind, e.is_dir, size, date, meta, focused, selected)
+    return RowView(i, e.name, stem or e.name, ext if stem else "", e.kind, e.is_dir, size, date, meta, focused, selected, cut)
 
 
 def viewport(p_skin, metrics, st: BrowserState) -> Viewport:
     return viewport_for(p_skin, metrics, st.view)
 
 
-def draw_browser(p: Painter, st: BrowserState, vp: Viewport, *, hint_key: str, toast: str) -> None:
+def draw_browser(p: Painter, st: BrowserState, vp: Viewport, *, hint_key: str, toast: str, cut: frozenset | set = frozenset()) -> None:
     skin, m = p.skin, p.m
     lay = skin.layout(m, col_heads=st.view == "list")
     skin.paint_background(p)
@@ -60,7 +60,8 @@ def draw_browser(p: Painter, st: BrowserState, vp: Viewport, *, hint_key: str, t
         per_row = vp.columns if st.view == "grid" else 1
         first = st.top * per_row
         last = min(len(st.entries), first + vp.rows * per_row)
-        views = [row_view(i, st.entries[i], i == st.cursor, st.entries[i].path in st.selected) for i in range(first, last)]
+        views = [row_view(i, st.entries[i], i == st.cursor, st.entries[i].path in st.selected, st.entries[i].path in cut)
+                 for i in range(first, last)]
         draw_items(p, views, vp, st.view, st.top, len(st.entries))
     arrow = "↓" if st.sort.reverse else "↑"
     status = tr("sort: {key} {arrow}", key=tr_var(SORT_NAMES[st.sort.key.value]), arrow=arrow) + (("  ·  " + tr("hidden shown")) if st.show_hidden else "")

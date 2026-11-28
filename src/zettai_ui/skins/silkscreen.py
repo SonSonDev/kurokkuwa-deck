@@ -75,6 +75,7 @@ class Silkscreen(Skin):
     def paint_row(self, p: Painter, rect: pygame.Rect, v: RowView, cols: Columns) -> None:
         pal, m = self.palette, p.m
         bg, fg = self.focus_colors() if v.focused else (None, pal.text)
+        fg = self.dimmed(fg, v, bg)
         sub = fg if v.focused else pal.dim
         if bg:
             p.fill(rect, bg)
@@ -108,6 +109,7 @@ class Silkscreen(Skin):
         pal, m = self.palette, p.m
         cell = rect.inflate(-m.px(4), -m.px(4))
         bg, fg = self.focus_colors() if v.focused else (None, pal.text)
+        fg = self.dimmed(fg, v, bg)
         if bg:
             p.fill(cell, bg)
         p.border(cell, bg or pal.line, 1)

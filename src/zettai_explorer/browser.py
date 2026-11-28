@@ -190,6 +190,24 @@ class BrowserState:
             dst.pop()
             src.append(target)
 
+    # --- what the file operations act on
+    def targets(self) -> list[str]:
+        """Paths of the selection, or of the item under the cursor when nothing is selected (in listing order)."""
+        if self.selected:
+            return [e.path for e in self.entries if e.path in self.selected]
+        return [self.current.path] if self.current else []
+
+    def focus_name(self, name: str) -> bool:
+        for i, e in enumerate(self.entries):
+            if e.name == name:
+                self.cursor = i
+                return True
+        return False
+
+    def select_paths(self, paths) -> None:
+        wanted = set(paths)
+        self.selected = {e.path for e in self.entries if e.path in wanted}
+
     # --- selection
     def _toggle_current(self) -> None:
         cur = self.current

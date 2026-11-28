@@ -26,8 +26,9 @@ class TextInputLayer:
     live = False
 
     def __init__(self, title: str, prompt: str, value: str, submit: Callable[[str], str | None],
-                 validate: Callable[[str], str] = lambda v: "", select: str = "stem", max_len: int = 255):
-        self.title, self.prompt, self.submit, self.validate = title, prompt, submit, validate
+                 validate: Callable[[str], str] = lambda v: "", select: str = "stem", max_len: int = 255,
+                 paste: Callable[[], str] | None = None):
+        self.title, self.prompt, self.submit, self.validate, self.paste = title, prompt, submit, validate, paste
         self.field = TextField(max_len=max_len)
         self.field.set(value, select=select)
         self.error = validate(self.field.value)
@@ -50,6 +51,9 @@ class TextInputLayer:
                     self.error = problem
                 else:
                     self.closed = True
+        elif chord == "ctrl+v" and self.paste:
+            self.field.insert(self.paste())
+            self.error = self.validate(self.field.value)
         elif self.field.handle_chord(chord):
             self.error = self.validate(self.field.value)
 

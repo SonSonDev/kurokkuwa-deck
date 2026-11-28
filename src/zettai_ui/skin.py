@@ -150,6 +150,10 @@ class Skin:
         p = self.palette
         return (p.accent, p.on_accent) if self.inverse_focus else (p.surface_alt, p.text)
 
+    def dimmed(self, color: Color, v, bg: Color | None = None) -> Color:
+        """`color` faded toward the background for an item waiting in the clipboard to be moved (`v.cut`)."""
+        return mix(color, bg or self.palette.bg, 0.55) if getattr(v, "cut", False) else color
+
     def selected_colors(self) -> tuple[Color | None, Color]:
         p = self.palette
         return mix(p.bg, p.accent, 0.16), p.text

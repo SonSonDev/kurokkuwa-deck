@@ -26,10 +26,11 @@ Status: **done**, **in progress**, **next**, **planned**. Updated at the end of 
 | Apps | explorer (browse list/grid, sort, history, hidden files, selection, help, menus, shortcut editor, settings), launcher (grid per skin, background apps, hidden apps, gamepad editor, quick-launch keys) |
 | Files | **file operations** (copy/move with conflicts asked, temp-name writes, verification, progress, cancel; rename, create, delete) and the **freedesktop trash** (trash, list, restore, purge, per-volume), 44 safety tests |
 | Dialogs | text field (selection, word moves), text input dialog, choice dialog, compact dialog frame |
+| Explorer operations | copy / cut / paste with progress and name-clash dialogs, rename, new folder/file, trash, delete for good, copy path, properties (M1) |
 
 ## 2. Milestones
 
-### M1 — Operations in the explorer *(in progress)*
+### M1 — Operations in the explorer *(done)*
 Make everything above usable from the keys.
 - **Job runner** (worker thread, progress snapshot, conflict questions answered from the UI, cancel) and its layers: a progress
   layer (bar, current file, counts, speed, Esc cancels) and a conflict dialog (Replace / Keep both / Merge / Skip / Cancel, "do this for all").
@@ -39,8 +40,10 @@ Make everything above usable from the keys.
 - Settings (group *Files*): confirm before moving to the trash (on/off/only for several items), verification of moves across volumes (size / full checksum), default answer to a name clash (always ask / keep both / skip), when to show the progress layer (always / only if longer than N seconds), measure folder sizes (on demand / automatically).
 - Gamepad: Y+A / Y+X already send Ctrl+C / Ctrl+V; an explorer gamepad profile adds L/R = history back/forward (a setting in the gamepad editor, not code).
 - Try on the device: a copy to the SD card or a USB drive (speed, verification time), the feel of the dialogs on the gamepad.
+- **Delivered**: job runner and layers (progress, name clash with "do this for all", report of what failed), clipboard with dimmed cut items, rename (stem preselected, live validation), new folder/file, trash (asked by setting) and delete for good (always asked, Cancel preselected), copy path (internal clipboard + `wl-copy` when present, Ctrl+V in text fields), properties (measured in the background), settings group *Files* (ask before the trash, when a name is taken, show the progress, check moves), 26 end-to-end tests.
+- **Left for later milestones**: renaming several items (M4), the trash screen (M4), undo (M4), the explorer's own gamepad profile (L/R = history; a setting of the gamepad editor, not code), folder size setting (M2 with the preview).
 
-### M2 — Wide layouts and the preview pane *(next, before more screens)*
+### M2 — Wide layouts and the preview pane *(next)*
 Done early so every later screen inherits the pane structure.
 - **Layout engine**: a screen is a row of panes sized by weights and size class; each pane draws through the skin (new hooks: pane frame with title, active-pane mark, divider).
 - **Layouts** (setting *Layout*: Auto / Single / List + preview / Columns / Two lists): *Columns* = parent | current | preview, a natural fit for the D-pad (Left = parent, Right = enter) and the trackball; *List + preview*; *Two lists* = two folders side by side, the other pane is the target of "copy/move to the other pane" (F5/F6 style, with Tab-like switching on a remappable key); *Single* = today's list. Auto = single in compact windows, columns on medium and expanded landscape.
