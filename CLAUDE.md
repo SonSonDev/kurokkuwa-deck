@@ -18,7 +18,7 @@
 - Tests: `unittest` (standard library; pytest is not installed). Bundled fonts (SIL OFL, `src/zettai_ui/fonts/`): IBM Plex Mono and Sans, Space Grotesk, Space Mono. **Library policy**: anything not listed needs approval; check the latest stable version, maintenance and licence first; log it in `docs/DECISIONS.md`.
 
 ## Documentation (kept in sync in the same change, without being asked)
-- `docs/BRIEF.md` goal · `docs/SPEC.md` behaviour and status · `docs/ARCHITECTURE.md` structure · `docs/DECISIONS.md` every technical or product choice, newest first.
+- `docs/ROADMAP.md` milestones and order (update its status at the end of each milestone) · `docs/BRIEF.md` goal · `docs/SPEC.md` behaviour and status · `docs/ARCHITECTURE.md` structure · `docs/DECISIONS.md` every technical or product choice, newest first.
 - End each task by saying which docs were updated. If doc and code disagree, say so.
 
 ## Architecture rules

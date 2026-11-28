@@ -29,5 +29,5 @@ Dependencies are Debian packages: `python3-pygame`, `python3-pil`.
 
 ## Documentation
 
-`docs/BRIEF.md` (why), `docs/SPEC.md` (features and status), `docs/ARCHITECTURE.md` (code map), `docs/SKINS.md` (how to add a look), `docs/I18N.md` (translation), `docs/DECISIONS.md` (decision log).
+`docs/BRIEF.md` (why), `docs/ROADMAP.md` (what comes next and in which order), `docs/SPEC.md` (features and status), `docs/ARCHITECTURE.md` (code map), `docs/SKINS.md` (how to add a look), `docs/I18N.md` (translation), `docs/DECISIONS.md` (decision log).
 Device rules (screen, buttons, shortcuts): `~/docs/ETAT-INTERFACES.md` on the uConsole.

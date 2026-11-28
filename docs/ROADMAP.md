@@ -1,0 +1,112 @@
+# Roadmap
+
+Where Zettai Deck is going, in order, and why. `SPEC.md` describes behaviour feature by feature; this file orders the work.
+Status: **done**, **in progress**, **next**, **planned**. Updated at the end of each milestone (the milestone's last commit).
+
+## 0. Ground rules for every milestone
+- **Device first**: 1280x720 landscape but adaptive (portrait, 800x480, HDMI); keys, gamepad and trackball only, no pointer; shortcuts
+  listed on demand (`?`), everything remappable. Details: `~/docs/ETAT-INTERFACES.md`.
+- **Use the width.** The screen is wide and short (696 x 391 units): lists are tall-limited (about 8 rows) but the width is
+  free. Rows already show columns; from M2 the explorer shows *panes* (parent | list | preview, or two lists), and every new
+  screen is designed for width first, with a single-pane fallback for compact windows (portrait).
+- **Options over guesses**: when a choice cannot be judged without the device, ship the viable options as settings
+  (declared in the registry, organised and readable: `SETTINGS.md`). Each milestone lists the settings it adds.
+- **Safe with data**: nothing overwritten silently, copies verified before a source is removed, deletes go to the trash first.
+- **Definition of done** (every milestone): unit tests (temp folders only), the contract tests for any new skin hook, headless
+  screenshots at four sizes for every skin looked at (`tools/shots.py`), French catalogs in sync (`tools/i18n.py check`),
+  settings declared, docs (SPEC, ARCHITECTURE, DECISIONS) updated, committed in small steps.
+- **Validation only the owner can do** is listed per milestone ("Try on the device"): feel (speed, density), layout defaults,
+  real SD/USB behaviour. Defaults are chosen blind and are meant to be changed.
+
+## 1. Done
+| | |
+|---|---|
+| Toolkit | skins (Silkscreen, Phosphor, Swiss) with variants and JSON skins, contract tests, size classes, fonts, layers, item and home views, charts/stats (another session) |
+| Core | actions + remappable keymap (ball and wheel chords too), appearance, **settings registry and screen**, translation (English text as key, French catalogs prepared), trackball engine and reader |
+| Apps | explorer (browse list/grid, sort, history, hidden files, selection, help, menus, shortcut editor, settings), launcher (grid per skin, background apps, hidden apps, gamepad editor, quick-launch keys) |
+| Files | **file operations** (copy/move with conflicts asked, temp-name writes, verification, progress, cancel; rename, create, delete) and the **freedesktop trash** (trash, list, restore, purge, per-volume), 44 safety tests |
+| Dialogs | text field (selection, word moves), text input dialog, choice dialog, compact dialog frame |
+
+## 2. Milestones
+
+### M1 — Operations in the explorer *(in progress)*
+Make everything above usable from the keys.
+- **Job runner** (worker thread, progress snapshot, conflict questions answered from the UI, cancel) and its layers: a progress
+  layer (bar, current file, counts, speed, Esc cancels) and a conflict dialog (Replace / Keep both / Merge / Skip / Cancel, "do this for all").
+- **Clipboard**: copy (Ctrl+C), cut (Ctrl+X), paste (Ctrl+V); cut items shown dimmed; the pasted items become the selection; status line says what happened.
+- **Rename** (F2; the stem is preselected), **new folder / new file**, **move to trash** (Delete), **delete for good** (Shift+Delete, always asked), **copy path**, **properties** (name, type, size with folders measured in the background, dates, permissions, free space of the volume).
+- Errors and results as toasts; a failed item never stops the others; a report layer when something was skipped or failed.
+- Settings (group *Files*): confirm before moving to the trash (on/off/only for several items), verification of moves across volumes (size / full checksum), default answer to a name clash (always ask / keep both / skip), when to show the progress layer (always / only if longer than N seconds), measure folder sizes (on demand / automatically).
+- Gamepad: Y+A / Y+X already send Ctrl+C / Ctrl+V; an explorer gamepad profile adds L/R = history back/forward (a setting in the gamepad editor, not code).
+- Try on the device: a copy to the SD card or a USB drive (speed, verification time), the feel of the dialogs on the gamepad.
+
+### M2 — Wide layouts and the preview pane *(next, before more screens)*
+Done early so every later screen inherits the pane structure.
+- **Layout engine**: a screen is a row of panes sized by weights and size class; each pane draws through the skin (new hooks: pane frame with title, active-pane mark, divider).
+- **Layouts** (setting *Layout*: Auto / Single / List + preview / Columns / Two lists): *Columns* = parent | current | preview, a natural fit for the D-pad (Left = parent, Right = enter) and the trackball; *List + preview*; *Two lists* = two folders side by side, the other pane is the target of "copy/move to the other pane" (F5/F6 style, with Tab-like switching on a remappable key); *Single* = today's list. Auto = single in compact windows, columns on medium and expanded landscape.
+- **Preview provider** (pure, cached, computed off the UI thread, cancelled when the focus moves on): text excerpt, image thumbnail with dimensions, folder summary (counts, size), file properties, later archive listing and media information. A *preview delay* avoids thrashing while rolling the ball.
+- Settings (group *Explorer*): layout, preview content (what to show), preview delay, columns of the list (name / size / date / type), pane proportions (balanced / wide list / wide preview), show the parent column.
+- Also uses the width elsewhere: Settings screen as two panes (groups | settings), shortcut editor with a detail pane, Help with the context's actions beside the key map.
+- Try on the device: which layout reads best at arm's length, pane proportions, preview latency on the CM4.
+
+### M3 — Moving around: path, places, search, open with
+- **Go to path** (Ctrl+L, with completion), **places** (home, standard folders, favourites later, mounted SD/USB volumes detected from `/proc/mounts` with eject), **type shortcuts** (Images, Videos, Audio, PDF, Documents, Downloads, Archives: filtered views across the tree via a background scan and a small cache).
+- **Search** (Ctrl+F or `/`): as-you-type filter of the folder, and a recursive name search in a worker with live results (list + preview, path shown); `#tag` once tags exist.
+- **Open with**: default application by type through `gio`/`xdg-open` run through the launcher's process handling so apps join the background list; "Open with…" chooser from installed applications; viewers of M5 take over for images and text.
+- Settings: search scope (this folder / below), case sensitivity, include hidden files, how many results to keep, which application opens which type.
+
+### M4 — Trash screen, batch work, undo
+- **Trash screen** (list + preview, restore, restore to…, empty with confirmation, sizes and dates, per-volume trashes) and an "Open trash" place.
+- **Batch rename** (pattern, numbering, case, replace; live preview of the result list before applying), **zip the selection** (M8 shares the code).
+- **Undo for the last move/rename/trash** (a small journal of reversible operations; copies are not undone, they are reported).
+- Settings: trash retention (never / after N days, applied only when the trash screen opens), confirm empty, undo depth.
+
+### M5 — Viewers
+- **Image viewer**: fit / zoom / pan / rotate / next-previous in the folder / details panel / GIF; trackball pans when zoomed, flicks to the next picture at fit size, `Ctrl+wheel` zooms; preloading of the neighbours; EXIF orientation.
+- **Text and Markdown viewers** (first 1 MiB, wrapped, monospace; Markdown rendered headings/lists/code), **text editor** for small files (uses the text field, saved atomically).
+- **PDF**: pages rendered with `pdftoppm` in a worker, page by page, with a page strip on wide screens. **Media**: a hand-off to VLC at first; an in-app player (seek with the ball: coarse/fine speed, volume, resume position) is a candidate for its own app.
+- Settings: default zoom (fit / fill / 100 %), image smoothing, ball role in the viewer (pan / next-previous / seek), preload count, text wrapping and size.
+- Try on the device: ball feel while panning and seeking, decoding speed of large photos on the CM4.
+
+### M6 — Organisation
+- **Favourites, tags, sort rules, excluded folders, duplicate finder, export/import of the data (JSON).** Storage: SQLite (standard library), one file in the config folder, with migrations and migration tests (the Android app uses Room).
+- Tag chips in the preview and list, `#tag` search, a favourites place, a duplicates screen (group by size then checksum, keep-one wizard, everything through the trash).
+- Settings: where tags show, duplicate comparison (size+name / checksum), excluded folders list.
+
+### M7 — Gallery
+- Timeline by date, folders view, collections (named groups of folders), several layouts, a date rail on the side on wide screens, **thumbnail cache on disk** (`~/.cache`, size-limited, generated by worker threads with priority to what is on screen; Pillow with draft mode for JPEG to stay fast on the CM4).
+- Selection and "move to / copy to" from the gallery, favourites and tags, open in the image viewer.
+- Settings: thumbnail size, grouping (day / month), cache size, layout.
+- Try on the device: scrolling smoothness with thousands of pictures, cache size.
+
+### M8 — Archives
+Browse `.zip` / `.7z` / `.tar.*` like read-only folders (columns work here too), extract to a new folder next to the archive, zip the selection; `zipfile`/`tarfile` from the standard library and `7z` for the rest; password-protected archives reported, not guessed; zip-bomb and path-traversal protection on extraction (tested).
+
+### M9 — Editing
+Images (Pillow): crop, rotate, resize, light and colour, filters, hide a zone, remove the location, always saved as a copy with a descriptive name, undo/redo inside the editor. Video (ffmpeg): trim, sound, size, speed, GIF export, progress through the job runner. Tool panel on the side on wide screens.
+
+## 3. Cross-cutting tracks (done alongside the milestones)
+- **Settings consolidation**: move the app-specific options (explorer view and sort, launcher background limit, language, appearance) into the registry so there is one Settings screen with groups; add a language row when French is ready.
+- **French**: translate the catalogs once the texts settle (about 250 now, `tools/i18n.py missing fr`), then the language selector.
+- **Performance on the CM4**: big folders (listing in a worker, incremental rendering), thumbnails and previews off the UI thread, redraw only when needed; measured, not guessed (notes in `DECISIONS.md`).
+- **Trackball**: tune the defaults on the device; later, optional system-wide modes in `gamepad-keys` for third-party programs.
+- **Launcher**: shortcuts to the explorer's places, a recent files section, widgets built on the chart/stat components (battery, storage, temperature).
+- **Skins**: the pixel skin (direction B), a preview of each skin in the Appearance menu, per-app skin override if wanted.
+- **Quality**: the contract tests extend to every new skin hook; architecture tests keep the three layers apart; screenshots reviewed at four sizes per skin.
+
+## 4. Order and why
+1. **M1** first: the explorer is not a file manager until it can copy, rename and delete safely.
+2. **M2** before more screens: panes change how every screen is built; doing it early avoids reworking M3 to M9.
+3. **M3, M4** complete the daily workflow (find, open, clean up).
+4. **M5** brings the viewers the preview pane already advertises.
+5. **M6, M7** add the organisation and gallery layers, which depend on the viewers, the preview and the job runner.
+6. **M8, M9** are independent and can move earlier if a need arises.
+
+## 5. Not planned
+Cloud sync, network protocols (FTP/SMB), OCR, PDF forms and search, Android-specific storage access, a private vault (set aside in the Android project too).
+
+## 6. Open questions (answer when you have tried it)
+- Which default layout feels best (columns, list + preview, two lists)? It is a setting; the default can change.
+- Trackball: the five sensitivity levels and the speed boost were chosen blind (Settings → Trackball → Test).
+- Should media playback be its own app (`zettai_player`) rather than a viewer inside the explorer?
+- Language: French by default on this device once translated, or English with a selector?
