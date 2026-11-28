@@ -18,11 +18,20 @@ BUFFERED_CHUNKS = 6      # 0.6 s of sound waiting in front of the channel
 DEFAULT_DEVICE_BUFFER = 4096   # samples held by the sound card driver (93 ms): 1024 crackled when the processor was busy
 
 
+_open_lock = threading.Lock()
+_channels_in_use: set[int] = set()    # the mixer is shared: a player and the music kept in the background may overlap briefly
+
+
 class MixerSink:
     def __init__(self, device_buffer: int = DEFAULT_DEVICE_BUFFER) -> None:
-        if pygame.mixer.get_init() is None:
-            pygame.mixer.init(frequency=RATE, size=-16, channels=CHANNELS, buffer=device_buffer)
-        self._chan = pygame.mixer.Channel(0)
+        with _open_lock:
+            if pygame.mixer.get_init() is None:
+                pygame.mixer.init(frequency=RATE, size=-16, channels=CHANNELS, buffer=device_buffer)
+            self._channel_id = next(i for i in range(pygame.mixer.get_num_channels() + 1) if i not in _channels_in_use)
+            if self._channel_id >= pygame.mixer.get_num_channels():
+                pygame.mixer.set_num_channels(self._channel_id + 1)
+            _channels_in_use.add(self._channel_id)
+        self._chan = pygame.mixer.Channel(self._channel_id)
         self._queue: queue.Queue[bytes] = queue.Queue(BUFFERED_CHUNKS)
         self._lock = threading.Lock()
         self._current: pygame.mixer.Sound | None = None
@@ -78,34 +87,46 @@ class MixerSink:
     def close(self) -> None:
         self._stop.set()
         with self._lock:
-            self._chan.stop()
-        try:
-            pygame.mixer.quit()
-        except pygame.error:
-            pass
+            try:
+                self._chan.stop()
+            except pygame.error:
+                pass
+        with _open_lock:
+            _channels_in_use.discard(self._channel_id)
+            if not _channels_in_use:          # the last one out frees the sound card
+                try:
+                    pygame.mixer.quit()
+                except pygame.error:
+                    pass
 
     # --- the pump: keeps at most one sound queued behind the one playing
     def _pump(self) -> None:
         while not self._stop.is_set():
-            with self._lock:
-                if self._next is not None and self._chan.get_queue() is None:   # the queued chunk has started
-                    self._played += self._length(self._current)
-                    self._current, self._next = self._next, None
-                if self._current is not None and not self._chan.get_busy() and not self._paused and self._next is None:
-                    self._played += self._length(self._current)                  # the last chunk ended
-                    self._current = None
-                if self._next is None and not self._queue.empty():
-                    sound = pygame.mixer.Sound(buffer=self._queue.get_nowait())
-                    if self._current is None:
-                        self._chan.play(sound)
-                        self._chan.set_volume(self._volume)
-                        if self._paused:
-                            self._chan.pause()
-                        self._current = sound
-                    else:
-                        self._chan.queue(sound)
-                        self._next = sound
+            try:
+                self._pump_once()
+            except pygame.error:              # mixer closed while closing: nothing left to feed
+                return
             time.sleep(0.01)
+
+    def _pump_once(self) -> None:
+        with self._lock:
+            if self._next is not None and self._chan.get_queue() is None:   # the queued chunk has started
+                self._played += self._length(self._current)
+                self._current, self._next = self._next, None
+            if self._current is not None and not self._chan.get_busy() and not self._paused and self._next is None:
+                self._played += self._length(self._current)                  # the last chunk ended
+                self._current = None
+            if self._next is None and not self._queue.empty():
+                sound = pygame.mixer.Sound(buffer=self._queue.get_nowait())
+                if self._current is None:
+                    self._chan.play(sound)
+                    self._chan.set_volume(self._volume)
+                    if self._paused:
+                        self._chan.pause()
+                    self._current = sound
+                else:
+                    self._chan.queue(sound)
+                    self._next = sound
 
     @staticmethod
     def _length(sound) -> float:

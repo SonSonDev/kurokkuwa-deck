@@ -461,3 +461,25 @@ class InTheExplorerTests(unittest.TestCase):
         self.case.press("enter")
         self.assertEqual(self.app.layers, [])
         self.assertTrue(any("tone.mp3" in str(part) for part in launched))
+
+
+class SharedMixerTests(unittest.TestCase):
+    """A video opened over the music kept in the background: closing the old sink must not break the new one."""
+
+    def test_closing_one_sink_leaves_the_other_playing(self):
+        os.environ["SDL_AUDIODRIVER"] = "dummy"
+        from zettai_explorer.player_audio import MixerSink
+        old, new = MixerSink(), MixerSink()
+        self.addCleanup(new.close)
+        self.assertNotEqual(old._channel_id, new._channel_id)
+        old.close()
+        self.assertIsNotNone(pygame.mixer.get_init())
+        new.write(b"\0" * int(BYTES_PER_SECOND * 0.1), lambda: True)
+        wait_for(lambda: new.played() > 0.05)
+
+    def test_the_last_sink_frees_the_sound_card(self):
+        os.environ["SDL_AUDIODRIVER"] = "dummy"
+        from zettai_explorer.player_audio import MixerSink
+        sink = MixerSink()
+        sink.close()
+        self.assertIsNone(pygame.mixer.get_init())
