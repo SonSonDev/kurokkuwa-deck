@@ -11,7 +11,8 @@ class KindTests(unittest.TestCase):
     def test_kinds(self):
         cases = {"a.JPG": "image", "x.mkv": "video", "s.flac": "audio", "d.pdf": "pdf", "b.tar.gz": "archive",
                  "z.7z": "archive", "r.md": "markdown", "p.html": "html", "n.txt": "text", "noext": "other",
-                 ".bashrc": "other", "weird.zzz": "other"}
+                 ".bashrc": "other", "weird.zzz": "other", ".jpg": "other", "trail.": "other",
+                 "a.b.JPG": "image", "x.tar.xz": "archive"}
         for name, kind in cases.items():
             self.assertEqual(kind_of(name), kind, name)
 

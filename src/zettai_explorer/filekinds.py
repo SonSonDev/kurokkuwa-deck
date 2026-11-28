@@ -1,6 +1,4 @@
 """Classify files by extension (type shortcuts, icons, which viewer to open)."""
-import os
-
 _EXT = {
     "image": {"jpg", "jpeg", "png", "gif", "webp", "bmp", "tif", "tiff", "heic", "avif", "svg", "ico"},
     "video": {"mp4", "mkv", "webm", "avi", "mov", "m4v", "mpg", "mpeg", "3gp", "flv", "ogv"},
@@ -22,5 +20,5 @@ def kind_of(name: str) -> str:
     low = name.lower()
     if low.endswith(_DOUBLE):
         return "archive"
-    ext = os.path.splitext(low)[1].lstrip(".")  # ".bashrc" has no extension
-    return _BY_EXT.get(ext, "other")
+    stem, dot, ext = low.rpartition(".")  # ".bashrc" has no extension, "noext" has none either
+    return _BY_EXT.get(ext, "other") if dot and stem else "other"
