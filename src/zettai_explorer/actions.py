@@ -48,6 +48,7 @@ EXPLORER_ACTIONS: tuple[Action, ...] = (
     # --- file operations
     _a("file.copy", "Copy", "browser", "ctrl+c"),
     _a("file.cut", "Cut", "browser", "ctrl+x"),
+    _a("file.undo", "Undo", "browser", "ctrl+z"),
     _a("file.paste", "Paste", "browser", "ctrl+v"),
     _a("file.rename", "Rename", "browser", "f2"),
     _a("file.trash", "Move to trash", "browser", "delete"),

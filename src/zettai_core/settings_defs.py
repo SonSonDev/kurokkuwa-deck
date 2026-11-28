@@ -102,3 +102,14 @@ REGISTRY.add(S(_E + "preview_delay", "number", N_("Preview delay"),
 REGISTRY.add(S(_E + "preview_max_image", "number", N_("Largest picture previewed"),
                N_("Picture files bigger than this are not decoded for the preview, to keep the explorer quick."), 30,
                minimum=5, maximum=100, step=5, unit=N_("MB"), advanced=True))
+
+REGISTRY.add(S(_F + "confirm_empty", "toggle", N_("Ask before emptying the trash"),
+               N_("Emptying the trash deletes its content for good, so a question comes first."), True))
+REGISTRY.add(S(_F + "trash_retention", "choice", N_("Clean the trash by itself"),
+               N_("Old items are deleted for good, only when the trash screen opens, never in the background."), "never", (
+                   C("never", N_("Never"), N_("Nothing is deleted unless you empty the trash.")),
+                   C("month", N_("After 30 days"), N_("Items older than a month are deleted when you open the trash.")),
+                   C("quarter", N_("After 90 days"), N_("Items older than three months are deleted when you open the trash.")))))
+REGISTRY.add(S(_F + "undo_depth", "number", N_("Steps that can be undone"),
+               N_("How many moves, renames and trashings Ctrl+Z can take back, most recent first."), 20,
+               minimum=5, maximum=100, step=5, unit=N_("steps"), advanced=True))

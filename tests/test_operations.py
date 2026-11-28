@@ -266,11 +266,17 @@ class ExplorerOps(unittest.TestCase):
         self.press("escape")
         self.assertEqual(self.app.layers, [])
 
-    def test_rename_needs_exactly_one_item(self):
-        self.app.browser.handle("select.all")
+    def test_rename_with_nothing_selected_explains(self):
+        self.app.browser.set_filter("zzzz-no-match")
         self.press("f2")
         self.assertEqual(self.app.layers, [])
-        self.assertIn("Select one item", self.app._toast)
+        self.assertIn("Nothing to rename", self.app._toast)
+
+    def test_several_items_open_the_batch_rename_chooser(self):
+        self.app.browser.handle("select.all")
+        self.press("f2")
+        self.assertEqual(self.app.layers[-1].context, "dialog")
+        self.assertIn("Number them", [r.label for r in self.app.layers[-1]._rows()])
 
     def test_new_folder_and_new_file(self):
         self.press("ctrl+shift+n")
@@ -408,3 +414,56 @@ class ExplorerOps(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BatchAndUndoTests(ExplorerOps):
+    def pick_mode(self, index):
+        self.app.browser.handle("select.all")
+        self.press("f2")
+        for _ in range(index):
+            self.press("down")
+        self.press("enter")
+
+    def test_numbering_with_a_live_hint_then_undo(self):
+        names_before = sorted(e.name for e in self.app.browser.entries if not e.is_dir)
+        self.pick_mode(0)
+        dialog = self.app.layers[-1]
+        self.type("Trip-{n:02}")
+        self.assertIn("→", dialog.hint)
+        self.press("enter")
+        after = sorted(e.name for e in self.app.browser.entries if not e.is_dir)
+        self.assertTrue(all(n.startswith("Trip-") for n in after), after)
+        self.assertEqual(len(after), len(names_before))
+        self.press("ctrl+z")
+        self.assertEqual(sorted(e.name for e in self.app.browser.entries if not e.is_dir), names_before)
+        self.assertIn("Rename undone", self.app._toast)
+
+    def test_a_pattern_that_clashes_keeps_the_dialog_open(self):
+        self.pick_mode(0)
+        self.type("same")
+        dialog = self.app.layers[-1]
+        self.assertNotEqual(dialog.error, "")
+        self.press("enter")
+        self.assertFalse(dialog.closed)
+
+    def test_case_modes_apply_at_once(self):
+        self.app.browser.handle("select.all")
+        self.press("f2")
+        for _ in range(3):
+            self.press("down")
+        self.press("enter")                                   # UPPER CASE
+        self.assertTrue(any(e.name.split(".")[0].isupper() for e in self.app.browser.entries if not e.is_dir))
+
+    def test_undo_with_nothing_to_undo(self):
+        self.press("ctrl+z")
+        self.assertIn("Nothing to undo", self.app._toast)
+
+    def test_undo_brings_back_a_trashed_item(self):
+        name = next(e.name for e in self.app.browser.entries if not e.is_dir)
+        self.app.browser.focus_name(name)
+        self.app.settings_store.set("files.confirm_trash", "never")
+        self.press("delete")
+        self.settle()
+        self.assertNotIn(name, [e.name for e in self.app.browser.entries])
+        self.press("ctrl+z")
+        self.assertIn(name, [e.name for e in self.app.browser.entries])

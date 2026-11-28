@@ -29,9 +29,11 @@ from .browser import BrowserState
 from .fileops import Answer, Decision, OpResult, Transfer
 from .job_layers import JobLayer, conflict_layer, report_layer
 from .jobs import Job, JobContext
+from . import batch_rename
 from .trash import Trash
+from .undo import Step, UndoJournal
 
-HANDLED = frozenset({"file.copy", "file.cut", "file.paste", "file.rename", "file.trash", "file.delete", "file.copy_path",
+HANDLED = frozenset({"file.undo", "file.copy", "file.cut", "file.paste", "file.rename", "file.trash", "file.delete", "file.copy_path",
                      "file.properties", "browser.new_folder", "browser.new_file", "file.copy_other", "file.move_other"})
 SLOW_AFTER = 1.0  # seconds before the progress layer appears when the setting says "only when it takes time"
 _NAME_PROBLEMS = {"empty": N_("The name cannot be empty"), "invalid": N_("A name cannot contain “/” and cannot be “.” or “..”"),
@@ -68,6 +70,7 @@ class FileController:
         self.clipboard = Clipboard()
         self.text_clipboard = text_clipboard if text_clipboard is not None else [""]
         self._active: _Active | None = None
+        self.journal = UndoJournal(store.get("files.undo_depth"))
 
     @property
     def browser(self) -> BrowserState:
@@ -149,6 +152,8 @@ class FileController:
                 b.select_paths(str(d) for _, d in res.done if Path(d).parent == dest)
         if kind == "move" and res.ok and from_clipboard:
             self.clipboard = Clipboard()
+        if kind == "move" and res.done:
+            self._remember(Step("move", trn("{n} item", "{n} items", len(res.done)), tuple(res.done)))
         done = len(res.done)
         if res.cancelled:
             msg = tr("Cancelled: {n} done", n=done)
@@ -183,8 +188,11 @@ class FileController:
 
     def _rename(self) -> None:
         targets = self.browser.targets()
-        if len(targets) != 1:
-            self.notify(tr("Select one item to rename (renaming several comes later)") if targets else tr("Nothing to rename"))
+        if len(targets) > 1:
+            self._batch_rename([Path(t) for t in targets])
+            return
+        if not targets:
+            self.notify(tr("Nothing to rename"))
             return
         path = Path(targets[0])
 
@@ -195,6 +203,8 @@ class FileController:
                 return exc.strerror or str(exc)
             self._reload_all()
             self.browser.focus_name(new.name)
+            if new != path:
+                self._remember(Step("rename", path.name, ((path, new),)))
             self.notify(tr("Renamed to “{name}”", name=new.name))
             return None
 
@@ -224,6 +234,90 @@ class FileController:
     def _new_file(self) -> None:
         self._new(fileops.make_file, tr("New file.txt"), tr("New file"), tr("Name of the new file"))
 
+    # --- batch rename and undo
+    _MODES = (("numbering", N_("Number them"), N_("A pattern such as Holiday-{n:03}; the extension is kept.")),
+              ("replace", N_("Find and replace"), N_("Type find=>replace, for example IMG=>Holiday.")),
+              ("lower", N_("lower case"), N_("Every name in lower case.")),
+              ("upper", N_("UPPER CASE"), N_("Every name in upper case.")),
+              ("title", N_("Capitalise Words"), N_("Each word starts with a capital letter.")))
+    _BATCH_PROBLEMS = {"invalid": N_("This would give a name that is not allowed"), "duplicate": N_("Two items would get the same name"),
+                       "taken": N_("A name is already used by another item"), "nothing": N_("No name would change")}
+
+    def _batch_rename(self, paths: list[Path]) -> None:
+        count = trn("{n} item", "{n} items", len(paths))
+
+        def choose(i: int) -> None:
+            mode, label, example = self._MODES[i]
+            if mode in ("numbering", "replace"):
+                self._batch_text(paths, mode, tr_var(label), tr_var(example))
+            else:
+                self._batch_apply(batch_rename.plan(paths, mode, ""))
+
+        self.host.push(choice_layer(tr("Rename {count}", count=count), [tr("How should the new names be made?")],
+                                    [tr_var(m[1]) for m in self._MODES] + [tr("Cancel")], choose, cancel_index=len(self._MODES)))
+
+    def _batch_text(self, paths: list[Path], mode: str, title: str, prompt: str) -> None:
+        layer: TextInputLayer
+
+        def current(value: str):
+            return batch_rename.plan(paths, mode, value)
+
+        def show(value: str) -> None:
+            p = current(value)
+            layer.hint = (f"{p.pairs[0][0].name} → {p.pairs[0][1]}" + (f"  (+{len(p.pairs) - 1})" if len(p.pairs) > 1 else "")) if p.pairs and not p.problem else tr("Enter renames, Esc cancels")
+
+        def validate(value: str) -> str:
+            if not value.strip():
+                return ""
+            p = current(value)
+            return tr_var(self._BATCH_PROBLEMS[p.problem]) if p.problem else ""
+
+        def submit(value: str) -> str | None:
+            p = current(value)
+            if p.problem:
+                return tr_var(self._BATCH_PROBLEMS[p.problem])
+            return self._batch_apply(p)
+
+        layer = TextInputLayer(title, prompt, "{name}_{n:02}" if mode == "numbering" else "", submit, validate, select="all",
+                               on_change=show, hint=tr("Enter renames, Esc cancels"))
+        self.host.push(layer)
+
+    def _batch_apply(self, plan: batch_rename.Plan) -> str | None:
+        if plan.problem:
+            self.notify(tr_var(self._BATCH_PROBLEMS[plan.problem]))
+            return None
+        try:
+            done = batch_rename.apply(plan)
+        except OSError as exc:
+            return exc.strerror or str(exc)
+        self._reload_all()
+        self._remember(Step("rename", trn("{n} item", "{n} items", len(done)), tuple(done)))
+        self.notify(trn("{n} item renamed", "{n} items renamed", len(done)))
+        return None
+
+    def _remember(self, step: Step) -> None:
+        self.journal.depth = self.store.get("files.undo_depth")
+        self.journal.record(step)
+
+    _UNDO_PROBLEMS = {"gone": N_("the item is no longer there"), "taken": N_("the old name is used again"),
+                      "partial": N_("some items could not be put back")}
+
+    def _undo(self) -> None:
+        if self._busy_notice():
+            return
+        step, problem = self.journal.undo(self.trash)
+        if step is None:
+            self.notify(tr("Nothing to undo"))
+            return
+        self._reload_all()
+        what = {"rename": tr("Rename undone"), "move": tr("Move undone"), "trash": tr("Restored from the trash")}.get(step.kind, tr("Undone"))
+        if problem in self._UNDO_PROBLEMS:
+            self.notify(tr("{what}: {reason}", what=what, reason=tr_var(self._UNDO_PROBLEMS[problem])))
+        elif problem:
+            self.notify(tr("Could not undo: {reason}", reason=problem))
+        else:
+            self.notify(f"{what}: {step.label}")
+
     def _reload_all(self) -> None:
         for b in self._get_all():
             b.reload()
@@ -245,6 +339,8 @@ class FileController:
             self._do_trash(targets)
 
     def _do_trash(self, targets: list[str]) -> None:
+        entries = []
+
         def work(ctx: JobContext) -> OpResult:
             res = OpResult()
             ctx.progress(fileops.Progress(total_files=len(targets), phase="copying"))
@@ -253,7 +349,7 @@ class FileController:
                     res.cancelled = True
                     break
                 try:
-                    self.trash.trash(Path(p))
+                    entries.append(self.trash.trash(Path(p)))
                     res.done.append((Path(p), Path(p)))
                 except OSError as exc:
                     res.failed.append((Path(p), exc.strerror or str(exc)))
@@ -262,6 +358,8 @@ class FileController:
 
         def done(res: OpResult) -> None:
             self._reload_all()
+            if entries:
+                self._remember(Step("trash", trn("{n} item", "{n} items", len(entries)), entries=tuple(entries)))
             self.notify(trn("{n} item moved to the trash", "{n} items moved to the trash", len(res.done)) if not res.cancelled
                         else tr("Cancelled: {n} done", n=len(res.done)))
             self._report(tr("Some items were not done"), res.failed)
