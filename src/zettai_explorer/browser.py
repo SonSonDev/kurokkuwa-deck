@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import threading
 from dataclasses import dataclass, replace
 
 from .filekinds import kind_of
@@ -38,6 +39,26 @@ class ArchiveSite:
     inner: str = ""
 
 
+class _PendingGo:
+    """A folder being listed on a worker thread while the interface stays responsive."""
+
+    def __init__(self, path: str, record: bool, focus: str | None, show_hidden: bool, sort: SortSpec):
+        self.path, self.record, self.focus = path, record, focus
+        self.result: Listing | ListingError | None = None
+        self._thread = threading.Thread(target=self._run, args=(show_hidden, sort), daemon=True)
+        self._thread.start()
+
+    def _run(self, show_hidden: bool, sort: SortSpec) -> None:
+        self.result = list_dir(self.path, show_hidden=show_hidden, sort=sort)
+
+    def wait(self, seconds: float) -> bool:
+        self._thread.join(seconds)
+        return self.result is not None
+
+
+GO_WAIT = 0.15  # seconds a folder change waits for the listing before it carries on in the background
+
+
 @dataclass(frozen=True)
 class OpenFile:
     """Effect: the user asked to open a file; the application decides how."""
@@ -64,6 +85,7 @@ class BrowserState:
         self.filter = ""                     # hides the entries whose name does not match (this folder or the results)
         self.filter_case = False
         self._cache: tuple[Entry, ...] | None = None
+        self._pending: _PendingGo | None = None  # a folder change still being listed (see `_go`, `poll`)
         self.listing: Listing | ListingError = list_dir(self.path, show_hidden=show_hidden, sort=sort)
         self._place_cursor(None)
 
@@ -166,8 +188,31 @@ class BrowserState:
     def _go(self, path: str, *, record: bool = True, focus: str | None = None) -> bool:
         path = os.path.abspath(path)
         if path == self.path:
+            self._pending = None
             return False
-        result = list_dir(path, show_hidden=self.show_hidden, sort=self.sort)
+        pending = _PendingGo(path, record, focus, self.show_hidden, self.sort)
+        if not pending.wait(GO_WAIT):  # a big folder: keep the interface alive, `poll` finishes the move
+            self._pending = pending
+            self.notice = tr("Opening {name}…", name=os.path.basename(path) or path)
+            return True
+        self._pending = None
+        return self._finish_go(pending)
+
+    @property
+    def loading(self) -> bool:
+        return self._pending is not None
+
+    def poll(self) -> bool:
+        """Finish a folder change that was listed in the background; True when the screen changed."""
+        pending = self._pending
+        if pending is None or pending.result is None:
+            return False
+        self._pending = None
+        self._finish_go(pending)
+        return True
+
+    def _finish_go(self, pending: _PendingGo) -> bool:
+        path, record, focus, result = pending.path, pending.record, pending.focus, pending.result
         if isinstance(result, ListingError):  # stay where we are
             self.notice = tr("Cannot open {name}: {reason}", name=os.path.basename(path) or path,
                              reason=tr_var(_REASONS.get(result.reason, result.reason)))

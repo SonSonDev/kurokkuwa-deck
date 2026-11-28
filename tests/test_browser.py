@@ -1,7 +1,9 @@
 import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from zettai_explorer.browser import BrowserState, OpenFile
 from zettai_ui.metrics import Viewport
@@ -157,3 +159,48 @@ class BrowserTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BackgroundGoTests(unittest.TestCase):
+    """A folder that lists slowly must not freeze the interface: the move finishes in `poll`."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        (self.root / "slow").mkdir()
+        (self.root / "slow" / "a.txt").write_text("x")
+
+    def test_slow_listing_is_finished_by_poll(self):
+        import threading
+        import zettai_explorer.browser as br
+        gate = threading.Event()
+        real = br.list_dir
+
+        def slow(path, **kw):
+            if path.endswith("slow"):
+                gate.wait(5)
+            return real(path, **kw)
+
+        b = br.BrowserState(str(self.root))
+        with mock.patch.object(br, "list_dir", slow), mock.patch.object(br, "GO_WAIT", 0.01):
+            self.assertTrue(b._go(str(self.root / "slow")))
+            self.assertTrue(b.loading)
+            self.assertEqual(b.path, str(self.root))  # still the old folder, interface not blocked
+            self.assertFalse(b.poll())  # not ready yet
+            gate.set()
+            for _ in range(200):
+                if b.poll():
+                    break
+                time.sleep(0.01)
+        self.assertFalse(b.loading)
+        self.assertEqual(b.path, str(self.root / "slow"))
+        self.assertEqual([e.name for e in b.entries], ["a.txt"])
+
+    def test_a_newer_move_replaces_the_pending_one(self):
+        import zettai_explorer.browser as br
+        b = br.BrowserState(str(self.root))
+        with mock.patch.object(br, "GO_WAIT", 5):
+            self.assertTrue(b._go(str(self.root / "slow")))
+        self.assertFalse(b.loading)
+        self.assertEqual(b.path, str(self.root / "slow"))

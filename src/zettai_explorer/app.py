@@ -492,6 +492,12 @@ class App:
             for ev in pygame.event.get():
                 self.handle_event(ev)
             self.files.tick()
+            for b in self.browsers:
+                if b.poll():
+                    self.dirty = True
+                    if b.notice:
+                        self.toast(b.notice)
+                        b.notice = ""
             if self._has_preview(self.geometry()) and self._preview_busy():
                 self.dirty = True
             if any(b.results is not None and b.results.source.running for b in self.browsers):
