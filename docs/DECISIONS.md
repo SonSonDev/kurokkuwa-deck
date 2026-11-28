@@ -1,5 +1,10 @@
 # Decisions (newest first)
 
+## 2026-11-28 — No xclip under Wayland: it started an Xwayland that froze the device
+- Incident: the Silent Fill client called `xclip` to copy. In the labwc session that made the compositor start Xwayland on demand; it never answered, spun at ~50 % of the CPU as an orphan (its labwc helper process was already dead), and `xclip` calls piled up behind it. Killing it with SIGKILL freed the device (SIGTERM was ignored).
+- Choice: in a Wayland session the clipboard goes through `wl-copy` / `wl-paste` only; `xclip` is used only when there is no Wayland display. Any clipboard tool is stopped after 2 s and the reason shown. Other Zettai apps must follow the same rule: never start an X client from the Wayland session just for a convenience.
+- Revert: none needed (a guard). If `wl-clipboard` is missing the app says so instead of falling back to X.
+
 ## 2026-11-28 — Editing: operations on the original, always a copy
 - Choice: the picture is never modified in place; the editor keeps a list of operations (with fractional coordinates) and undo/redo is a pointer in that list, so any tool can be undone and the live view (small copy) and the saved file (full size) cannot disagree. Consecutive adjustments of one slider are one undo step. Saving writes a new file with a name that says what was done, atomically. "Hide a zone" replaces the pixels (it is not an overlay), so the hidden content cannot be recovered from the copy. The location is removed from the EXIF block but the rest (camera, date) is kept, as that is what "remove the location" means.
 - Video goes through ffmpeg as a job: the command is built from a plain `VideoPlan` (tested without running anything), run under a temporary name and renamed, with the percentage read from ffmpeg's progress output. Trimming alone copies the streams (instant, keyframe-accurate); the exact way re-encodes. The encoder is a setting because the CM4's hardware encoder may or may not suit someone.

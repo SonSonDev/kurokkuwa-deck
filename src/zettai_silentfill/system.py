@@ -17,11 +17,14 @@ COPY_WAIT_S = 2.0
 
 
 def _tools(env: dict[str, str]) -> list[tuple[list[str], list[str]]]:
-    """(copy command, paste command) to try, best first: the Wayland tools in a Wayland session, then xclip."""
+    """(copy command, paste command) to try: the Wayland tools in a Wayland session, xclip only in a plain X session.
+
+    Never xclip under Wayland: it would make the compositor start Xwayland just for a clipboard, and on this device
+    that Xwayland hung at 50 % of the CPU and froze the session (2026-11-28)."""
     tools = []
     if env.get("WAYLAND_DISPLAY"):
         tools.append((["wl-copy"], ["wl-paste", "--no-newline"]))
-    if env.get("DISPLAY"):
+    elif env.get("DISPLAY"):
         tools.append((["xclip", "-selection", "clipboard", "-i"], ["xclip", "-selection", "clipboard", "-o"]))
     return tools
 

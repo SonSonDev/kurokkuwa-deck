@@ -245,17 +245,24 @@ class FakeProc:
 
 
 class ClipboardTests(unittest.TestCase):
-    def test_prefers_wayland_then_falls_back_to_xclip(self):
-        from zettai_silentfill.system import copy_to_clipboard
+    def test_wayland_session_never_starts_xclip(self):
+        """xclip under Wayland launches Xwayland, which hung and froze the device."""
+        from zettai_silentfill.system import copy_to_clipboard, read_clipboard
         started = []
 
         def popen(cmd, **kw):
             started.append(cmd[0])
-            if cmd[0] == "wl-copy":
-                raise FileNotFoundError
-            return FakeProc()
-        self.assertIsNone(copy_to_clipboard("x", {"WAYLAND_DISPLAY": "w", "DISPLAY": ":0"}, popen))
-        self.assertEqual(started, ["wl-copy", "xclip"])
+            raise FileNotFoundError
+        env = {"WAYLAND_DISPLAY": "w", "DISPLAY": ":0"}
+        self.assertEqual(copy_to_clipboard("x", env, popen), "wl-copy is not installed")
+        self.assertEqual(read_clipboard(env, lambda cmd, **k: started.append(cmd[0]) or (_ for _ in ()).throw(OSError())), "")
+        self.assertEqual(set(started), {"wl-copy", "wl-paste"})
+
+    def test_plain_x_session_uses_xclip(self):
+        from zettai_silentfill.system import copy_to_clipboard
+        started = []
+        self.assertIsNone(copy_to_clipboard("x", {"DISPLAY": ":0"}, lambda cmd, **k: started.append(cmd[0]) or FakeProc()))
+        self.assertEqual(started, ["xclip"])
 
     def test_a_tool_that_never_answers_is_killed_and_reported(self):
         from zettai_silentfill.system import copy_to_clipboard
