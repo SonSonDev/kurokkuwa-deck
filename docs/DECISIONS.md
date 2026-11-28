@@ -1,5 +1,10 @@
 # Decisions (newest first)
 
+## 2026-11-28 — Undo only what cannot lose data
+- Choice: the journal holds renames, moves and trashings, each able to check that the world has not changed (item gone, old name reused) and to say so instead of guessing. Copies are not undone, because that would mean deleting. Batch rename goes through temporary names so a shift (1→2, 2→3) cannot collide, and rolls everything back if one step fails.
+- Why a list for the trash instead of a pane layout: the toolkit's list layer already gives navigation, trackball and shortcut help; a preview pane for the trash can follow when it proves wanted.
+- Revert: `git revert` the M4 commits.
+
 ## 2026-11-28 — Searches and type views are one thing: a results list
 - Choice: a search and "every picture" are the same mechanism, a `ScanSource` worker feeding a `Results` list that replaces the folder's listing in a pane. Everything that works on a list (selection, copy, preview, sorting, filter) works on it without special cases; Esc or going up leaves it. Drives come from the mount table and are ejected through `udisksctl`, falling back to `umount`; applications come from `gio mime`. Every outside command is injected so tests start nothing.
 - Why not an index database now: a scan is fast enough on a card for a first version; an index belongs with tags (M6).

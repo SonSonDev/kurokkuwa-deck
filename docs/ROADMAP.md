@@ -62,7 +62,9 @@ Done early so every later screen inherits the pane structure.
 - **Open with**: default application by type through `gio`/`xdg-open` run through the launcher's process handling so apps join the background list; "Open with…" chooser from installed applications; viewers of M5 take over for images and text.
 - Settings: search scope (this folder / below), case sensitivity, include hidden files, how many results to keep, which application opens which type.
 
-### M4 — Trash screen, batch work, undo
+### M4 — Trash screen, batch work, undo *(done, with gaps)*
+- **Delivered**: trash screen (`trash_screen.py`, Ctrl+Shift+Delete or the Trash place: restore, delete for good, empty, each asked first; retention applied only when it opens), batch rename (`batch_rename.py`: numbering pattern, find and replace, lower / upper / title case; live hint of the first result; refuses duplicates and taken names; two-step rename so shifted numbers never collide, rolled back on error), undo (`undo.py`, Ctrl+Z: rename, move, trash), zip the selection (`archive_write.py`, Ctrl+Shift+Z). Settings: ask before emptying, clean the trash by itself, steps that can be undone.
+- **Gaps**: the trash is a list without a preview pane or "restore to…"; batch rename shows the first new name, not the whole list; copies are not undone (reported by their absence from the journal); per-volume trash and undo across volumes were tested with the temporary trash only.
 - **Trash screen** (list + preview, restore, restore to…, empty with confirmation, sizes and dates, per-volume trashes) and an "Open trash" place.
 - **Batch rename** (pattern, numbering, case, replace; live preview of the result list before applying), **zip the selection** (M8 shares the code).
 - **Undo for the last move/rename/trash** (a small journal of reversible operations; copies are not undone, they are reported).

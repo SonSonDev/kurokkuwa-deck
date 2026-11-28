@@ -29,11 +29,11 @@ from .browser import BrowserState
 from .fileops import Answer, Decision, OpResult, Transfer
 from .job_layers import JobLayer, conflict_layer, report_layer
 from .jobs import Job, JobContext
-from . import batch_rename
+from . import archive_write, batch_rename
 from .trash import Trash
 from .undo import Step, UndoJournal
 
-HANDLED = frozenset({"file.undo", "file.copy", "file.cut", "file.paste", "file.rename", "file.trash", "file.delete", "file.copy_path",
+HANDLED = frozenset({"file.undo", "file.zip", "file.copy", "file.cut", "file.paste", "file.rename", "file.trash", "file.delete", "file.copy_path",
                      "file.properties", "browser.new_folder", "browser.new_file", "file.copy_other", "file.move_other"})
 SLOW_AFTER = 1.0  # seconds before the progress layer appears when the setting says "only when it takes time"
 _NAME_PROBLEMS = {"empty": N_("The name cannot be empty"), "invalid": N_("A name cannot contain “/” and cannot be “.” or “..”"),
@@ -233,6 +233,28 @@ class FileController:
 
     def _new_file(self) -> None:
         self._new(fileops.make_file, tr("New file.txt"), tr("New file"), tr("Name of the new file"))
+
+    # --- zip
+    def _zip(self) -> None:
+        targets = [Path(t) for t in self.browser.targets()]
+        if not targets or self._busy_notice():
+            return
+        directory = Path(self.browser.path)
+        dest = fileops.unique_name(directory, archive_write.default_zip_name(targets))
+
+        def work(ctx: JobContext) -> OpResult:
+            return archive_write.make_zip(targets, dest, progress=ctx.progress, cancel=ctx.cancel)
+
+        def done(res: OpResult) -> None:
+            self._reload_all()
+            if res.ok:
+                self.browser.focus_name(dest.name)
+                self.notify(tr("Created “{name}”", name=dest.name))
+            elif res.cancelled:
+                self.notify(tr("Cancelled"))
+            self._report(tr("The archive could not be made"), res.failed)
+
+        self._start(tr("Making the archive"), work, done)
 
     # --- batch rename and undo
     _MODES = (("numbering", N_("Number them"), N_("A pattern such as Holiday-{n:03}; the extension is kept.")),

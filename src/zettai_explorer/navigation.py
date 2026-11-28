@@ -15,13 +15,14 @@ from zettai_ui.layers import CLOSE, ActionListLayer
 from zettai_ui.views import MenuRow
 
 from . import opener, places as places_mod
+from .trash_screen import trash_layer
 from .browser import OpenFile
 
 from .browser import BrowserState
 from .search import ScanSource, kind_predicate, name_predicate
 
 HANDLED = frozenset({"browser.goto", "browser.search", "browser.filter", "browser.places", "browser.show_kind",
-                     "browser.open_with"})
+                     "browser.open_with", "browser.trash_view"})
 _PROBLEMS = {"missing": N_("This path does not exist"), "denied": N_("This folder cannot be opened")}
 
 
@@ -61,8 +62,10 @@ def complete_path(text: str, base: str, show_hidden: bool = False) -> str:
 
 
 class NavController:
-    def __init__(self, active: Callable[[], BrowserState], host, notify, include_hidden: Callable[[], bool] = lambda: False):
+    def __init__(self, active: Callable[[], BrowserState], host, notify, include_hidden: Callable[[], bool] = lambda: False,
+                 trash=None, store=None, on_change: Callable[[], None] = lambda: None):
         self._active, self.host, self.notify = active, host, notify
+        self.trash, self.store, self.on_change = trash, store, on_change
         self.include_hidden = include_hidden
         self.runner = None   # how to run the eject commands (tests pass a fake)
         self.spawn = opener._spawn   # how to start an application (tests pass a fake)
@@ -117,6 +120,9 @@ class NavController:
             if action == "nav.cancel":
                 return CLOSE
             if action == "places.open":
+                if place.kind == "trash":
+                    self._trash_view()
+                    return CLOSE
                 if os.path.isdir(place.path):
                     self.browser._go(place.path)
                     return CLOSE
@@ -131,6 +137,11 @@ class NavController:
             return None
 
         self.host.push(ActionListLayer(tr("Places"), "places", rows, on_action, lambda: tr("Enter goes there, E ejects a drive")))
+
+    def _trash_view(self) -> None:
+        if self.trash is None or self.store is None:
+            return
+        self.host.push(trash_layer(self.trash, self.store, self.host, self.notify, self.on_change))
 
     # --- type shortcuts
     _KINDS = (("image", N_("Pictures")), ("video", N_("Videos")), ("audio", N_("Music and sounds")), ("pdf", N_("PDF documents")),

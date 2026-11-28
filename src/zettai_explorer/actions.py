@@ -12,6 +12,7 @@ CONTEXTS: dict[str, Context] = {
     "browser": Context("list", "Files and folders"),
     "viewer": Context("global", "Viewer"),
     "places": Context("list", "Places"),
+    "trash": Context("list", "Trash"),
 }
 
 EXPLORER_ACTIONS: tuple[Action, ...] = (
@@ -33,6 +34,10 @@ EXPLORER_ACTIONS: tuple[Action, ...] = (
     _a("places.open", "Go there", "places", "enter"),
     _a("places.eject", "Eject the drive", "places", "e"),
     _a("browser.show_kind", "Show every file of a type", "browser", "ctrl+shift+k"),
+    _a("browser.trash_view", "Open the trash", "browser", "ctrl+shift+delete"),
+    _a("trash.restore", "Restore", "trash", "enter"),
+    _a("trash.purge", "Delete for good", "trash", "delete"),
+    _a("trash.empty", "Empty the trash", "trash", "shift+delete"),
     _a("browser.filter", "Filter this list", "browser", "ctrl+shift+f"),
     _a("browser.layout", "Next layout", "browser", "ctrl+shift+l"),
     _a("pane.switch", "Switch pane", "browser", "ctrl+tab"),
@@ -48,6 +53,7 @@ EXPLORER_ACTIONS: tuple[Action, ...] = (
     # --- file operations
     _a("file.copy", "Copy", "browser", "ctrl+c"),
     _a("file.cut", "Cut", "browser", "ctrl+x"),
+    _a("file.zip", "Compress to a zip", "browser", "ctrl+shift+z"),
     _a("file.undo", "Undo", "browser", "ctrl+z"),
     _a("file.paste", "Paste", "browser", "ctrl+v"),
     _a("file.rename", "Rename", "browser", "f2"),

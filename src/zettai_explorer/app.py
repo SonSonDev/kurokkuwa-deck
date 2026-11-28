@@ -71,9 +71,11 @@ class App:
         self.preview = PreviewManager(self._preview_limits)
         self._pv_target: tuple[str, float] | None = None   # (path under the cursor, when it got there)
         self.layers: list = []
+        self.trash = trash or Trash()
         self.files = operations.FileController(lambda: self.browser, self._other_browser, lambda: self.browsers,
-                                               self.settings_store, trash or Trash(), self, self.toast)
-        self.nav = NavController(lambda: self.browser, self, self.toast, lambda: self.browser.show_hidden)
+                                               self.settings_store, self.trash, self, self.toast)
+        self.nav = NavController(lambda: self.browser, self, self.toast, lambda: self.browser.show_hidden,
+                                 self.trash, self.settings_store, lambda: [b.reload() for b in self.browsers])
         self.running = True
         self.dirty = True
         self._toast, self._toast_until = "", 0.0
