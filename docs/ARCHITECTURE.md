@@ -22,6 +22,7 @@ src/
     skin.py               Skin base class, Palette, TypeStyle, SkinLayout, registry, contrast maths
     skins/                one file per look: silkscreen, phosphor, swiss; custom.py = skins declared in JSON
     painter.py fonts.py   drawing primitives in units; font loading with fallbacks (bundled fonts in fonts/)
+    panes.py              pane layouts (single, preview, columns, two lists) and how widths are shared (pure)
     itemview.py homeview.py   lay out and draw a list/grid of RowViews, or the home grid of AppViews, through the skin
     icons.py              application icons from the system themes
     dialogs.py            text input and choice dialogs (compact frame)
@@ -39,6 +40,7 @@ src/
     actions.py            explorer actions and contexts, on top of the common ones
     listing.py filekinds.py browser.py settings.py        pure logic and state
     fileops.py trash.py jobs.py   copy/move/rename/create/delete (conflicts asked, temp-name writes, verified), freedesktop trash, worker-thread jobs (pure)
+    preview.py explorer_view.py   the preview worker (text, pictures, folders) and the pane geometry + drawing of the explorer
     operations.py job_layers.py   the file actions (clipboard, paste, rename, trash…) and the progress / name-clash / report layers
     browser_screen.py     BrowserState -> view models -> skin
     app.py                window, event loop, routing chord -> action -> layer or screen

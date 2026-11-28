@@ -8,7 +8,7 @@ from zettai_core.i18n import N_, tr
 from ..painter import Painter
 from ..skin import Color, Palette, Skin, TypeStyle, mix, register
 from ..views import AppView, Columns, FooterView, HeaderView, HomeHeaderView, RowView
-from ._kit import split_columns
+from ._kit import data_columns, split_columns
 
 _BG: Color = (5, 8, 6)
 
@@ -52,7 +52,8 @@ class Phosphor(Skin):
 
     def _cols(self, p: Painter, rect: pygame.Rect, cols: Columns) -> list[tuple[int, int]]:
         m = p.m
-        fixed = [m.px(35), 0] + ([] if cols.compact else [m.px(76), m.px(82)])
+        widths = {"kind": 60, "size": 76, "date": 82}
+        fixed = [m.px(35), 0] + [m.px(widths[n]) for n in data_columns(cols)]
         return split_columns(rect, m.px(self.margin_u), fixed, 1)
 
     def paint_header(self, p: Painter, rect: pygame.Rect, v: HeaderView) -> None:
@@ -68,9 +69,10 @@ class Phosphor(Skin):
     def paint_col_heads(self, p: Painter, rect: pygame.Rect, cols: Columns) -> None:
         pal, c = self.palette, self._cols(p, rect, cols)
         p.text(tr("Name").upper(), "label", pal.dim, (c[1][0], rect.centery), anchor="midleft")
-        if not cols.compact:
-            p.text(tr("Size").upper(), "label", pal.dim, (c[2][0] + c[2][1], rect.centery), anchor="midright")
-            p.text(tr("Date").upper(), "label", pal.dim, (c[3][0] + c[3][1], rect.centery), anchor="midright")
+        titles = {"kind": tr("Type"), "size": tr("Size"), "date": tr("Date")}
+        for name, (x, w) in zip(data_columns(cols), c[2:]):
+            p.text(titles[name].upper(), "label", pal.dim, (x + w if name != "kind" else x, rect.centery),
+                   anchor="midleft" if name == "kind" else "midright")
         p.dashed_hline(rect.x + p.m.px(self.margin_u), rect.right - p.m.px(self.margin_u), rect.bottom - 1, pal.line)
 
     def paint_row(self, p: Painter, rect: pygame.Rect, v: RowView, cols: Columns) -> None:
@@ -86,12 +88,15 @@ class Phosphor(Skin):
         name = v.name + ("/" if v.is_dir else "")
         nx, nw = c[1]
         if cols.compact:
-            p.text(name, "body", fg, (nx, cy - m.px(5)), anchor="midleft", bold=v.focused or v.is_dir or v.selected, max_w=nw, mode="middle")
-            p.text(v.meta, "cell", sub, (nx, cy + m.px(9)), anchor="midleft", max_w=nw)
+            p.text(name, "body", fg, (nx, cy - m.px(7)), anchor="midleft", bold=v.focused or v.is_dir or v.selected, max_w=nw, mode="middle")
+            p.text(v.meta, "cell", sub, (nx, cy + m.px(8)), anchor="midleft", max_w=nw)
             return
         p.text(name, "body", fg, (nx, cy), anchor="midleft", bold=v.focused or v.is_dir or v.selected, max_w=nw - m.px(8), mode="middle")
-        for (x, w), text in zip(c[2:], (v.size or "—", v.date)):
-            p.text(text, "cell", sub, (x + w, cy), anchor="midright", max_w=w)
+        for name, (x, w) in zip(data_columns(cols), c[2:]):
+            if name == "kind":
+                p.text((tr("DIR") if v.is_dir else v.ext.lstrip(".").upper()[:4] or "—"), "cell", sub, (x, cy), anchor="midleft", max_w=w)
+            else:
+                p.text((v.size or "—") if name == "size" else v.date, "cell", sub, (x + w, cy), anchor="midright", max_w=w)
 
     def paint_tile(self, p: Painter, rect: pygame.Rect, v: RowView) -> None:
         pal, m = self.palette, p.m

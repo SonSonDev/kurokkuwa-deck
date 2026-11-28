@@ -245,8 +245,10 @@ class SkinContract(unittest.TestCase):
                     skin.paint_header(p, header, HeaderView("Zettai", "14:27", (), text))
                     skin.paint_footer(p, pygame.Rect(0, h - lay.footer_h, w, lay.footer_h), FooterView("?", text, text, text))
                     skin.paint_message(p, lay.body, text, text)
-                    for cols in (Columns(), COMPACT, Columns(kind=True)):
+                    for cols in (Columns(), COMPACT, Columns(kind=True), Columns(size=False, date=False, kind=False),
+                                 Columns(size=True, date=False, kind=False), Columns(size=False, date=True, kind=True)):
                         skin.paint_row(p, pygame.Rect(0, 0, w, lay.row_h), row(name=text or "x", focused=True, selected=True), cols)
+                        skin.paint_col_heads(p, pygame.Rect(0, 0, w, max(1, lay.col_head_h or 20)), cols) if lay.col_head_h else None
                     for focused in (True, False):
                         skin.paint_tile(p, tile, row(name=text or "x", selected=True, focused=focused))
                     skin.paint_menu_row(p, pygame.Rect(0, 0, w, 40), MenuRow(text, text, True, True))

@@ -28,6 +28,10 @@ EXPLORER_ACTIONS: tuple[Action, ...] = (
     _a("browser.view", "List / grid", "browser", "v"),
     _a("browser.new_folder", "New folder", "browser", "ctrl+shift+n", "f7"),
     _a("browser.new_file", "New file", "browser", "ctrl+n"),
+    _a("browser.layout", "Next layout", "browser", "ctrl+shift+l"),
+    _a("pane.switch", "Switch pane", "browser", "ctrl+tab"),
+    _a("file.copy_other", "Copy to the other pane", "browser", "shift+f5"),
+    _a("file.move_other", "Move to the other pane", "browser", "shift+f6"),
     # --- selection
     _a("select.toggle", "Select / unselect", "browser", "space", "insert"),
     _a("select.extend_up", "Extend selection up", "browser", "shift+up"),

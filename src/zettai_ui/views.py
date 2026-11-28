@@ -133,3 +133,15 @@ class StatView:
     sub: str = ""       # secondary line: "75 %  ·  charging"
     level: str = ""     # "", "warn" or "alert": colours the value
     focused: bool = False
+
+
+@dataclass(frozen=True)
+class PreviewView:
+    """What the preview pane shows for the item under the cursor. Plain data; the skin decides how it looks."""
+    kind: str                       # "empty", "loading", "text", "image", "folder", "info", "error"
+    title: str = ""                 # the item's name
+    subtitle: str = ""              # "3.4 MB  ·  2026-08-12" or the dimensions of a picture
+    info: tuple = ()                # ((label, value), …): facts
+    text: tuple = ()                # lines of text, or the names inside a folder
+    image: object | None = None     # a Surface (any size, the skin scales it)
+    note: str = ""                  # "Showing the first 60 lines", an error message…

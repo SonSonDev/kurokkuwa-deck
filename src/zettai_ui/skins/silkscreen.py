@@ -8,7 +8,7 @@ from zettai_core.i18n import N_, tr
 from ..painter import Painter
 from ..skin import Palette, Skin, TypeStyle, mix, register
 from ..views import AppView, Columns, FooterView, HeaderView, HomeHeaderView, RowView
-from ._kit import draw_crumbs, monogram, split_columns
+from ._kit import data_columns, draw_crumbs, monogram, split_columns
 
 
 def _pal(accent: str) -> Palette:
@@ -37,7 +37,8 @@ class Silkscreen(Skin):
         m = p.m
         if cols.compact:
             return split_columns(rect, m.px(self.margin_u), [m.px(26), 0], 1)
-        fixed = [m.px(39), 0] + ([m.px(54)] if cols.kind else []) + [m.px(66), m.px(80)]
+        widths = {"kind": 54, "size": 66, "date": 80}
+        fixed = [m.px(39), 0] + [m.px(widths[n]) for n in data_columns(cols)]
         return split_columns(rect, m.px(self.margin_u), fixed, 1)
 
     def paint_foreground(self, p: Painter) -> None:
@@ -65,10 +66,10 @@ class Silkscreen(Skin):
 
     def paint_col_heads(self, p: Painter, rect: pygame.Rect, cols: Columns) -> None:
         pal, c = self.palette, self._cols(p, rect, cols)
-        names = [tr("No"), tr("Name")] + ([tr("Type")] if cols.kind and not cols.compact else []) + ([] if cols.compact else [tr("Size"), tr("Date")])
-        right_cols = () if cols.compact else (tr("Size"), tr("Date"))
-        for i, ((x, w), name) in enumerate(zip(c, names)):
-            right = name in right_cols
+        titles = {"kind": tr("Type"), "size": tr("Size"), "date": tr("Date")}
+        names = [("", tr("No")), ("", tr("Name"))] + [(n, titles[n]) for n in data_columns(cols)]
+        for (x, w), (key, name) in zip(c, names):
+            right = key in ("size", "date")
             p.text(name.upper(), "label", pal.dim, (x + w if right else x, rect.centery), anchor="midright" if right else "midleft")
         p.hline(rect.x, rect.right, rect.bottom - 1, pal.line)
 
@@ -87,16 +88,15 @@ class Silkscreen(Skin):
         p.text(f"{v.index + 1:02d}", "cell", fg if v.focused else pal.accent if v.selected else pal.dim, (c[0][0], cy), anchor="midleft")
         nx, nw = c[1]
         if cols.compact:
-            p.text(v.name, "body", fg, (nx, cy - m.px(5)), anchor="midleft", bold=v.focused, max_w=nw, mode="middle")
-            p.text(v.meta, "small", sub, (nx, cy + m.px(8)), anchor="midleft", max_w=nw)
+            p.text(v.name, "body", fg, (nx, cy - m.px(7)), anchor="midleft", bold=v.focused, max_w=nw, mode="middle")
+            p.text(v.meta, "small", sub, (nx, cy + m.px(7)), anchor="midleft", max_w=nw)
             return
         p.text(v.name, "body", fg, (nx, cy), anchor="midleft", bold=v.focused, max_w=nw - m.px(8), mode="middle")
-        i = 2
-        if cols.kind:
-            self._tag(p, c[i][0], cy, v, fg if v.focused else pal.dim)
-            i += 1
-        for (x, w), text in zip(c[i:], (v.size, v.date)):
-            p.text(text, "cell", sub, (x + w, cy), anchor="midright", max_w=w)
+        for name, (x, w) in zip(data_columns(cols), c[2:]):
+            if name == "kind":
+                self._tag(p, x, cy, v, fg if v.focused else pal.dim)
+            else:
+                p.text(v.size if name == "size" else v.date, "cell", sub, (x + w, cy), anchor="midright", max_w=w)
 
     def _tag(self, p: Painter, x: int, cy: int, v: RowView, color) -> None:
         label = tr("DIR") if v.is_dir else (v.ext.lstrip(".").upper()[:4] or "—")

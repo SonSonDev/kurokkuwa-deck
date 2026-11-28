@@ -47,3 +47,10 @@ def draw_crumbs(p: Painter, x: int, y: int, crumbs: Sequence[str], avail: int, r
 
 def monogram(name: str) -> str:
     return (name.strip()[:1] or "?").upper()
+
+
+def data_columns(cols) -> list[str]:
+    """Names of the data columns a row shows, in order: "kind", "size", "date" (none in compact two-line rows)."""
+    if cols.compact:
+        return []
+    return [n for n, on in (("kind", cols.kind), ("size", cols.size), ("date", cols.date)) if on]

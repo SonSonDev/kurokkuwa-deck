@@ -43,5 +43,6 @@ default when changed). Left/Right change a value, Enter cycles it or opens a sub
 Ctrl+Shift+R the whole group. All of it is remappable like any other action.
 
 ## Current groups
+- **Explorer**: layout (automatic / single / list and preview / three columns / two lists), pane widths (balanced / wide list / wide preview), preview pictures (on/off); advanced: preview delay (ms), largest picture previewed (MB).
 - **Files** (explorer): ask before the trash (always / only for several items / never), when a name is taken (ask / keep both / skip), show the progress (always / only when it takes time / never), check moves between disks (size / full comparison).
 - **Trackball** (shared by all apps): see `SPEC.md`, section « Trackball ».

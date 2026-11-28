@@ -19,19 +19,21 @@ from zettai_core.paths import app_config_dir, migrate_config, shared_config_dir
 from zettai_ui.display import detect_ppi, hide_pointer
 from zettai_core.settings_store import SettingsStore
 from zettai_ui.input import chord_from_event, held_modifiers, wheel_chord
-from zettai_ui.itemview import viewport_for
 from zettai_ui.layers import CLOSE, HelpLayer, KeymapLayer, MenuItem, MenuLayer
 from zettai_ui.settings_layer import SettingsLayer
 from zettai_ui.trackball_input import TrackballInput, route_ball_steps, trackball_test_layer
 from zettai_ui.metrics import Viewport, make_metrics
 from zettai_ui.painter import Painter
+from zettai_ui.views import PreviewView
 from zettai_ui.skin import make_skin, next_variant, skin_class, skin_keys
 from zettai_ui import skins
 
 from .actions import ACTIONS, CONTEXTS
 from . import operations
 from .browser import HANDLED_ACTIONS, BrowserState, OpenFile
-from .browser_screen import SORT_NAMES, draw_browser
+from .browser_screen import SORT_NAMES
+from .explorer_view import ParentColumn, PaneGeometry, compute_panes, draw_explorer
+from .preview import PreviewLimits, PreviewManager
 from .listing import SortKey, SortSpec
 from .trash import Trash
 from .settings import load_settings
@@ -60,10 +62,16 @@ class App:
         self.settings_store = SettingsStore(self.shared_dir / "settings.json")
         self.ball = TrackballInput(self.settings_store)  # the device is opened by run(), never by tests
         s = self.settings
-        self.browser = BrowserState(start_dir, view=s.view, show_hidden=s.show_hidden,
+        make = lambda: BrowserState(start_dir, view=s.view, show_hidden=s.show_hidden,
                                     sort=SortSpec(SortKey(s.sort_key), s.sort_reverse, s.dirs_first))
+        self.browsers = [make(), make()]   # the second one is only shown in the "two lists" layout
+        self.active = 0
+        self.parent_column = ParentColumn()
+        self.preview = PreviewManager(self._preview_limits)
+        self._pv_target: tuple[str, float] | None = None   # (path under the cursor, when it got there)
         self.layers: list = []
-        self.files = operations.FileController(self.browser, self.settings_store, trash or Trash(), self, self.toast)
+        self.files = operations.FileController(lambda: self.browser, self._other_browser, lambda: self.browsers,
+                                               self.settings_store, trash or Trash(), self, self.toast)
         self.running = True
         self.dirty = True
         self._toast, self._toast_until = "", 0.0
@@ -117,8 +125,64 @@ class App:
     def context(self) -> str:
         return self.layers[-1].context if self.layers else "browser"
 
+    # --- panes
+    @property
+    def browser(self) -> BrowserState:
+        return self.browsers[self.active]
+
+    def _layout(self) -> str:
+        return self.settings_store.get("explorer.layout")
+
+    def _other_browser(self) -> BrowserState | None:
+        return self.browsers[1 - self.active] if self._is_dual() else None
+
+    def _is_dual(self) -> bool:
+        return any(g.spec.kind == "list2" for g in self.geometry())
+
+    def geometry(self) -> list[PaneGeometry]:
+        return compute_panes(self.skin, self.metrics, self._layout(), self.settings_store.get("explorer.proportions"), self.browsers)
+
     def viewport(self) -> Viewport:
-        return viewport_for(self.skin, self.metrics, self.browser.view)
+        """Rows and columns of the pane the active browser is shown in."""
+        geoms = self.geometry()
+        for g in geoms:
+            if g.vp is not None and g.browser == self.active:
+                return g.vp
+        return next(g.vp for g in geoms if g.vp is not None)
+
+    def _preview_limits(self) -> PreviewLimits:
+        store = self.settings_store
+        return PreviewLimits(images=store.get("explorer.preview_images"),
+                             max_image_bytes=store.get("explorer.preview_max_image") * 1024 * 1024)
+
+    def _has_preview(self, geoms: list[PaneGeometry]) -> bool:
+        return any(g.spec.kind == "preview" for g in geoms)
+
+    def _preview_view(self, geoms: list[PaneGeometry]) -> PreviewView:
+        """The preview of the item under the cursor: requested after a short pause, shown when the worker has it."""
+        if not self._has_preview(geoms):
+            return PreviewView("empty")
+        cur = self.browser.current
+        if cur is None:
+            self._pv_target = None
+            return PreviewView("empty")
+        now = time.monotonic()
+        if self._pv_target is None or self._pv_target[0] != cur.path:
+            self._pv_target = (cur.path, now)
+        if now - self._pv_target[1] >= self.settings_store.get("explorer.preview_delay") / 1000:
+            self.preview.request(cur.path)
+        data = self.preview.get(cur.path)
+        if data is None:
+            return PreviewView("loading", cur.name)
+        if data.image and getattr(data, "surface", None) is None:
+            w, h, raw = data.image
+            data.surface = pygame.image.frombuffer(raw, (w, h), "RGBA")
+        return PreviewView(data.kind, data.title, data.subtitle, tuple(data.info), tuple(data.text), getattr(data, "surface", None), data.note)
+
+    def _preview_busy(self) -> bool:
+        """True while a preview is being waited for or computed: the screen keeps redrawing to show it when it arrives."""
+        cur = self.browser.current
+        return cur is not None and self.preview.get(cur.path) is None and self._pv_target is not None
 
     # --- events
     def handle_event(self, ev: pygame.event.Event) -> None:
@@ -202,6 +266,13 @@ class App:
                     top.after_close()
         elif action == "browser.sort":
             self.layers.append(self._sort_menu())
+        elif action == "browser.layout":
+            self._next_layout()
+        elif action == "pane.switch":
+            if self._is_dual():
+                self.active = 1 - self.active
+            else:
+                self.toast(tr("Show two lists to use this (Settings → Explorer → Layout)"))
         elif self.files.handle(action):
             pass
         elif action in HANDLED_ACTIONS:
@@ -242,7 +313,8 @@ class App:
             return
         items = []
         for action in self.keymap.actions.values():
-            if action.context == "browser" and (action.id in HANDLED_ACTIONS or action.id in operations.HANDLED or action.id == "browser.sort"):
+            if action.context == "browser" and (action.id in HANDLED_ACTIONS or action.id in operations.HANDLED
+                                                or action.id in ("browser.sort", "browser.layout", "pane.switch")):
                 keys = self.keymap.keys_for(action.id)
                 items.append(MenuItem(action.title, format_chord(keys[0]) if keys else "",
                                       run=lambda a=action.id: self.run_action(a)))
@@ -268,6 +340,17 @@ class App:
         items.append(MenuItem(tr("Folders first"), checked=b.sort.dirs_first, run=lambda: self._set_sort(dirs_first=not b.sort.dirs_first)))
         return MenuLayer(tr("Sort by"), items)
 
+    def _next_layout(self) -> None:
+        from zettai_ui.panes import LAYOUTS, effective_layout
+        order = [x for x in LAYOUTS]
+        shown = self.settings_store.get("explorer.layout")
+        nxt = order[(order.index(shown) + 1) % len(order)]
+        self.settings_store.set("explorer.layout", nxt)
+        self.active = 0 if not self._is_dual() else self.active
+        label = next(c.title for c in self.settings_store.registry.settings["explorer.layout"].choices if c.value == nxt)
+        self.toast(tr("Layout: {name}", name=label))
+        del effective_layout
+
     def _set_sort(self, **kw) -> None:
         self.browser.set_sort(**kw)
         self._sync_browser_settings()
@@ -277,10 +360,15 @@ class App:
         if self._toast and time.monotonic() > self._toast_until:
             self._toast = ""
         p = Painter(self.screen, self.skin, self.metrics)
-        vp = self.viewport()
-        self.browser.follow(vp)
+        geoms = self.geometry()
+        if not self._is_dual():
+            self.active = 0
+        for g in geoms:
+            if g.vp is not None and g.browser >= 0:
+                self.browsers[g.browser].follow(g.vp)
         keys = self.keymap.keys_for("app.help")
-        draw_browser(p, self.browser, vp, hint_key=format_chord(keys[0]) if keys else "–", toast=self._toast, cut=self.files.cut_paths)
+        draw_explorer(p, geoms, self.browsers, self.active, self.parent_column, self._preview_view(geoms),
+                      hint_key=format_chord(keys[0]) if keys else "–", toast=self._toast, cut=self.files.cut_paths)
         for layer in self.layers:
             layer.draw(p)
         self.skin.paint_foreground(p)
@@ -295,12 +383,15 @@ class App:
             self._loop(clock)
         finally:
             self.ball.stop()
+            self.preview.stop()
 
     def _loop(self, clock: pygame.time.Clock) -> None:
         while self.running:
             for ev in pygame.event.get():
                 self.handle_event(ev)
             self.files.tick()
+            if self._has_preview(self.geometry()) and self._preview_busy():
+                self.dirty = True
             self.on_ball(self.ball.poll(held_modifiers(), active=pygame.key.get_focused()))
             if self.layers and getattr(self.layers[-1], "live", False):
                 self.dirty = True

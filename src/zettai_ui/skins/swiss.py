@@ -3,12 +3,12 @@ from __future__ import annotations
 
 import pygame
 
-from zettai_core.i18n import N_
+from zettai_core.i18n import N_, tr
 
 from ..painter import Painter
 from ..skin import Palette, Skin, TypeStyle, register
 from ..views import AppView, Columns, FooterView, HeaderView, HomeHeaderView, HomeLayout, RowView
-from ._kit import split_columns
+from ._kit import data_columns, split_columns
 
 
 @register
@@ -38,7 +38,8 @@ class Swiss(Skin):
 
     def _cols(self, p: Painter, rect: pygame.Rect, cols: Columns) -> list[tuple[int, int]]:
         m = p.m
-        fixed = [m.px(39), 0] + ([] if cols.compact else [m.px(70), m.px(84)])
+        widths = {"kind": 56, "size": 70, "date": 84}
+        fixed = [m.px(39), 0] + [m.px(widths[n]) for n in data_columns(cols)]
         return split_columns(rect, m.px(self.margin_u), fixed, 1)
 
     def paint_header(self, p: Painter, rect: pygame.Rect, v: HeaderView) -> None:
@@ -71,7 +72,7 @@ class Swiss(Skin):
             p.tick(mark, m.px(4), pal.on_accent)
         nx, nw = c[1]
         shown = p.fit(v.name, "body", nw - m.px(8), bold=v.focused or v.is_dir, mode="middle")
-        stem_y = cy - m.px(5) if cols.compact else cy
+        stem_y = cy - m.px(7) if cols.compact else cy
         bold = v.focused or v.is_dir
         if shown == v.name and v.ext:
             stem = p.text(v.stem, "body", fg, (nx, stem_y), anchor="midleft", bold=bold)
@@ -79,10 +80,13 @@ class Swiss(Skin):
         else:
             p.text(shown, "body", fg, (nx, stem_y), anchor="midleft", bold=bold)
         if cols.compact:
-            p.text(v.meta, "small", pal.dim, (nx, cy + m.px(9)), anchor="midleft", max_w=nw)
+            p.text(v.meta, "small", pal.dim, (nx, cy + m.px(8)), anchor="midleft", max_w=nw)
             return
-        for (x, w), text in zip(c[2:], (v.size or "—", v.date)):
-            p.text(text, "cell", pal.dim, (x + w, cy), anchor="midright", max_w=w)
+        for name, (x, w) in zip(data_columns(cols), c[2:]):
+            if name == "kind":
+                p.text((tr("DIR") if v.is_dir else v.ext.lstrip(".").upper()[:4] or "—"), "cell", pal.dim, (x, cy), anchor="midleft", max_w=w)
+            else:
+                p.text((v.size or "—") if name == "size" else v.date, "cell", pal.dim, (x + w, cy), anchor="midright", max_w=w)
 
     def paint_tile(self, p: Painter, rect: pygame.Rect, v: RowView) -> None:
         pal, m = self.palette, p.m

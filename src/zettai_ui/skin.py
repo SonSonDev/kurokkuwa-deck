@@ -18,7 +18,8 @@ import pygame
 from zettai_core.i18n import tr, tr_var
 
 from .metrics import Metrics
-from .views import AppView, ChartView, Columns, FooterView, HeaderView, HelpRow, HomeHeaderView, HomeLayout, MenuRow, RowView, StatView
+from .views import (AppView, ChartView, Columns, FooterView, HeaderView, HelpRow, HomeHeaderView, HomeLayout, MenuRow, PreviewView,
+                    RowView, StatView)
 
 if TYPE_CHECKING:
     from .painter import Painter
@@ -130,12 +131,18 @@ class Skin:
         return tr_var(self.variant_labels.get(name, name))
 
     # --- geometry
-    def layout(self, m: Metrics, col_heads: bool = True) -> SkinLayout:
+    def content_rect(self, m: Metrics) -> pygame.Rect:
+        """Everything between the header and the footer: where panes go."""
+        top, foot = m.px(self.header_u), m.px(self.footer_u)
+        return pygame.Rect(0, top, m.width, max(1, m.height - top - foot))
+
+    def layout(self, m: Metrics, col_heads: bool = True, compact_rows: bool | None = None) -> SkinLayout:
         """`col_heads` False: no column titles (a grid has no columns)."""
         header, footer = m.px(self.header_u), m.px(self.footer_u)
         heads = m.px(self.col_head_u) if self.col_head_u and col_heads else 0
         top = header + heads
-        row = m.px(self.row_u * (1.25 if m.size_class == "compact" else 1))  # two-line rows need more air
+        compact = m.size_class == "compact" if compact_rows is None else compact_rows
+        row = m.px(self.row_u * (1.25 if compact else 1))  # two-line rows need more air
         return SkinLayout(header, heads, footer, row, m.px(self.tile_u), m.px(self.margin_u),
                           pygame.Rect(0, top, m.width, max(1, m.height - top - footer)))
 
@@ -193,6 +200,59 @@ class Skin:
         h = max(p.m.px(16), rect.h * visible // total)
         y = rect.top + (rect.h - h) * top // max(1, total - visible)
         p.fill(pygame.Rect(rect.right - w - p.m.px(2), y, w, h), mix(self.palette.bg, self.palette.dim, 0.75))
+
+    # --- panes (explorer layouts) and the preview pane
+    def pane_title_h(self, m: Metrics) -> int:
+        return m.px(self.row_u * 0.72)
+
+    def paint_pane_frame(self, p: "Painter", rect: pygame.Rect, title: str, active: bool, first: bool) -> pygame.Rect:
+        """Divider and title strip of a pane; returns the rectangle left for its content."""
+        pal, m = self.palette, p.m
+        if not first:
+            p.vline(rect.x, rect.y, rect.bottom, pal.line)
+        if not title:
+            return rect
+        strip = self.pane_title_h(m)
+        pad = m.px(self.margin_u)
+        p.text(title.upper(), "label", pal.accent if active else pal.dim, (rect.x + pad, rect.y + strip // 2), anchor="midleft",
+               bold=active, max_w=rect.w - 2 * pad)
+        p.hline(rect.x + (0 if first else 1), rect.right, rect.y + strip - 1, pal.accent if active else pal.line, 1.2 if active else 1)
+        return pygame.Rect(rect.x + (0 if first else 1), rect.y + strip, rect.w - (0 if first else 1), rect.h - strip)
+
+    def paint_preview(self, p: "Painter", rect: pygame.Rect, v: PreviewView) -> None:
+        """The preview of one item, built only on the palette and the type roles (every skin gets it; override to differ)."""
+        pal, m = self.palette, p.m
+        pad = m.px(self.margin_u)
+        inner = pygame.Rect(rect.x + pad, rect.y + pad // 2, rect.w - 2 * pad, rect.h - pad)
+        if v.kind in ("empty", "loading", "error"):
+            text = {"empty": tr("Nothing selected"), "loading": tr("Loading…"), "error": v.note or tr("No preview")}[v.kind]
+            self.paint_message(p, rect, text, v.title if v.kind == "error" else "")
+            return
+        y = inner.y
+        y = p.text(v.title, "body", pal.text, (inner.x, y), bold=True, max_w=inner.w, mode="middle").bottom + m.px(2)
+        if v.subtitle:
+            y = p.text(v.subtitle, "small", pal.dim, (inner.x, y), max_w=inner.w).bottom + m.px(6)
+        bottom = inner.bottom
+        if v.image is not None:
+            room = pygame.Rect(inner.x, y, inner.w, max(1, min(inner.h * 62 // 100, bottom - y)))
+            p.image(v.image, room)
+            y = room.bottom + m.px(6)
+        line_h = p.line_h("cell") + m.px(2)
+        for label, value in v.info:
+            if y + line_h > bottom:
+                break
+            lab = p.text(label, "cell", pal.dim, (inner.x, y), max_w=inner.w // 2)
+            p.text(value, "cell", pal.text, (inner.right, y), anchor="topright", max_w=inner.w - lab.w - m.px(8), mode="middle")
+            y += line_h
+        if v.info and v.text:
+            y += m.px(4)
+        for line in v.text:
+            if y + line_h > bottom:
+                break
+            p.text(line, "cell", pal.text, (inner.x, y), max_w=inner.w)
+            y += line_h
+        if v.note and y + line_h <= bottom:
+            p.text(v.note, "small", pal.dim, (inner.x, bottom - p.line_h("small")), max_w=inner.w)
 
     # --- home screen (launcher): a grid of applications
     def home_layout(self, m: Metrics) -> HomeLayout:

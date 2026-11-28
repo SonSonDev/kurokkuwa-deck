@@ -1,5 +1,12 @@
 # Decisions (newest first)
 
+## 2026-11-28 — Wide layouts: panes as a first-class idea, options instead of one answer
+- Choice: the explorer's screen is a row of panes planned from the window's width in units (`panes.py`); every list or grid is drawn inside any rectangle (`itemview.draw_pane_items`) and chooses its columns from *its own* width, so the same code serves a full-width list, a narrow pane and the parent column. Geometry is computed once (`compute_panes`) and used by both the drawing and the paging logic. The preview is a separate pane kind drawn through a skin hook with a default built on the palette, fed by a worker thread (one worker, newest request wins, cache, a delay setting).
+- Four layouts are offered because I could not judge them without the device: single list, list + preview, three columns (the one I find best suited to a D-pad and a trackball) and two lists (for moving things around). `Automatic` is the default; Ctrl+Shift+L cycles through them so they can be tried in seconds. Pane proportions are a setting.
+- Why not fixed breakpoints in each skin: the skins stay free of layout decisions; they only draw a row at the width they are given (the contract tests check every column combination).
+- Not done: the settings and shortcut screens as two panes; previews of PDF, audio and video (M5); the folder-size option.
+- Revert: set Layout to "Single list" (the previous behaviour), or `git revert` the commit.
+
 ## 2026-11-28 — File operations: safe by construction, options as settings
 - Choice: every write goes to a temporary name (`.name.zettai-part`) and is renamed into place only when complete and verified (size, or a full checksum by setting); a move across volumes is copy, verify, then delete the source per file; a rename on the same volume is used when possible; nothing is overwritten without an answer (Replace for files, Merge for folders, Keep both, Skip, Cancel), with "do this for all"; one item failing never stops the others; Cancel stops between two chunks and removes the partial file. Delete asks first and goes to the freedesktop trash (restore under a free name if the place is taken); delete for good is always asked with Cancel preselected. One operation at a time (a second one is refused with a message).
 - The behaviours that are matters of taste are settings (group *Files*): asking before the trash, the default answer to a clash, when the progress window shows, how moves are verified. The progress window appears after about a second by default so quick work stays quiet.

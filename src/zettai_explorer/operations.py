@@ -32,7 +32,7 @@ from .jobs import Job, JobContext
 from .trash import Trash
 
 HANDLED = frozenset({"file.copy", "file.cut", "file.paste", "file.rename", "file.trash", "file.delete", "file.copy_path",
-                     "file.properties", "browser.new_folder", "browser.new_file"})
+                     "file.properties", "browser.new_folder", "browser.new_file", "file.copy_other", "file.move_other"})
 SLOW_AFTER = 1.0  # seconds before the progress layer appears when the setting says "only when it takes time"
 _NAME_PROBLEMS = {"empty": N_("The name cannot be empty"), "invalid": N_("A name cannot contain “/” and cannot be “.” or “..”"),
                   "too long": N_("The name is too long")}
@@ -59,12 +59,19 @@ class _Active:
 
 
 class FileController:
-    def __init__(self, browser: BrowserState, store: SettingsStore, trash: Trash, host: LayerHost, notify,
+    def __init__(self, active, other, everyone, store: SettingsStore, trash: Trash, host: LayerHost, notify,
                  text_clipboard: list[str] | None = None):
-        self.browser, self.store, self.trash, self.host, self.notify = browser, store, trash, host, notify
+        """`active()` is the browser the actions apply to, `other()` the second pane's browser (None unless two lists are
+        shown), `everyone()` every browser (they are all reloaded after a change)."""
+        self._get_active, self._get_other, self._get_all = active, other, everyone
+        self.store, self.trash, self.host, self.notify = store, trash, host, notify
         self.clipboard = Clipboard()
         self.text_clipboard = text_clipboard if text_clipboard is not None else [""]
         self._active: _Active | None = None
+
+    @property
+    def browser(self) -> BrowserState:
+        return self._get_active()
 
     # --- entry point
     def handle(self, action: str) -> bool:
@@ -101,10 +108,26 @@ class FileController:
         if not clip.paths:
             self.notify(tr("Nothing to paste"))
             return
+        self._transfer("move" if clip.mode == "cut" else "copy", [Path(p) for p in clip.paths], Path(self.browser.path), from_clipboard=True)
+
+    def _to_other(self, kind: str) -> None:
+        other = self._get_other()
+        if other is None:
+            self.notify(tr("Show two lists to use this (Settings → Explorer → Layout)"))
+            return
+        targets = self.browser.targets()
+        if targets:
+            self._transfer(kind, [Path(t) for t in targets], Path(other.path), from_clipboard=False)
+
+    def _copy_other(self) -> None:
+        self._to_other("copy")
+
+    def _move_other(self) -> None:
+        self._to_other("move")
+
+    def _transfer(self, kind: str, sources: list[Path], dest: Path, *, from_clipboard: bool) -> None:
         if self._busy_notice():
             return
-        dest, kind = Path(self.browser.path), "move" if clip.mode == "cut" else "copy"
-        sources = [Path(p) for p in clip.paths]
         policy, verify = self.store.get("files.on_conflict"), self.store.get("files.verify")
 
         def work(ctx: JobContext) -> OpResult:
@@ -117,13 +140,14 @@ class FileController:
             return Transfer(kind, sources, dest, ask=ask, progress=ctx.progress, cancel=ctx.cancel, verify=verify).run()
 
         title = tr("Moving") if kind == "move" else tr("Copying")
-        self._start(title, work, lambda res: self._after_transfer(kind, res, dest))
+        self._start(title, work, lambda res: self._after_transfer(kind, res, dest, from_clipboard))
 
-    def _after_transfer(self, kind: str, res: OpResult, dest: Path) -> None:
-        if Path(self.browser.path) == dest:
-            self.browser.reload()
-            self.browser.select_paths(str(d) for _, d in res.done if Path(d).parent == dest)
-        if kind == "move" and res.ok:
+    def _after_transfer(self, kind: str, res: OpResult, dest: Path, from_clipboard: bool = True) -> None:
+        for b in self._get_all():
+            b.reload()
+            if Path(b.path) == dest:
+                b.select_paths(str(d) for _, d in res.done if Path(d).parent == dest)
+        if kind == "move" and res.ok and from_clipboard:
             self.clipboard = Clipboard()
         done = len(res.done)
         if res.cancelled:
@@ -169,7 +193,7 @@ class FileController:
                 new = fileops.rename(path, value)
             except OSError as exc:
                 return exc.strerror or str(exc)
-            self.browser.reload()
+            self._reload_all()
             self.browser.focus_name(new.name)
             self.notify(tr("Renamed to “{name}”", name=new.name))
             return None
@@ -186,7 +210,7 @@ class FileController:
                 made = make(directory, value)
             except OSError as exc:
                 return exc.strerror or str(exc)
-            self.browser.reload()
+            self._reload_all()
             self.browser.focus_name(made.name)
             self.notify(tr("Created “{name}”", name=made.name))
             return None
@@ -199,6 +223,10 @@ class FileController:
 
     def _new_file(self) -> None:
         self._new(fileops.make_file, tr("New file.txt"), tr("New file"), tr("Name of the new file"))
+
+    def _reload_all(self) -> None:
+        for b in self._get_all():
+            b.reload()
 
     # --- trash and delete
     def _describe(self, targets: list[str]) -> str:
@@ -233,7 +261,7 @@ class FileController:
             return res
 
         def done(res: OpResult) -> None:
-            self.browser.reload()
+            self._reload_all()
             self.notify(trn("{n} item moved to the trash", "{n} items moved to the trash", len(res.done)) if not res.cancelled
                         else tr("Cancelled: {n} done", n=len(res.done)))
             self._report(tr("Some items were not done"), res.failed)
@@ -254,7 +282,7 @@ class FileController:
             return fileops.delete_permanently(paths, ctx.cancel)
 
         def done(res: OpResult) -> None:
-            self.browser.reload()
+            self._reload_all()
             self.notify(trn("{n} item deleted", "{n} items deleted", len(res.done)))
             self._report(tr("Some items were not done"), res.failed)
 

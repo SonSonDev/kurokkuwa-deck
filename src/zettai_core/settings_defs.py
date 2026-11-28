@@ -78,3 +78,27 @@ REGISTRY.add(S(_F + "verify", "choice", N_("Check moves between disks"),
                N_("Before the original is removed, the copy is compared with it; a full check reads both files again."), "size", (
                    C("size", N_("Size only"), N_("Fast: the copy must have the same size.")),
                    C("full", N_("Full comparison"), N_("Slow on an SD card: a checksum of both files.")))))
+
+REGISTRY.group(Group("explorer", N_("Explorer"), N_("How the file explorer uses the width of the screen and what its preview shows."), order=15))
+
+_E = "explorer."
+REGISTRY.add(S(_E + "layout", "choice", N_("Layout"),
+               N_("How many panes the explorer shows side by side; Auto chooses from the width of the window."), "auto", (
+                   C("auto", N_("Automatic"), N_("One pane when narrow, two when wide, three when very wide.")),
+                   C("single", N_("Single list"), N_("Just the folder, as on a small screen.")),
+                   C("preview", N_("List and preview"), N_("The folder on the left, the selected item's preview on the right.")),
+                   C("columns", N_("Three columns"), N_("Parent, current folder and preview: Left goes up, Right goes in.")),
+                   C("dual", N_("Two lists"), N_("Two folders side by side; a key copies or moves to the other.")))))
+REGISTRY.add(S(_E + "proportions", "choice", N_("Pane widths"),
+               N_("Which pane gets the most room when there are several."), "balanced", (
+                   C("balanced", N_("Balanced"), N_("The list and the preview share the width fairly.")),
+                   C("wide_list", N_("Wide list"), N_("More room for names, sizes and dates.")),
+                   C("wide_preview", N_("Wide preview"), N_("More room for pictures and text.")))))
+REGISTRY.add(S(_E + "preview_images", "toggle", N_("Preview pictures"),
+               N_("Shows a thumbnail of the selected picture; turn it off if scrolling feels slow with big photos."), True))
+REGISTRY.add(S(_E + "preview_delay", "number", N_("Preview delay"),
+               N_("The preview waits this long after the selection stops moving, so rolling through a list stays smooth."), 150,
+               minimum=0, maximum=1000, step=50, unit=N_("ms"), advanced=True))
+REGISTRY.add(S(_E + "preview_max_image", "number", N_("Largest picture previewed"),
+               N_("Picture files bigger than this are not decoded for the preview, to keep the explorer quick."), 30,
+               minimum=5, maximum=100, step=5, unit=N_("MB"), advanced=True))

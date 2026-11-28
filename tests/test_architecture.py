@@ -7,12 +7,12 @@ SRC = Path(__file__).resolve().parent.parent / "src"
 # package -> top-level modules it may import (besides the standard library)
 ALLOWED = {
     "zettai_core": {"zettai_core"},
-    "zettai_ui": {"zettai_core", "zettai_ui", "pygame", "evdev"},
-    "zettai_explorer": {"zettai_core", "zettai_ui", "zettai_explorer", "pygame"},
+    "zettai_ui": {"zettai_core", "zettai_ui", "pygame", "evdev", "PIL"},
+    "zettai_explorer": {"zettai_core", "zettai_ui", "zettai_explorer", "pygame", "PIL"},
     "zettai_launcher": {"zettai_core", "zettai_ui", "zettai_launcher", "pygame"},
 }
 # modules of the app that must stay free of Pygame (pure logic: unit-tested without a display)
-PURE_APP_MODULES = {"browser.py", "listing.py", "filekinds.py", "settings.py", "actions.py"}
+PURE_APP_MODULES = {"browser.py", "listing.py", "filekinds.py", "settings.py", "actions.py", "fileops.py", "trash.py", "jobs.py", "preview.py"}
 PURE_LAUNCHER_MODULES = {"desktop.py", "state.py", "home.py", "pad.py", "pad_editor.py", "running.py", "windows.py",
                          "actions.py", "paths.py"}
 PURE_UI_MODULES = {"metrics.py", "views.py"}  # no Pygame either, apps' pure logic imports them
