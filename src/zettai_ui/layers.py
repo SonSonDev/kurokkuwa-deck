@@ -32,6 +32,14 @@ def _layer_frame(p: Painter, title: str) -> tuple[pygame.Rect, int, int]:
     return content, row_h, max(1, content.h // row_h)
 
 
+def _dialog_frame(p: Painter, title: str, rows: int) -> tuple[pygame.Rect, int]:
+    """Veil and a compact panel for `rows` rows: (content rect, row height)."""
+    skin = p.skin
+    p.veil(skin.palette.bg)
+    content = skin.paint_panel(p, skin.dialog_rect(p.m, rows), title)
+    return content, p.m.px(skin.layer_row_u)
+
+
 class _Scroller:
     """Cursor and scroll position over a list of rows."""
     cursor = 0
@@ -100,10 +108,13 @@ class ActionListLayer(_Scroller):
     wants_raw_keys = False
 
     def __init__(self, title: str, context: str, rows: Callable[[], list[MenuRow]],
-                 on_action: Callable[[str, int], str | None], banner: Callable[[], str] | None = None,
-                 raw: tuple[Callable[[], bool], Callable[[str], None]] | None = None):
+                 on_action: Callable[[str, int], str | None], banner: Callable[[], str | list[str]] | None = None,
+                 raw: tuple[Callable[[], bool], Callable[[str], None]] | None = None, compact: bool = False):
+        """`compact`: a small centred dialog sized to its rows and text lines instead of the full-height panel."""
         self.title, self.context, self._rows, self._on_action, self._banner, self._raw = title, context, rows, on_action, banner, raw
+        self.compact = compact
         self.after_close: Callable[[], None] | None = None
+        self.closed = False
 
     @property
     def wants_raw_keys(self) -> bool:  # type: ignore[override]
@@ -123,11 +134,17 @@ class ActionListLayer(_Scroller):
         rows = self._rows()
         self.total = len(rows)
         self.cursor = min(self.cursor, max(0, self.total - 1))
-        content, row_h, _ = _layer_frame(p, self.title)
-        text = self._banner() if self._banner else ""
-        if text:
-            p.skin.paint_banner(p, pygame.Rect(content.x, content.bottom - row_h, content.w, row_h), text, self.wants_raw_keys)
-            content = pygame.Rect(content.x, content.y, content.w, content.h - row_h)
+        notes = self._banner() if self._banner else ""
+        lines = [notes] if isinstance(notes, str) and notes else list(notes) if notes else []
+        if self.compact:
+            content, row_h = _dialog_frame(p, self.title, len(rows) + len(lines))
+        else:
+            content, row_h, _ = _layer_frame(p, self.title)
+        if lines:
+            for i, line in enumerate(lines):
+                p.skin.paint_banner(p, pygame.Rect(content.x, content.bottom - (len(lines) - i) * row_h, content.w, row_h), line,
+                                    self.wants_raw_keys or i == 0)
+            content = pygame.Rect(content.x, content.y, content.w, content.h - len(lines) * row_h)
         self.visible = max(1, content.h // row_h)
         self.top = scroll_to(self.top, self.cursor, self.visible, self.total)
         if not rows:

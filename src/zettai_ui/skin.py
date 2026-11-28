@@ -264,6 +264,37 @@ class Skin:
         p.text(v.label, "body", fg, (rect.x + pad, rect.centery), anchor="midleft", bold=v.focused,
                max_w=keys.left - rect.x - 2 * pad)
 
+    def dialog_rect(self, m: Metrics, rows: int, extra_u: float = 0.0) -> pygame.Rect:
+        """A compact centred panel for dialogs: title, `rows` rows and a few lines of text (`extra_u` more units)."""
+        full = self.panel_rect(m)
+        pad = m.px(self.margin_u)
+        head = pad // 2 + m.px(self.type["title"].units * 1.4) + pad // 2
+        h = min(full.h, head + pad + rows * m.px(self.layer_row_u) + m.px(extra_u))
+        return pygame.Rect(full.x, (m.height - h) // 2, full.w, h)
+
+    def paint_text_field(self, p: "Painter", rect: pygame.Rect, text: str, cursor: int, selection: tuple[int, int] | None,
+                         error: bool = False) -> None:
+        """A one-line input: border, selection highlight, caret."""
+        pal, m = self.palette, p.m
+        p.fill(rect, pal.bg)
+        p.border(rect, pal.danger if error else pal.accent, 1.5)
+        pad = m.px(8)
+        x, cy = rect.x + pad, rect.centery
+        inner = rect.w - 2 * pad
+        shown, offset = text, 0
+        if p.text_w(text, "body") > inner:  # scroll horizontally so that the caret stays visible
+            while offset < cursor and p.text_w(text[offset:cursor], "body") > inner - m.px(10):
+                offset += 1
+            shown = text[offset:]
+        if selection:
+            a, b = max(selection[0] - offset, 0), max(selection[1] - offset, 0)
+            xa, xb = x + p.text_w(shown[:a], "body"), x + p.text_w(shown[:b], "body")
+            p.fill(pygame.Rect(xa, rect.y + m.px(3), max(1, min(xb, rect.right - pad) - xa), rect.h - m.px(6)), pal.accent)
+        p.text(shown, "body", pal.text, (x, cy), anchor="midleft", max_w=inner)
+        cx = x + p.text_w(shown[:cursor - offset], "body")
+        if cx < rect.right - pad:
+            p.fill(pygame.Rect(cx, rect.y + m.px(4), max(1, m.px(1.2)), rect.h - m.px(8)), pal.text if not selection else pal.on_accent)
+
     def paint_banner(self, p: "Painter", rect: pygame.Rect, text: str, active: bool) -> None:
         pal, pad = self.palette, p.m.px(self.margin_u)
         p.text(text, "small", pal.accent if active else pal.dim, (rect.x + pad, rect.centery), anchor="midleft", max_w=rect.w - 2 * pad)

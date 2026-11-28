@@ -122,6 +122,8 @@ class App:
             self.running = False
         elif ev.type in (pygame.VIDEORESIZE, pygame.WINDOWRESIZED, pygame.WINDOWSIZECHANGED):
             self._apply_appearance()
+        elif ev.type == pygame.TEXTINPUT:
+            self.on_text(ev.text)
         elif ev.type == pygame.MOUSEWHEEL:  # a wheel, or the trackball's firmware scroll mode (Fn + ball)
             chord = wheel_chord(ev)
             if chord:
@@ -137,10 +139,26 @@ class App:
         top = self.layers[-1] if self.layers else None
         if top is not None and top.wants_raw_keys:
             top.raw_chord(chord)
+            self._reap_layers()
             return
         action = self.keymap.resolve(self.context, chord)
         if action:
             self.run_action(action)
+
+    def on_text(self, text: str) -> None:
+        """Typed characters (Pygame TEXTINPUT) go to the layer that edits text, if any."""
+        top = self.layers[-1] if self.layers else None
+        if top is not None and getattr(top, "accepts_text", False):
+            top.type_text(text)
+            self.dirty = True
+
+    def _reap_layers(self) -> None:
+        """Remove layers that closed themselves (a dialog confirmed or cancelled by a raw key) and run their follow-up."""
+        for layer in [l for l in self.layers if getattr(l, "closed", False)]:
+            self.layers.remove(layer)
+            self.dirty = True
+            if getattr(layer, "after_close", None):
+                layer.after_close()
 
     def run_action(self, action: str) -> None:
         self.dirty = True
@@ -174,7 +192,7 @@ class App:
             self._save_appearance()
             self.toast(tr("Interface size: {percent} %", percent=round(self.appearance.ui_scale * 100)))
         elif top is not None:
-            if top.handle(action) == CLOSE:
+            if top.handle(action) == CLOSE or getattr(top, "closed", False):
                 self.layers.remove(top)
                 if getattr(top, "after_close", None):
                     top.after_close()
