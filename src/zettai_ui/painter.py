@@ -89,6 +89,13 @@ class Painter:
         w = self.m.px(width_u)
         pygame.draw.rect(self.surface, color, (x, y0, w, y1 - y0))
 
+    def polyline(self, points, color: Color, width_u: float = 1.5) -> None:
+        """Connected segments through `points` (pixels)."""
+        if len(points) >= 2:
+            pygame.draw.lines(self.surface, color, False, points, self.m.px(width_u))
+        elif points:
+            pygame.draw.circle(self.surface, color, points[0], self.m.px(width_u))
+
     def dashed_hline(self, x0: int, x1: int, y: int, color: Color, dash_u: float = 3, width_u: float = 0.8) -> None:
         d, w = self.m.px(dash_u), self.m.px(width_u)
         for x in range(x0, x1, d * 2):

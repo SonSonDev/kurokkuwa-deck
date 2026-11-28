@@ -99,3 +99,36 @@ class HomeLayout:
     def cell(self, row: int, col: int) -> tuple[int, int, int, int]:
         """(x, y, w, h) of the cell at visible row `row`, column `col`."""
         return self.x + col * self.cell_w, self.y + row * self.cell_h, self.cell_w, self.cell_h
+
+
+@dataclass(frozen=True)
+class ChartSeries:
+    label: str
+    points: tuple[tuple[float, float], ...]   # (x, y) already thinned to the screen's resolution
+    slot: int = 0                              # which of the skin's series colours
+    unit: str = ""
+
+
+@dataclass(frozen=True)
+class ChartView:
+    title: str
+    series: tuple[ChartSeries, ...]
+    x_range: tuple[float, float]
+    y_range: tuple[float, float]
+    x_ticks: tuple[tuple[float, str], ...] = ()    # (position, label)
+    y_ticks: tuple[tuple[float, str], ...] = ()
+    cursor_x: float | None = None                  # vertical cursor, in x units
+    readout: tuple[str, ...] = ()                  # lines shown next to the cursor ("3 912 mV", "15:26:01")
+    markers: tuple[tuple[float, str], ...] = ()    # labelled vertical lines (an event)
+    references: tuple[tuple[float, str], ...] = () # labelled horizontal lines (a limit)
+    empty_text: str = "No data"
+
+
+@dataclass(frozen=True)
+class StatView:
+    label: str          # "Battery"
+    value: str          # "3.91"
+    unit: str = ""      # "V"
+    sub: str = ""       # secondary line: "75 %  ·  charging"
+    level: str = ""     # "", "warn" or "alert": colours the value
+    focused: bool = False

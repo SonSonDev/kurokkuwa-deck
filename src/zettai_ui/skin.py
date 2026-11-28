@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 import pygame
 
 from .metrics import Metrics
-from .views import AppView, Columns, FooterView, HeaderView, HelpRow, HomeHeaderView, HomeLayout, MenuRow, RowView
+from .views import AppView, ChartView, Columns, FooterView, HeaderView, HelpRow, HomeHeaderView, HomeLayout, MenuRow, RowView, StatView
 
 if TYPE_CHECKING:
     from .painter import Painter
@@ -208,6 +208,15 @@ class Skin:
         if fraction > 0:
             p.fill(pygame.Rect(bar.x, bar.y, max(h, int(w * min(1.0, fraction))), h), pal.accent)
         p.text(label, "small", pal.dim, (rect.centerx, bar.bottom + m.px(14)), anchor="midtop")
+
+    # --- data screens: charts and stat tiles (defaults on the palette; a skin may override them)
+    def paint_chart(self, p: "Painter", rect: pygame.Rect, v: ChartView) -> None:
+        from .charts import draw_chart
+        draw_chart(p, self, rect, v)
+
+    def paint_stat(self, p: "Painter", rect: pygame.Rect, v: StatView) -> None:
+        from .charts import draw_stat
+        draw_stat(p, self, rect, v)
 
     # --- layers (menus, help, shortcut editor): defaults built on the palette, skins override to differ
     def paint_panel(self, p: "Painter", rect: pygame.Rect, title: str) -> pygame.Rect:
