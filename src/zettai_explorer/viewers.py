@@ -4,7 +4,9 @@ from __future__ import annotations
 from pathlib import Path
 
 from .filekinds import kind_of
+from . import media_preview
 from .image_viewer import ImageViewerLayer
+from .player_layer import PlayerLayer
 from .text_viewer import TextViewerLayer
 from .viewing import FolderSource, PdfSource, pictures_of
 
@@ -21,6 +23,10 @@ def viewer_for(entry, entries, settings, on_edit=None, on_edit_image=None):
         return ImageViewerLayer(FolderSource(paths), index, settings, on_edit=on_edit_image)
     if kind in ("text", "markdown"):
         return TextViewerLayer(entry.path, settings, markdown=kind == "markdown", on_edit=on_edit)
+    if kind in ("audio", "video") and settings("viewer.player") and media_preview.tools_for(kind):
+        playlist = [e.path for e in entries if not e.is_dir and kind_of(e.name) in ("audio", "video")]
+        if entry.path in playlist:
+            return PlayerLayer(playlist, playlist.index(entry.path), settings)
     if kind == "pdf":
         src = PdfSource(Path(entry.path))
         if src.count:

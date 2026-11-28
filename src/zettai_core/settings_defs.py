@@ -63,7 +63,7 @@ REGISTRY.add(S(_T + "idle_reset", "number", N_("End of a roll"),
                N_("A pause this long ends a roll: the dead zone and the direction lock start again."), 250, minimum=100,
                maximum=1000, step=50, unit=N_("ms"), advanced=True))
 
-REGISTRY.group(Group("viewer", N_("Viewer"), N_("How pictures, PDF files and text open inside the explorer."), order=17))
+REGISTRY.group(Group("viewer", N_("Viewer"), N_("How pictures, PDF files, text, sounds and videos open inside the explorer."), order=17))
 
 _V = "viewer."
 REGISTRY.add(S(_V + "builtin", "toggle", N_("Use the built-in viewers"),
@@ -83,6 +83,26 @@ REGISTRY.add(S(_V + "ball", "choice", N_("Arrows and ball at full size"),
                    C("pan", N_("Nothing"), N_("They never change picture; use Page Down and Page Up for that.")))))
 REGISTRY.add(S(_V + "wrap", "toggle", N_("Wrap long lines"),
                N_("Text lines wider than the screen continue on the next line instead of being cut."), True))
+REGISTRY.add(S(_V + "player", "toggle", N_("Play audio and video here"),
+               N_("Sounds and videos play inside the explorer; turn off to hand them to the system's player."), True))
+REGISTRY.add(S(_V + "seek_step", "choice", N_("Jump of the arrows"),
+               N_("How far Left and Right move in a sound or video; Page Up and Down jump six times as far."), "10", (
+                   C("5", N_("5 seconds"), N_("Fine steps.")),
+                   C("10", N_("10 seconds"), N_("A balanced step.")),
+                   C("30", N_("30 seconds"), N_("Long steps, for long recordings.")))))
+REGISTRY.add(S(_V + "autoplay_next", "toggle", N_("Play the next file"),
+               N_("When a sound or video ends, the next one of the folder starts."), True))
+REGISTRY.add(S(_V + "video_size", "choice", N_("Video picture size"),
+               N_("The largest picture decoded; smaller is smoother on the Raspberry Pi, larger is sharper."), "640", (
+                   C("480", N_("Small"), N_("Smoothest; the picture is enlarged to fit the screen.")),
+                   C("640", N_("Medium"), N_("A balance for the 5-inch screen.")),
+                   C("854", N_("Large"), N_("Sharper; may stutter with big videos.")),
+                   C("1280", N_("Full"), N_("As sharp as the screen allows; for light videos or an HDMI screen.")))))
+REGISTRY.add(S(_V + "video_fps", "choice", N_("Video frame rate"),
+               N_("The most pictures per second drawn; fewer is smoother when the processor is busy."), "24", (
+                   C("15", N_("15 per second"), N_("Lightest for the processor.")),
+                   C("24", N_("24 per second"), N_("Like a film.")),
+                   C("30", N_("30 per second"), N_("Smoothest motion; needs more power."))), advanced=True))
 REGISTRY.add(S(_V + "preload", "number", N_("Pictures loaded ahead"),
                N_("Neighbouring pictures prepared in the background so the next one appears at once."), 1,
                minimum=0, maximum=4, step=1, unit=N_("pictures"), advanced=True))

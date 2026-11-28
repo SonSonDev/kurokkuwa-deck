@@ -97,6 +97,11 @@ def _probe(path: Path, run: Callable) -> dict | None:
     return data if isinstance(data, dict) and data.get("streams") else None
 
 
+def probe_streams(path: Path, run: Callable | None = None) -> dict | None:
+    """ffprobe's streams and format as a dict, or None when the file cannot be read."""
+    return _probe(path, run or _default_run)
+
+
 def _number(value) -> float:
     try:
         return float(value)

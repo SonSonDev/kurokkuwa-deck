@@ -144,3 +144,11 @@
 
 ## 2026-11-28 — Menu items run after their menu closes
 - Bug found by the first app-level test: an item run while its menu was still the top layer sent its action back to the menu instead of the browser. The menu now hands its item to the app, which runs it after removing the layer.
+
+## 2026-11-29 — Sounds and videos play inside the explorer
+- Choice: a built-in player as a viewer layer (`player_layer.py`), not a separate app. Enter on a sound or video opens it over the folder's audio and video files (the playlist); Space plays or pauses, Left/Right seek, Up/Down change the volume, N/P change file, I shows details, Esc closes. Setting `viewer.player` off hands files back to the system's application.
+- How: `player_engine.py` (pure) runs two ffmpeg processes from the same start time, one writing raw RGB frames already scaled to the display size, one writing 16-bit stereo PCM; a reader thread each, bounded buffers. `player_audio.py` queues the sound on one `pygame.mixer` channel. The clock is the sound actually started (exact to 0.1 s); a file without sound uses the wall clock. A seek restarts both processes (stale data is dropped by a generation number); keys only move a target, applied after 0.25 s without a key, so a held key or the ball stays smooth.
+- Why: decoding ourselves keeps one interface (keys, ball, skins, French) and no extra window or program; ffmpeg and pygame are already dependencies; separate processes keep a damaged file from hanging the interface.
+- Limits (untested on the device: the developer's machine has no way to listen): sound/picture sync was checked by tests with a fake clock and a real ffmpeg, not by ear; software decoding of large videos on the CM4 may stutter, hence the settings *Video picture size* (480 to 1280 px wide) and *Video frame rate* (15, 24, 30); no hardware decoding yet; no resume position, no subtitles, no audio track choice.
+- Revert: Settings → Viewer → "Play audio and video here" off, or `git revert` the commit.
+
