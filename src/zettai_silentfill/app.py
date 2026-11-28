@@ -65,7 +65,9 @@ class App:
         self.connection_path = self.cfg_dir / "connection.json"
         self.connection: Connection = load_connection(self.connection_path)
         if server:
-            self.connection.origin = normalise_origin(server)
+            origin = normalise_origin(server)
+            if origin != self.connection.origin:      # never send the old server's session token to another address
+                self.connection = Connection(origin, "")
         self.client_factory = client_factory
         self.client: SilentFillClient | None = None
         self.downloads = downloads or download_dir()
@@ -136,9 +138,11 @@ class App:
                 origin = normalise_origin(text)
             except ValueError:
                 return tr("Not a web address")
-            self.connection = Connection(origin, "")
+            if origin != self.connection.origin:
+                self.connection = Connection(origin, "")
+                self.state = ListState()
             self._save_connection()
-            self.client = self.client_factory(origin, "")
+            self.client = self.client_factory(origin, self.connection.session)
             self.refresh()
             return None
         self.push(TextInputLayer(tr("Server"), tr("Address of your Silent Fill (https://…)"), self.connection.origin, submit,
@@ -370,6 +374,8 @@ class App:
             self.refresh()
         elif action == "items.layout":
             self._next_layout()
+        elif action == "items.server":
+            self._ask_origin()
         elif action == "items.logout":
             self._logout()
 

@@ -206,6 +206,28 @@ class AppTests(unittest.TestCase):
         self.assertEqual(opened, [])
 
 
+class ServerChangeTests(AppTests):
+    def test_changing_the_server_drops_the_old_session(self):
+        self.start()
+        self.press("ctrl+shift+s")
+        self.app.layers[-1].field.set("other.example.org/x")
+        self.press("enter")
+        saved = load_connection(self.cfg / "connection.json")
+        self.assertEqual((saved.origin, saved.session), ("https://other.example.org", ""))
+        self.assertEqual(len(self.app.layers), 1, "asks for the passphrase of the new server")
+
+    def test_keeping_the_same_server_keeps_the_session(self):
+        self.start()
+        self.press("ctrl+shift+s", "enter")
+        self.assertEqual(load_connection(self.cfg / "connection.json").session, "good")
+
+    def test_server_option_with_another_address_forgets_the_session(self):
+        app = App(self.screen, server="https://new.example.org/path", cfg_dir=self.cfg, shared_dir=self.cfg / "shared", ppi=295,
+                  client_factory=FakeClient)
+        self.addCleanup(app.worker.stop)
+        self.assertEqual((app.connection.origin, app.connection.session), ("https://new.example.org", ""))
+
+
 class StateTests(unittest.TestCase):
     def test_the_cursor_follows_the_same_item_after_a_refresh(self):
         st = ListState()

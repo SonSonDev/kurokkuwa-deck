@@ -21,6 +21,7 @@ SILENTFILL_ACTIONS: tuple[Action, ...] = (
     _a("items.tags", "Filter by tag", "items", "ctrl+g"),
     _a("items.refresh", "Refresh", "items", "f5", "ctrl+r"),
     _a("items.layout", "Next layout", "items", "ctrl+shift+l"),
+    _a("items.server", "Change the server…", "items", "ctrl+shift+s"),
     _a("items.logout", "Sign out", "items", "ctrl+shift+q"),
 )
 
