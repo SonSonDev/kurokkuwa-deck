@@ -3,9 +3,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from zettai_explorer.actions import ACTIONS, CONTEXTS, Action
-from zettai_explorer.keymap import (RESERVED_CHORDS, ConflictError, Keymap, ReservedChordError, context_chain,
-                                    format_chord, load_keymap, normalize_chord)
+from zettai_core.actions import Action, Context
+from zettai_core.keymap import (RESERVED_CHORDS, ConflictError, Keymap, ReservedChordError, context_chain,
+                                format_chord, load_keymap, normalize_chord)
+from zettai_explorer.actions import ACTIONS, CONTEXTS
+
+C = {"global": Context(None, "App"), "list": Context("global", "Moving"), "browser": Context("list", "Files"),
+     "viewer": Context("global", "Viewer")}
 
 A = (
     Action("g.one", "One", "global", ("f1",)),
@@ -43,12 +47,12 @@ class NormalizeTests(unittest.TestCase):
 
 class ResolveTests(unittest.TestCase):
     def setUp(self):
-        self.km = Keymap(A)
+        self.km = Keymap(A, C)
 
     def test_context_chain(self):
-        self.assertEqual(context_chain("browser"), ["browser", "list", "global"])
+        self.assertEqual(context_chain(C, "browser"), ["browser", "list", "global"])
         with self.assertRaises(KeyError):
-            context_chain("nope")
+            context_chain(C, "nope")
 
     def test_resolve_with_parent_fallback(self):
         self.assertEqual(self.km.resolve("browser", "enter"), "b.open")
@@ -67,58 +71,58 @@ class ResolveTests(unittest.TestCase):
 
 class OverrideTests(unittest.TestCase):
     def test_override_replaces_defaults(self):
-        km = Keymap(A, {"b.copy": ["ctrl+y", "F9"]})
+        km = Keymap(A, C, {"b.copy": ["ctrl+y", "F9"]})
         self.assertEqual(km.keys_for("b.copy"), ("ctrl+y", "f9"))
         self.assertIsNone(km.resolve("browser", "ctrl+c"))
         self.assertEqual(km.resolve("browser", "f9"), "b.copy")
         self.assertTrue(km.is_customized("b.copy"))
 
     def test_empty_override_unbinds(self):
-        km = Keymap(A, {"b.copy": []})
+        km = Keymap(A, C, {"b.copy": []})
         self.assertEqual(km.keys_for("b.copy"), ())
         self.assertIsNone(km.resolve("browser", "ctrl+c"))
 
     def test_invalid_override_is_reported_and_ignored(self):
-        km = Keymap(A, {"b.copy": ["ctrl+"], "b.open": ["ctrl+o"]})
+        km = Keymap(A, C, {"b.copy": ["ctrl+"], "b.open": ["ctrl+o"]})
         self.assertEqual(km.keys_for("b.copy"), ("ctrl+c",))
         self.assertEqual(km.keys_for("b.open"), ("enter",))  # reserved chord refused
         self.assertEqual(len(km.problems), 2)
 
     def test_set_keys_conflict_in_same_context(self):
-        km = Keymap(A)
+        km = Keymap(A, C)
         with self.assertRaises(ConflictError) as cm:
             km.set_keys("b.copy", ["enter"])
         self.assertEqual(cm.exception.conflicts[0].action_id, "b.open")
         self.assertEqual(km.keys_for("b.copy"), ("ctrl+c",))  # unchanged
 
     def test_set_keys_steal(self):
-        km = Keymap(A)
+        km = Keymap(A, C)
         km.set_keys("b.copy", ["enter"], steal=True)
         self.assertEqual(km.resolve("browser", "enter"), "b.copy")
         self.assertEqual(km.keys_for("b.open"), ())
 
     def test_shadowing_a_parent_is_allowed_but_reported(self):
-        km = Keymap(A)
+        km = Keymap(A, C)
         found = km.conflicts_for("b.copy", "down")
         self.assertEqual([(c.action_id, c.kind) for c in found], [("l.down", "shadow")])
         km.set_keys("b.copy", ["down"])  # no error
         self.assertEqual(km.resolve("browser", "down"), "b.copy")
 
     def test_sibling_contexts_never_conflict(self):
-        km = Keymap(A)
+        km = Keymap(A, C)
         self.assertEqual(km.conflicts_for("v.next", "enter"), [])
 
     def test_reserved_chord_refused(self):
-        km = Keymap(A)
+        km = Keymap(A, C)
         with self.assertRaises(ReservedChordError):
             km.set_keys("b.copy", ["Ctrl+O"])
 
     def test_unknown_action(self):
         with self.assertRaises(KeyError):
-            Keymap(A).set_keys("nope", ["f2"])
+            Keymap(A, C).set_keys("nope", ["f2"])
 
     def test_reset(self):
-        km = Keymap(A, {"b.copy": ["f9"]})
+        km = Keymap(A, C, {"b.copy": ["f9"]})
         km.reset("b.copy")
         self.assertEqual(km.keys_for("b.copy"), ("ctrl+c",))
         km.set_keys("b.copy", ["f9"])
@@ -133,26 +137,26 @@ class PersistenceTests(unittest.TestCase):
         self.path = Path(self.dir.name) / "sub" / "keymap.json"
 
     def test_round_trip(self):
-        km = Keymap(A)
+        km = Keymap(A, C)
         km.set_keys("b.copy", ["f9"])
         km.save(self.path)
-        self.assertEqual(load_keymap(A, self.path).keys_for("b.copy"), ("f9",))
+        self.assertEqual(load_keymap(A, C, self.path).keys_for("b.copy"), ("f9",))
         self.assertFalse(list(self.path.parent.glob("*.tmp")))
 
     def test_only_overrides_are_written(self):
-        km = Keymap(A)
+        km = Keymap(A, C)
         km.set_keys("b.copy", ["f9"])
         self.assertEqual(km.to_dict()["bindings"], {"b.copy": ["f9"]})
 
     def test_missing_file_gives_defaults(self):
-        km = load_keymap(A, self.path)
+        km = load_keymap(A, C, self.path)
         self.assertEqual(km.keys_for("b.open"), ("enter",))
         self.assertEqual(km.problems, [])
 
     def test_damaged_file_is_reported_and_kept(self):
         self.path.parent.mkdir()
         self.path.write_text("{ not json")
-        km = load_keymap(A, self.path)
+        km = load_keymap(A, C, self.path)
         self.assertEqual(km.keys_for("b.open"), ("enter",))
         self.assertEqual(len(km.problems), 1)
         self.assertEqual(self.path.read_text(), "{ not json")
@@ -160,7 +164,7 @@ class PersistenceTests(unittest.TestCase):
     def test_unknown_actions_survive_a_save(self):
         self.path.parent.mkdir()
         self.path.write_text(json.dumps({"version": 1, "bindings": {"future.thing": ["f12"], "b.copy": ["f9"]}}))
-        load_keymap(A, self.path).save(self.path)
+        load_keymap(A, C, self.path).save(self.path)
         saved = json.loads(self.path.read_text())["bindings"]
         self.assertEqual(saved, {"b.copy": ["f9"], "future.thing": ["f12"]})
 
@@ -181,7 +185,7 @@ class DefaultRegistryTests(unittest.TestCase):
                 self.assertNotIn(k, RESERVED_CHORDS, a.id)
 
     def test_no_default_conflict_even_by_shadowing(self):
-        km = Keymap(ACTIONS)
+        km = Keymap(ACTIONS, CONTEXTS)
         for a in ACTIONS:
             for k in a.keys:
                 self.assertEqual(km.conflicts_for(a.id, k), [], f"{a.id}: {k}")

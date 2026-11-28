@@ -1,24 +1,14 @@
-"""User settings (theme, scale, folder view). Pure: JSON in the config folder, atomic write, never crashes on bad data."""
+"""Settings of the explorer (folder view). Appearance is shared by all apps: see zettai_core.appearance."""
 from __future__ import annotations
 
-import json
-import os
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
-
-def config_dir() -> Path:
-    """`$ZETTAI_CONFIG_DIR`, else `$XDG_CONFIG_HOME/zettai-explorer-pi`, else `~/.config/zettai-explorer-pi`."""
-    if os.environ.get("ZETTAI_CONFIG_DIR"):
-        return Path(os.environ["ZETTAI_CONFIG_DIR"])
-    base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
-    return Path(base) / "zettai-explorer-pi"
+from zettai_core.jsonstore import read_json, write_json
 
 
 @dataclass
 class Settings:
-    theme: str = "tokyo"
-    ui_scale: float = 1.0          # user size factor on top of the screen density, 0.6 to 2.0
     view: str = "list"             # "list" or "grid"
     show_hidden: bool = False
     sort_key: str = "name"         # name, size, date, kind
@@ -32,32 +22,22 @@ class Settings:
             self.view = d.view
         if self.sort_key not in ("name", "size", "date", "kind"):
             self.sort_key = d.sort_key
-        if not isinstance(self.ui_scale, (int, float)) or isinstance(self.ui_scale, bool):
-            self.ui_scale = d.ui_scale
-        self.ui_scale = min(2.0, max(0.6, float(self.ui_scale)))
         for name in ("show_hidden", "sort_reverse", "dirs_first"):
             if not isinstance(getattr(self, name), bool):
                 setattr(self, name, getattr(d, name))
-        if not isinstance(self.theme, str):
-            self.theme = d.theme
 
     def save(self, path: Path) -> None:
-        path = Path(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        data = {k: v for k, v in asdict(self).items() if k != "problems"}
-        tmp = path.with_name(path.name + ".tmp")
-        tmp.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
-        os.replace(tmp, path)
+        write_json(path, {k: v for k, v in asdict(self).items() if k != "problems"})
 
 
 def load_settings(path: Path) -> Settings:
     s = Settings()
     try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return s
+        data = read_json(path)
     except (OSError, ValueError) as exc:
         s.problems.append(f"{path}: unreadable ({exc}); defaults used")
+        return s
+    if data is None:
         return s
     if not isinstance(data, dict):
         s.problems.append(f"{path}: not a JSON object; defaults used")

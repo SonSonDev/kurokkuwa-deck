@@ -6,13 +6,12 @@ The UI layer turns Pygame events into chords; this module only knows strings, so
 """
 from __future__ import annotations
 
-import json
-import os
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from .actions import CONTEXTS, Action
+from .actions import Action, Context
+from .jsonstore import read_json, write_json
 
 MODIFIERS = ("ctrl", "alt", "shift", "super")
 _MOD_ALIASES = {"control": "ctrl", "option": "alt", "cmd": "super", "win": "super", "meta": "super"}
@@ -77,31 +76,33 @@ def format_chord(chord: str) -> str:
     return "+".join(p for p in out if p)
 
 
-def context_chain(context: str) -> list[str]:
+Contexts = Mapping[str, Context]
+
+
+def context_chain(contexts: Contexts, context: str) -> list[str]:
     """The context then its parents: ['browser', 'list', 'global']."""
     chain = []
     cur: str | None = context
     while cur is not None:
-        if cur not in CONTEXTS:
+        if cur not in contexts:
             raise KeyError(f"unknown context {cur!r}")
+        if cur in chain:
+            raise ValueError(f"context cycle at {cur!r}")
         chain.append(cur)
-        cur = CONTEXTS[cur]
+        cur = contexts[cur].parent
     return chain
-
-
-def _relation(a: str, b: str) -> str | None:
-    if a == b:
-        return "same"
-    if a in context_chain(b) or b in context_chain(a):
-        return "shadow"
-    return None
 
 
 class Keymap:
     """Defaults from the action registry plus the user's overrides (an override replaces all keys of its action)."""
 
-    def __init__(self, actions: Iterable[Action], overrides: Mapping[str, Sequence[str]] | None = None):
+    def __init__(self, actions: Iterable[Action], contexts: Contexts,
+                 overrides: Mapping[str, Sequence[str]] | None = None):
         self.actions: dict[str, Action] = {a.id: a for a in actions}
+        self.contexts = contexts
+        for a in self.actions.values():
+            if a.context not in contexts:
+                raise KeyError(f"{a.id}: unknown context {a.context!r}")
         self._overrides: dict[str, tuple[str, ...]] = {}
         self._unknown: dict[str, list] = {}  # ids of actions this version does not know: written back untouched
         self.problems: list[str] = []
@@ -145,7 +146,7 @@ class Keymap:
         """The action triggered by `chord` in `context` (the context first, then its parents), or None."""
         if self._index is None:
             self._index = self._build_index()
-        for ctx in context_chain(context):
+        for ctx in context_chain(self.contexts, context):
             hit = self._index.get((ctx, chord))
             if hit:
                 return hit
@@ -153,7 +154,7 @@ class Keymap:
 
     def help_entries(self, context: str) -> list[tuple[Action, tuple[str, ...]]]:
         """Every action usable in `context` with its keys, the context's own actions first (for the help overlay)."""
-        chain = context_chain(context)
+        chain = context_chain(self.contexts, context)
         found = [a for a in self.actions.values() if a.context in chain]
         found.sort(key=lambda a: (chain.index(a.context), list(self.actions).index(a.id)))
         return [(a, self.keys_for(a.id)) for a in found]
@@ -166,10 +167,17 @@ class Keymap:
         for other in self.actions.values():
             if other.id == action_id or chord not in self.keys_for(other.id):
                 continue
-            kind = _relation(ctx, other.context)
+            kind = self._relation(ctx, other.context)
             if kind:
                 found.append(Conflict(other.id, chord, kind))
         return found
+
+    def _relation(self, a: str, b: str) -> str | None:
+        if a == b:
+            return "same"
+        if a in context_chain(self.contexts, b) or b in context_chain(self.contexts, a):
+            return "shadow"
+        return None
 
     def set_keys(self, action_id: str, chords: Iterable[str], *, steal: bool = False) -> None:
         """Bind `chords` to the action. A chord already used in the same context raises ConflictError, unless
@@ -200,28 +208,22 @@ class Keymap:
         return {"version": FILE_VERSION, "bindings": dict(sorted(bindings.items()))}
 
     @classmethod
-    def from_dict(cls, actions: Iterable[Action], data: Mapping) -> "Keymap":
+    def from_dict(cls, actions: Iterable[Action], contexts: Contexts, data: Mapping) -> "Keymap":
         bindings = data.get("bindings") if isinstance(data, Mapping) else None
-        return cls(actions, bindings if isinstance(bindings, Mapping) else {})
+        return cls(actions, contexts, bindings if isinstance(bindings, Mapping) else {})
 
     def save(self, path: Path) -> None:
         """Write atomically (temp file then rename): a crash never leaves a half-written keymap."""
-        path = Path(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_name(path.name + ".tmp")
-        tmp.write_text(json.dumps(self.to_dict(), indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-        os.replace(tmp, path)
+        write_json(path, self.to_dict())
 
 
-def load_keymap(actions: Iterable[Action], path: Path) -> Keymap:
+def load_keymap(actions: Iterable[Action], contexts: Contexts, path: Path) -> Keymap:
     """Defaults when the file is missing; a damaged file is left in place and reported in `Keymap.problems`."""
     actions = tuple(actions)
     try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return Keymap(actions)
+        data = read_json(path)
     except (OSError, ValueError) as exc:
-        km = Keymap(actions)
+        km = Keymap(actions, contexts)
         km.problems.append(f"{path}: unreadable ({exc}); defaults used, the file is kept as it is")
         return km
-    return Keymap.from_dict(actions, data)
+    return Keymap(actions, contexts) if data is None else Keymap.from_dict(actions, contexts, data)

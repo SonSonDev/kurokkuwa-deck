@@ -6,11 +6,12 @@ from pathlib import Path
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
-from zettai_explorer.formatting import format_date, format_size
+from zettai_core.formatting import format_date, format_size
+from zettai_core.appearance import Appearance, load_appearance
 from zettai_explorer.settings import Settings, load_settings
-from zettai_explorer.ui.display import parse_wlr_randr
-from zettai_explorer.ui.input import chord_from_event
-from zettai_explorer.ui.metrics import make_metrics, scroll_to
+from zettai_ui.display import parse_wlr_randr
+from zettai_ui.input import chord_from_event
+from zettai_ui.metrics import make_metrics, scroll_to
 
 
 def key(k, mod=0):
@@ -103,22 +104,47 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(load_settings(self.path), Settings())
 
     def test_round_trip(self):
-        s = Settings(theme="nord", ui_scale=1.25, view="grid", show_hidden=True, sort_key="size", sort_reverse=True)
+        s = Settings(view="grid", show_hidden=True, sort_key="size", sort_reverse=True, dirs_first=False)
         s.save(self.path)
         self.assertEqual(load_settings(self.path), s)
 
     def test_invalid_values_are_replaced(self):
         self.path.parent.mkdir()
-        self.path.write_text('{"view": "tree", "ui_scale": 99, "show_hidden": "yes", "sort_key": 3, "theme": "nord"}')
+        self.path.write_text('{"view": "tree", "show_hidden": "yes", "sort_key": 3, "dirs_first": false}')
         s = load_settings(self.path)
-        self.assertEqual((s.view, s.ui_scale, s.show_hidden, s.sort_key, s.theme), ("list", 2.0, False, "name", "nord"))
+        self.assertEqual((s.view, s.show_hidden, s.sort_key, s.dirs_first), ("list", False, "name", False))
 
     def test_damaged_file(self):
         self.path.parent.mkdir()
         self.path.write_text("{")
         s = load_settings(self.path)
-        self.assertEqual(s.theme, "tokyo")
+        self.assertEqual(s, Settings())
         self.assertEqual(len(s.problems), 1)
+
+
+class AppearanceTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "shared" / "appearance.json"
+
+    def test_defaults_and_round_trip(self):
+        self.assertEqual(load_appearance(self.path), Appearance())
+        a = Appearance(skin="swiss", variant="dark", ui_scale=1.3)
+        a.save(self.path)
+        self.assertEqual(load_appearance(self.path), a)
+
+    def test_invalid_values(self):
+        self.path.parent.mkdir()
+        self.path.write_text('{"skin": 5, "variant": null, "ui_scale": 99}')
+        a = load_appearance(self.path)
+        self.assertEqual((a.skin, a.variant, a.ui_scale), (Appearance().skin, "", 2.0))
+
+    def test_damaged_file(self):
+        self.path.parent.mkdir()
+        self.path.write_text("[1,")
+        a = load_appearance(self.path)
+        self.assertEqual((a.skin, len(a.problems)), (Appearance().skin, 1))
 
 
 if __name__ == "__main__":

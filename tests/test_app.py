@@ -8,7 +8,7 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
 from zettai_explorer.app import App
-from zettai_explorer.ui.overlays import HelpOverlay, KeymapOverlay, MenuOverlay
+from zettai_ui.layers import HelpLayer, KeymapLayer, MenuLayer
 
 
 class AppRoutingTests(unittest.TestCase):
@@ -22,7 +22,7 @@ class AppRoutingTests(unittest.TestCase):
         (self.home / "f.txt").write_text("x")
         self.cfg = self.root / "cfg"
         self.screen = pygame.display.set_mode((1280, 720))
-        self.app = App(self.screen, start_dir=str(self.home), cfg_dir=self.cfg, ppi=295)
+        self.app = App(self.screen, start_dir=str(self.home), cfg_dir=self.cfg, shared_dir=self.cfg / "shared", ppi=295)
 
     def press(self, *chords):
         for c in chords:
@@ -37,27 +37,27 @@ class AppRoutingTests(unittest.TestCase):
 
     def test_help_opens_and_closes_with_the_same_key_or_escape(self):
         self.press("shift+/")
-        self.assertIsInstance(self.app.overlays[-1], HelpOverlay)
+        self.assertIsInstance(self.app.layers[-1], HelpLayer)
         self.press("shift+/")
-        self.assertEqual(self.app.overlays, [])
+        self.assertEqual(self.app.layers, [])
         self.press("f1", "escape")
-        self.assertEqual(self.app.overlays, [])
+        self.assertEqual(self.app.layers, [])
 
     def test_keys_do_not_leak_to_the_browser_behind_a_layer(self):
         self.press("tab")
-        self.assertIsInstance(self.app.overlays[-1], MenuOverlay)
+        self.assertIsInstance(self.app.layers[-1], MenuLayer)
         self.press("down", "down")
         self.assertEqual(self.app.browser.cursor, 0)
         self.press("escape")
-        self.assertEqual(self.app.overlays, [])
+        self.assertEqual(self.app.layers, [])
 
     def test_actions_menu_runs_an_action(self):
         self.press("tab")
-        menu = self.app.overlays[-1]
+        menu = self.app.layers[-1]
         idx = [i.label for i in menu.items].index("List / grid")
         menu.cursor = idx
         self.press("enter")
-        self.assertEqual((self.app.overlays, self.app.browser.view), ([], "grid"))
+        self.assertEqual((self.app.layers, self.app.browser.view), ([], "grid"))
 
     def test_view_and_hidden_choices_are_saved(self):
         self.press("v", "ctrl+h")
@@ -66,15 +66,15 @@ class AppRoutingTests(unittest.TestCase):
 
     def test_rebinding_a_key_in_the_editor_changes_behaviour_and_is_saved(self):
         self.press("ctrl+k")
-        editor = self.app.overlays[-1]
-        self.assertIsInstance(editor, KeymapOverlay)
+        editor = self.app.layers[-1]
+        self.assertIsInstance(editor, KeymapLayer)
         ids = [a.id for a in editor.editor.actions]
         editor.editor.cursor = ids.index("select.all")
         self.press("enter")            # keymap.rebind: starts capturing
         self.assertTrue(editor.wants_raw_keys)
         self.press("f9")               # read raw, not resolved
         self.press("escape")           # leave the editor
-        self.assertEqual(self.app.overlays, [])
+        self.assertEqual(self.app.layers, [])
         self.press("f9")
         self.assertEqual(len(self.app.browser.selected), 3)
         self.press("ctrl+a")           # the old key no longer does it
@@ -84,7 +84,7 @@ class AppRoutingTests(unittest.TestCase):
     def test_saved_keymap_is_loaded_at_start(self):
         self.cfg.mkdir(exist_ok=True)
         (self.cfg / "keymap.json").write_text('{"version": 1, "bindings": {"select.all": ["f9"]}}')
-        app = App(self.screen, start_dir=str(self.home), cfg_dir=self.cfg, ppi=295)
+        app = App(self.screen, start_dir=str(self.home), cfg_dir=self.cfg, shared_dir=self.cfg / "shared", ppi=295)
         app.on_chord("f9")
         self.assertEqual(len(app.browser.selected), 3)
 
@@ -95,25 +95,52 @@ class AppRoutingTests(unittest.TestCase):
         app.on_chord("f9")
         self.assertEqual(len(app.browser.selected), 0)
         app.on_chord("ctrl+k")
-        app.overlays[-1].editor.clear()
+        app.layers[-1].editor.clear()
         self.assertIn("f9", (self.cfg / "keymap.json").read_text())
 
     def test_unimplemented_action_says_so(self):
         self.press("f2")
         self.assertIn("not available yet", self.app._toast)
 
-    def test_theme_and_scale_keys(self):
-        before = self.app.theme.key
-        self.press("ctrl+t")
-        self.assertNotEqual(self.app.theme.key, before)
+    def test_colours_and_scale_keys_are_saved_in_the_shared_appearance(self):
+        before = self.app.skin.variant
+        self.press("ctrl+shift+t")
+        self.assertNotEqual(self.app.skin.variant, before)
         u = self.app.metrics.u
         self.press("ctrl+=")
         self.assertGreater(self.app.metrics.u, u)
+        saved = json.loads((self.cfg / "shared" / "appearance.json").read_text())
+        self.assertEqual((saved["variant"], saved["ui_scale"]), (self.app.skin.variant, 1.1))
+
+    def test_appearance_menu_switches_skin(self):
+        self.press("ctrl+t")
+        menu = self.app.layers[-1]
+        self.assertIsInstance(menu, MenuLayer)
+        target = next(i for i, it in enumerate(menu.items) if it.label.startswith("Swiss · dark"))
+        menu.cursor = target
+        self.press("enter")
+        self.assertEqual((self.app.skin.key, self.app.skin.variant), ("swiss", "dark"))
+        self.assertEqual(self.app.layers, [])
+        self.press("v")  # still fully usable after the swap
+        self.assertEqual(self.app.browser.view, "grid")
+
+    def test_every_skin_runs_the_whole_app(self):
+        from zettai_ui.skin import skin_class, skin_keys
+        for key in skin_keys():
+            for variant in skin_class(key).variants:
+                app = App(self.screen, start_dir=str(self.home), cfg_dir=self.cfg / f"{key}{variant}",
+                          shared_dir=self.cfg / f"{key}{variant}" / "s", ppi=295)
+                app._set_look(key, variant)
+                for chords in (["shift+/"], ["escape", "tab"], ["escape", "ctrl+t"], ["escape", "ctrl+k"], ["escape", "v"], ["s"]):
+                    for c in chords:
+                        app.on_chord(c)
+                    app.draw()
+                    app.layers.clear()
 
     def test_renders_at_every_size_and_every_layer(self):
         for w, h, ppi in ((1280, 720, 295), (720, 1280, 295), (800, 480, 160), (1920, 1080, 96), (320, 240, 96)):
             screen = pygame.display.set_mode((w, h))
-            app = App(screen, start_dir=str(self.home), cfg_dir=self.cfg / f"c{w}", ppi=ppi)
+            app = App(screen, start_dir=str(self.home), cfg_dir=self.cfg / f"c{w}", shared_dir=self.cfg / f"c{w}" / "shared", ppi=ppi)
             for chords in (["shift+/"], ["escape", "tab"], ["escape", "ctrl+k"], ["escape", "v"], ["s"]):
                 for c in chords:
                     app.on_chord(c)
@@ -121,7 +148,7 @@ class AppRoutingTests(unittest.TestCase):
 
     def test_empty_and_unreadable_folders_render(self):
         empty = self.home / "one"
-        app = App(self.screen, start_dir=str(empty), cfg_dir=self.cfg / "e", ppi=295)
+        app = App(self.screen, start_dir=str(empty), cfg_dir=self.cfg / "e", shared_dir=self.cfg / "e" / "shared", ppi=295)
         app.draw()
         os.rmdir(empty)
         app.on_chord("f5")

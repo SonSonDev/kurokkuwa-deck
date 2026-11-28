@@ -1,0 +1,112 @@
+"""Phosphor: a 1980s terminal. Monospace, one glowing colour on black, the focus as inverse video, scanlines."""
+from __future__ import annotations
+
+import pygame
+
+from ..painter import Painter
+from ..skin import Color, Palette, Skin, TypeStyle, mix, register
+from ..views import Columns, FooterView, HeaderView, RowView
+from ._kit import split_columns
+
+_BG: Color = (5, 8, 6)
+
+
+def _pal(fg: Color) -> Palette:
+    return Palette(bg=_BG, surface=mix(_BG, fg, 0.06), surface_alt=mix(_BG, fg, 0.14), text=fg, dim=mix(fg, _BG, 0.34),
+                   accent=fg, on_accent=(4, 16, 10), line=mix(fg, _BG, 0.7), danger=(255, 130, 120))
+
+
+@register
+class Phosphor(Skin):
+    key = "phosphor"
+    label = "Phosphor"
+    variants = {"green": _pal((166, 255, 192)), "amber": _pal((255, 194, 77)), "cyan": _pal((143, 233, 255))}
+    default_variant = "green"
+    fonts = {"ui": "plex-mono", "mono": "plex-mono", "display": "plex-mono"}
+    type = {"small": TypeStyle("mono", 11.5), "label": TypeStyle("mono", 10), "body": TypeStyle("mono", 14),
+            "cell": TypeStyle("mono", 12.5), "title": TypeStyle("mono", 16.3, True), "display": TypeStyle("mono", 16.3, True)}
+    header_u, col_head_u, footer_u, row_u = 80.0, 20.6, 29.3, 32.6
+    margin_u, tile_u, layer_row_u = 15.0, 104.0, 29.0
+    inverse_focus = True
+    required_glyphs = "…·—↑↓█"
+
+    def __init__(self, variant: str | None = None):
+        super().__init__(variant)
+        self._scanlines: dict[tuple, pygame.Surface] = {}
+
+    def paint_foreground(self, p: Painter) -> None:
+        """Faint horizontal lines over everything, cached per size."""
+        step = max(2, p.m.px(1.6))
+        key = (p.rect.size, step)
+        if key not in self._scanlines:
+            s = pygame.Surface(p.rect.size, pygame.SRCALPHA)
+            for y in range(0, p.rect.h, step):
+                pygame.draw.line(s, (0, 0, 0, 52), (0, y), (p.rect.w, y))
+            self._scanlines = {key: s}
+        p.surface.blit(self._scanlines[key], (0, 0))
+
+    def _cols(self, p: Painter, rect: pygame.Rect, cols: Columns) -> list[tuple[int, int]]:
+        m = p.m
+        fixed = [m.px(35), 0] + ([] if cols.compact else [m.px(76), m.px(82)])
+        return split_columns(rect, m.px(self.margin_u), fixed, 1)
+
+    def paint_header(self, p: Painter, rect: pygame.Rect, v: HeaderView) -> None:
+        pal, m = self.palette, p.m
+        pad, bar = m.px(self.margin_u), m.px(30.4)
+        p.text(v.app.upper().replace(" · ", ".").replace(" ", "."), "title", pal.text, (rect.x + pad, rect.y + bar // 2), anchor="midleft")
+        p.text(v.trail.upper(), "cell", pal.dim, (rect.right - pad, rect.y + bar // 2), anchor="midright")
+        p.hline(rect.x, rect.right, rect.y + bar, pal.line, 1.1)
+        path = "> " + "/".join(v.crumbs) + "█"
+        p.text(path, "title", pal.text, (rect.x + pad, rect.y + bar + m.px(5)), max_w=rect.w - 2 * pad, mode="middle")
+        p.text(v.meta, "cell", pal.dim, (rect.x + pad, rect.y + bar + m.px(5) + p.line_h("title")), max_w=rect.w - 2 * pad)
+
+    def paint_col_heads(self, p: Painter, rect: pygame.Rect, cols: Columns) -> None:
+        pal, c = self.palette, self._cols(p, rect, cols)
+        p.text("NAME", "label", pal.dim, (c[1][0], rect.centery), anchor="midleft")
+        if not cols.compact:
+            p.text("SIZE", "label", pal.dim, (c[2][0] + c[2][1], rect.centery), anchor="midright")
+            p.text("DATE", "label", pal.dim, (c[3][0] + c[3][1], rect.centery), anchor="midright")
+        p.dashed_hline(rect.x + p.m.px(self.margin_u), rect.right - p.m.px(self.margin_u), rect.bottom - 1, pal.line)
+
+    def paint_row(self, p: Painter, rect: pygame.Rect, v: RowView, cols: Columns) -> None:
+        pal, m = self.palette, p.m
+        bg, fg = self.focus_colors() if v.focused else (None, pal.text)
+        sub = fg if v.focused else pal.dim
+        if bg:
+            p.fill(rect, bg)
+        c = self._cols(p, rect, cols)
+        cy = rect.centery
+        p.text((">" if v.focused else " ") + ("*" if v.selected else " "), "body", fg, (c[0][0], cy), anchor="midleft", bold=True)
+        name = v.name + ("/" if v.is_dir else "")
+        nx, nw = c[1]
+        if cols.compact:
+            p.text(name, "body", fg, (nx, cy - m.px(5)), anchor="midleft", bold=v.focused or v.is_dir or v.selected, max_w=nw, mode="middle")
+            p.text(v.meta, "cell", sub, (nx, cy + m.px(9)), anchor="midleft", max_w=nw)
+            return
+        p.text(name, "body", fg, (nx, cy), anchor="midleft", bold=v.focused or v.is_dir or v.selected, max_w=nw - m.px(8), mode="middle")
+        for (x, w), text in zip(c[2:], (v.size or "—", v.date)):
+            p.text(text, "cell", sub, (x + w, cy), anchor="midright", max_w=w)
+
+    def paint_tile(self, p: Painter, rect: pygame.Rect, v: RowView) -> None:
+        pal, m = self.palette, p.m
+        cell = rect.inflate(-m.px(4), -m.px(4))
+        bg, fg = self.focus_colors() if v.focused else (None, pal.text)
+        if bg:
+            p.fill(cell, bg)
+        p.border(cell, bg or pal.line, 1.1)
+        pad = m.px(6)
+        mark = (">" if v.focused else "") + ("*" if v.selected else "")
+        p.text(mark, "cell", fg, (cell.x + pad, cell.y + pad), bold=True)
+        glyph = "[DIR]" if v.is_dir else v.ext.lstrip(".").upper()[:4] or "[ ]"
+        p.text(glyph, "title", fg if v.focused else pal.dim, (cell.centerx, cell.centery - m.px(6)), anchor="center", max_w=cell.w - 2 * pad)
+        p.text(v.name, "small", fg, (cell.centerx, cell.bottom - pad), anchor="midbottom", bold=v.focused, max_w=cell.w - 2 * pad, mode="middle")
+
+    def paint_footer(self, p: Painter, rect: pygame.Rect, v: FooterView) -> None:
+        pal, m = self.palette, p.m
+        pad = m.px(self.margin_u)
+        p.hline(rect.x, rect.right, rect.y, pal.line, 1.1)
+        cy = rect.centery
+        key = p.text(v.hint_key, "body", pal.text, (rect.x + pad, cy), anchor="midleft", bold=True)
+        label = p.text(" " + v.hint_label, "cell", pal.dim, (key.right, cy), anchor="midleft")
+        text, color = (v.toast, pal.text) if v.toast else (v.status, pal.dim)
+        p.text(text, "cell", color, (rect.right - pad, cy), anchor="midright", max_w=rect.w - label.right - 3 * pad)

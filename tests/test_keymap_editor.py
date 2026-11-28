@@ -1,14 +1,14 @@
 import unittest
 
-from zettai_explorer.actions import ACTIONS
-from zettai_explorer.keymap import Keymap
-from zettai_explorer.keymap_editor import KeymapEditor
+from zettai_core.keymap import Keymap
+from zettai_core.keymap_editor import KeymapEditor
+from zettai_explorer.actions import ACTIONS, CONTEXTS
 
 
 class EditorTests(unittest.TestCase):
     def setUp(self):
         self.saved = []
-        self.km = Keymap(ACTIONS)
+        self.km = Keymap(ACTIONS, CONTEXTS)
         self.ed = KeymapEditor(self.km, lambda k: self.saved.append(k.to_dict()))
 
     def select(self, action_id):
@@ -80,7 +80,7 @@ class EditorTests(unittest.TestCase):
     def test_save_failure_is_reported(self):
         def boom(_):
             raise OSError("disk full")
-        ed = KeymapEditor(Keymap(ACTIONS), boom)
+        ed = KeymapEditor(Keymap(ACTIONS, CONTEXTS), boom)
         ed.clear()
         self.assertIn("disk full", ed.message)
 

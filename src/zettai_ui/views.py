@@ -1,0 +1,62 @@
+"""What a screen tells a skin to draw. Plain data: screens build these, skins turn them into pixels."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class HeaderView:
+    app: str                  # "Files"
+    trail: str                # right side of the top strip: "14:27 · 82 %"
+    crumbs: tuple[str, ...]   # where we are: ("~", "Images", "Holidays"), the last one is the current place
+    meta: str                 # one line of facts: "9 items · 2 selected · sort: name ↑"
+    highlight: bool = False   # something is selected: the skin may emphasise `meta`
+
+
+@dataclass(frozen=True)
+class FooterView:
+    hint_key: str             # the key that lists every shortcut, as shown: "?"
+    hint_label: str           # "shortcuts"
+    status: str               # right side: sort, size of the selection…
+    toast: str = ""           # temporary message, replaces `status`
+
+
+@dataclass(frozen=True)
+class Columns:
+    """Which columns a row shows at the current window size (decided by size class, not by the skin)."""
+    size: bool = True
+    date: bool = True
+    kind: bool = True
+    compact: bool = False     # two-line rows: name, then details
+
+
+@dataclass(frozen=True)
+class RowView:
+    index: int                # position in the list, 0-based
+    name: str                 # complete name
+    stem: str                 # name without its extension
+    ext: str                  # ".jpg" or ""
+    kind: str                 # "dir", "image", "video", … : what to call it in a column
+    is_dir: bool
+    size: str                 # "3.4 MB", "" for a folder
+    date: str
+    meta: str                 # details for compact rows: "3.4 MB · 2026-08-12"
+    focused: bool = False
+    selected: bool = False
+
+
+@dataclass(frozen=True)
+class MenuRow:
+    label: str
+    hint: str = ""
+    checked: bool | None = None  # None: no check mark
+    focused: bool = False
+
+
+@dataclass(frozen=True)
+class HelpRow:
+    kind: str                 # "header" (group title) or "action"
+    label: str
+    keys: str = ""            # already formatted: "Ctrl+C   ·   Ins"
+    customized: bool = False
+    focused: bool = False

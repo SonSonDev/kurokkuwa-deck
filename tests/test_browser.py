@@ -3,7 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from zettai_explorer.browser import BrowserState, OpenFile, Viewport
+from zettai_explorer.browser import BrowserState, OpenFile
+from zettai_ui.metrics import Viewport
 from zettai_explorer.listing import SortKey
 
 

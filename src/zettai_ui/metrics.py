@@ -48,3 +48,10 @@ def scroll_to(top: int, cursor: int, visible: int, total: int) -> int:
     elif cursor >= top + visible:
         top = cursor - visible + 1
     return max(0, min(top, max(0, total - visible)))
+
+
+@dataclass(frozen=True)
+class Viewport:
+    """What a list or grid currently shows: needed to move by a page or a grid row."""
+    rows: int = 10
+    columns: int = 1

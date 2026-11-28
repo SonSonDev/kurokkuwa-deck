@@ -8,3 +8,6 @@ dependencies = []
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+zettai_ui = ["fonts/*.ttf", "fonts/licenses/*.txt"]

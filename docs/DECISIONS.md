@@ -1,5 +1,12 @@
 # Decisions (newest first)
 
+## 2026-11-28 — Skins: swappable and extensible looks, three packages
+- Choice: screens build view models and the current *skin* (a class with palette variants, fonts, unit sizes and `paint_*` hooks) draws them; the repository is split into `zettai_core` (pure), `zettai_ui` (Pygame toolkit, skins, layers) and `zettai_explorer` (the app), dependencies only downward and tested. Appearance (skin, variant, scale) lives in one file shared by all apps. Built-in skins: Silkscreen (default), Phosphor, Swiss, chosen from the three design directions A, C and D of the design study; new looks by a Python class or a JSON file (palette variants of an existing skin).
+- Why: the developer wants to switch between several interface styles and add new ones later, with flexibility, modularity and solid, well-organised, tested code, for every future app (launcher included). A contract test suite runs on every registered skin and variant (contrast, visible focus and selection, no overflow, glyph coverage, rendering at five sizes), so a new skin is verified without writing tests; it already caught real bugs (weak focus, labels cut to nothing).
+- Fonts bundled (SIL OFL, `src/zettai_ui/fonts/`, licences included): IBM Plex Mono and Sans, Space Grotesk, Space Mono, static TTFs (variable fonts cannot pick a weight in SDL_ttf); the system fonts are the fallback.
+- Not done: the glow of the Phosphor text (Pygame has no cheap text blur), letter-spacing in uppercase labels. Revert: `git revert` the skins commit(s); the previous look was a single theme table.
+- Lessons: `pygame.font.Font.metrics` cannot tell whether a glyph exists (it returns the missing-glyph box's metrics): `fonts.has_glyphs` compares renderings.
+
 ## 2026-11-28 — Pygame, custom-drawn UI
 - Choice: Pygame 2.1 (already installed, already used by the launcher) with an own small widget layer, instead of GTK3, Qt5 or a TUI.
 - Why: the developer wants fully themable and fully adaptive components on a 5-inch screen, navigable by keys. GTK3 has no breakpoints, its widgets impose minimum sizes that overflow small screens, and GTK4/libhandy are not installed; PyQt5 here lacks QtQuick/QtMultimedia; a TUI cannot show thumbnails. Pygame costs widgets written by hand (lists, text input, dialogs), accepted.

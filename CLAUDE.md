@@ -10,19 +10,20 @@
 - Everything reachable by keyboard and by the gamepad (A = Enter, B = Esc, X = Tab, Y layer: Y+A = Ctrl+C, Y+X = Ctrl+V; D-pad = arrows). The mouse/trackball is optional.
 - **Every action is remappable.** No key is read directly in a screen: screens receive *actions* from the `Keymap`. New action = registered in `actions.py` with its default keys, a label and a context.
 - Shortcuts are not displayed everywhere: one discreet hint opens the contextual help listing all shortcuts of the current context. An action is always also reachable from the actions menu (Tab / X).
-- Style: no hard-coded colours, sizes or shapes in screens; everything comes from theme tokens.
+- **Looks are swappable**: screens never draw. They build view models (`zettai_ui/views.py`) and the current *skin* draws them (`docs/SKINS.md`). Every new component gets a hook on `Skin` (with a default) and is covered by the contract tests; every new skin is just a class that the contract tests check automatically.
 
 ## Stack
 - Python 3.11, Pygame 2.1 (Debian `python3-pygame`), Pillow (Debian `python3-pil`), standard library otherwise.
-- Tests: `unittest` (standard library; pytest is not installed). **Library policy**: anything not listed needs approval; check the latest stable version, maintenance and licence first; log it in `docs/DECISIONS.md`.
+- Tests: `unittest` (standard library; pytest is not installed). Bundled fonts (SIL OFL, `src/zettai_ui/fonts/`): IBM Plex Mono and Sans, Space Grotesk, Space Mono. **Library policy**: anything not listed needs approval; check the latest stable version, maintenance and licence first; log it in `docs/DECISIONS.md`.
 
 ## Documentation (kept in sync in the same change, without being asked)
 - `docs/BRIEF.md` goal · `docs/SPEC.md` behaviour and status · `docs/ARCHITECTURE.md` structure · `docs/DECISIONS.md` every technical or product choice, newest first.
 - End each task by saying which docs were updated. If doc and code disagree, say so.
 
 ## Architecture rules
-- Package by feature under `src/zettai_explorer/`. Split files around ~400 lines. Pure logic (keymap, listing, file operations) has **no Pygame import** and is unit-tested; Pygame stays in `ui/`.
-- UI: small widgets (state in, actions out), one state object per screen, rendering separated from logic.
+- Three packages under `src/`, dependencies only downward (enforced by `tests/test_architecture.py`): `zettai_core` (pure: actions, keymap, appearance, formatting; no Pygame) ← `zettai_ui` (Pygame toolkit: metrics, fonts, skins, layers, item views) ← `zettai_explorer` (this app; other apps will sit beside it). Split files around ~400 lines. Pure logic (keymap, listing, browser state, file operations) has **no Pygame import** and is unit-tested.
+- Apps only talk to the toolkit through view models and layers; no `pygame.draw` or font loading in an app.
+- UI: one state object per screen (pure), a thin adapter that turns it into view models, drawing done by the skin.
 - The file system is the truth for files. `FileOperations` is the only code that mutates files; errors are modelled (result types), never swallowed.
 - File mutations: copy → verify → delete source across volumes; delete goes to the trash (freedesktop spec) first; never overwrite silently.
 - Never block the UI loop with file I/O: thumbnails, listings of big folders and copies run in worker threads.
@@ -31,7 +32,7 @@
 ## Quality gates
 - `PYTHONPATH=src python3 -m unittest discover -s tests` green before saying a task is done (say what was run). New logic ships with tests; bug fixes start with a failing test.
 - Tests use temporary directories, **never real user folders**.
-- Anything visual is checked headless (`SDL_VIDEODRIVER=dummy`, screenshots with `pygame.image.save`) at several window sizes (1280x720, 720x1280, 800x480, 1920x1080) and looked at.
+- Anything visual is checked headless: `python3 tools/shots.py OUTDIR [skin…]` renders every skin and variant at 1280x720, 720x1280, 800x480 and 1920x1080 (list, selection, help, menus, shortcut editor, grid); look at the images, then add a contract test for what went wrong.
 
 ## Working agreement
 - Ask when it is the developer's call (product behaviour, scope, new dependency); otherwise decide and say so. Give a recommendation, not a survey.

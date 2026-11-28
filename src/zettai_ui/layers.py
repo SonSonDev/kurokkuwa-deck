@@ -1,0 +1,200 @@
+"""Modal layers drawn over a screen: actions menu, shortcut help, shortcut editor. They only talk to the skin.
+
+Each layer has a `context` (which shortcuts apply while it is open), `handle(action) -> "close" | None` and `draw`.
+`wants_raw_keys` layers (the editor while capturing) receive chords directly through `raw_chord`.
+A layer may set `after_close`: the application runs it once the layer is gone (so its action reaches the layer below).
+"""
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+import pygame
+
+from zettai_core.keymap import Keymap, format_chord
+from zettai_core.keymap_editor import KeymapEditor
+
+from .metrics import scroll_to
+from .painter import Painter
+from .views import HelpRow, MenuRow
+
+CLOSE = "close"
+_STEPS = {"nav.up": -1, "nav.down": 1, "nav.first": -10 ** 9, "nav.last": 10 ** 9}
+
+
+def _layer_frame(p: Painter, title: str) -> tuple[pygame.Rect, int, int]:
+    """Veil, panel and content area: (content rect, row height, rows that fit)."""
+    skin = p.skin
+    p.veil(skin.palette.bg)
+    content = skin.paint_panel(p, skin.panel_rect(p.m), title)
+    row_h = p.m.px(skin.layer_row_u)
+    return content, row_h, max(1, content.h // row_h)
+
+
+class _Scroller:
+    """Cursor and scroll position over a list of rows."""
+    cursor = 0
+    top = 0
+    visible = 8
+    total = 0
+
+    def move(self, action: str) -> bool:
+        step = _STEPS.get(action)
+        if action == "nav.page_up":
+            step = -self.visible
+        elif action == "nav.page_down":
+            step = self.visible
+        if step is None:
+            return False
+        self.cursor = min(max(self.cursor + step, 0), max(0, self.total - 1))
+        return True
+
+
+@dataclass(frozen=True)
+class MenuItem:
+    label: str
+    hint: str = ""
+    checked: bool | None = None  # None: no check mark
+    run: Callable[[], None] | None = None
+
+
+class MenuLayer(_Scroller):
+    context = "menu"
+    wants_raw_keys = False
+
+    def __init__(self, title: str, items: list[MenuItem], cursor: int = 0):
+        self.title, self.items, self.total, self.cursor = title, items, len(items), cursor
+        self.after_close: Callable[[], None] | None = None
+
+    def handle(self, action: str) -> str | None:
+        if self.move(action):
+            return None
+        if action == "nav.cancel":
+            return CLOSE
+        if action == "ui.confirm":
+            self.after_close = self.items[self.cursor].run  # not run here: it must reach the layer below
+            return CLOSE
+        return None
+
+    def draw(self, p: Painter) -> None:
+        content, row_h, self.visible = _layer_frame(p, self.title)
+        self.top = scroll_to(self.top, self.cursor, self.visible, self.total)
+        for i in range(self.visible):
+            idx = self.top + i
+            if idx >= self.total:
+                break
+            it = self.items[idx]
+            p.skin.paint_menu_row(p, pygame.Rect(content.x, content.y + i * row_h, content.w, row_h),
+                                  MenuRow(it.label, it.hint, it.checked, idx == self.cursor))
+        p.skin.paint_scrollbar(p, content, self.top, self.visible, self.total)
+
+
+class HelpLayer(_Scroller):
+    """Every shortcut that applies in `for_context`, grouped (own actions first, then the inherited ones)."""
+    context = "help"
+    wants_raw_keys = False
+
+    def __init__(self, keymap: Keymap, for_context: str):
+        self.rows: list[HelpRow] = []
+        last = None
+        for action, keys in keymap.help_entries(for_context):
+            if action.context != last:
+                self.rows.append(HelpRow("header", keymap.contexts[action.context].label))
+                last = action.context
+            self.rows.append(HelpRow("action", action.label, "   ·   ".join(format_chord(k) for k in keys),
+                                     keymap.is_customized(action.id)))
+        self.total = len(self.rows)
+        self.title = "Shortcuts"
+
+    def move(self, action: str) -> bool:  # no cursor: the keys scroll the page
+        step = _STEPS.get(action)
+        if action == "nav.page_up":
+            step = -self.visible
+        elif action == "nav.page_down":
+            step = self.visible
+        if step is None:
+            return False
+        self.top = min(max(self.top + step, 0), max(0, self.total - self.visible))
+        return True
+
+    def handle(self, action: str) -> str | None:
+        if self.move(action):
+            return None
+        return CLOSE if action in ("nav.cancel", "ui.confirm_help") else None
+
+    def draw(self, p: Painter) -> None:
+        content, row_h, self.visible = _layer_frame(p, self.title)
+        self.top = min(self.top, max(0, self.total - self.visible))
+        for i in range(self.visible):
+            idx = self.top + i
+            if idx >= self.total:
+                break
+            p.skin.paint_help_row(p, pygame.Rect(content.x, content.y + i * row_h, content.w, row_h), self.rows[idx])
+        p.skin.paint_scrollbar(p, content, self.top, self.visible, self.total)
+
+
+class KeymapLayer:
+    context = "keymap"
+
+    def __init__(self, editor: KeymapEditor):
+        self.editor = editor
+        self.top = 0
+        self.visible = 8
+        self.after_close = None
+
+    @property
+    def wants_raw_keys(self) -> bool:
+        return self.editor.wants_raw_keys
+
+    def raw_chord(self, chord: str) -> None:
+        self.editor.raw_chord(chord)
+
+    def handle(self, action: str) -> str | None:
+        ed = self.editor
+        if action in ("nav.up", "nav.down"):
+            ed.move(-1 if action == "nav.up" else 1)
+        elif action in ("nav.page_up", "nav.page_down"):
+            ed.move(-self.visible if action == "nav.page_up" else self.visible)
+        elif action == "nav.first":
+            ed.first()
+        elif action == "nav.last":
+            ed.last()
+        elif action == "keymap.rebind":
+            ed.begin_capture()
+        elif action == "keymap.add":
+            ed.begin_capture(add=True)
+        elif action == "keymap.clear":
+            ed.clear()
+        elif action == "keymap.reset":
+            ed.reset()
+        elif action == "keymap.reset_all":
+            ed.reset_all()
+        elif action == "nav.cancel":
+            return CLOSE
+        return None
+
+    def draw(self, p: Painter) -> None:
+        ed, skin = self.editor, p.skin
+        content, row_h, _ = _layer_frame(p, "Customize shortcuts")
+        banner = ed.message or ("Press the new shortcut…  Esc cancels" if ed.mode == "capture" else "")
+        if banner:
+            skin.paint_banner(p, pygame.Rect(content.x, content.bottom - row_h, content.w, row_h), banner, ed.mode != "browse")
+            content = pygame.Rect(content.x, content.y, content.w, content.h - row_h)
+        rows: list[HelpRow] = []
+        last, cursor_row = None, 0
+        for i, a in enumerate(ed.actions):
+            if a.context != last:
+                rows.append(HelpRow("header", ed.group_label(a.context)))
+                last = a.context
+            if i == ed.cursor:
+                cursor_row = len(rows)
+            keys = "   ·   ".join(format_chord(k) for k in ed.keymap.keys_for(a.id))
+            rows.append(HelpRow("action", a.label, keys, ed.keymap.is_customized(a.id), i == ed.cursor))
+        self.visible = max(1, content.h // row_h)
+        self.top = scroll_to(self.top, cursor_row, self.visible, len(rows))
+        for i in range(self.visible):
+            idx = self.top + i
+            if idx >= len(rows):
+                break
+            skin.paint_help_row(p, pygame.Rect(content.x, content.y + i * row_h, content.w, row_h), rows[idx])
+        skin.paint_scrollbar(p, content, self.top, self.visible, len(rows))

@@ -5,7 +5,7 @@ import os
 from dataclasses import dataclass, replace
 
 from .listing import Entry, Listing, ListingError, SortKey, SortSpec, list_dir
-from .ui.metrics import scroll_to
+from zettai_ui.metrics import Viewport, scroll_to
 
 _REASONS = {"not_found": "this folder no longer exists", "not_a_directory": "this is not a folder",
             "permission_denied": "permission denied", "io_error": "the folder cannot be read"}
@@ -17,13 +17,6 @@ HANDLED_ACTIONS = frozenset({
     "nav.cancel", "browser.open", "browser.parent", "browser.back", "browser.forward", "browser.refresh",
     "browser.hidden", "browser.view", "select.toggle", "select.extend_up", "select.extend_down", "select.all",
     "select.none", "select.invert"})
-
-
-@dataclass(frozen=True)
-class Viewport:
-    """What the view currently shows: needed to move by a page or a grid row."""
-    rows: int = 10
-    columns: int = 1
 
 
 @dataclass(frozen=True)

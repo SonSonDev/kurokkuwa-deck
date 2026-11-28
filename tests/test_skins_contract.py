@@ -1,0 +1,182 @@
+"""Contract every skin must satisfy. It runs on every registered skin and variant, so a new skin is checked for free."""
+import os
+import unittest
+
+os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+import pygame
+
+from zettai_ui.fonts import has_glyphs, load_font
+from zettai_ui.metrics import make_metrics
+from zettai_ui.painter import Painter
+from zettai_ui.skin import TYPE_ROLES, contrast_ratio, make_skin, skin_class, skin_keys
+from zettai_ui.views import Columns, FooterView, HeaderView, HelpRow, MenuRow, RowView
+
+SIZES = ((1280, 720, 295), (720, 1280, 295), (800, 480, 160), (1920, 1080, 96), (320, 240, 96))
+LONG = "a-very-long-file-name-" * 8 + "end.tar.gz"
+COMPACT = Columns(compact=True, size=False, date=False, kind=False)
+
+
+def row(i=0, name="photo.jpg", **kw):
+    stem, ext = (name.rsplit(".", 1)[0], "." + name.rsplit(".", 1)[1]) if "." in name else (name, "")
+    return RowView(i, name, stem, ext, "image", False, "3.4 MB", "2026-08-12", "3.4 MB  ·  2026-08-12", **kw)
+
+
+def changed(a, b) -> int:
+    """How many pixels differ visibly between two pixel arrays."""
+    return int((abs(a - b).sum(axis=2) > 40).sum())
+
+
+class SkinContract(unittest.TestCase):
+    def for_each_skin(self, check):
+        """Run `check(skin)` for every registered skin and variant, each as its own sub-test."""
+        for key in skin_keys():
+            for variant in skin_class(key).variants:
+                with self.subTest(skin=key, variant=variant):
+                    check(make_skin(key, variant))
+
+    def painter(self, skin, w=1280, h=720, ppi=295):
+        surface = pygame.Surface((w, h))
+        return Painter(surface, skin, make_metrics(w, h, ppi)), surface
+
+    # --- declaration
+    def test_registry_is_consistent(self):
+        keys = skin_keys()
+        self.assertEqual(len(keys), len(set(keys)))
+        self.assertTrue({"silkscreen", "phosphor", "swiss"} <= set(keys))
+        for k in keys:
+            cls = skin_class(k)
+            self.assertTrue(cls.label.strip())
+            self.assertIn(cls.default_variant, cls.variants)
+
+    def test_unknown_skin_or_variant_falls_back(self):
+        self.assertEqual(make_skin("nope").key, "silkscreen")
+        self.assertEqual(make_skin("swiss", "nope").variant, "light")
+
+    def test_type_roles_and_fonts_are_complete(self):
+        def check(skin):
+            for role in TYPE_ROLES:
+                style = skin.type[role]
+                self.assertIn(style.family, skin.fonts, role)
+                self.assertGreater(style.units, 5)
+        self.for_each_skin(check)
+
+    def test_every_font_has_the_glyphs_the_skin_draws(self):
+        def check(skin):
+            for role, style in skin.type.items():
+                for bold in (False, True):
+                    font = load_font(skin.fonts[style.family], bold, 30)
+                    missing = [c for c in skin.required_glyphs if not has_glyphs(font, c)]
+                    self.assertEqual(missing, [], f"{role} bold={bold} {skin.fonts[style.family]}")
+        self.for_each_skin(check)
+
+    # --- readability
+    def test_contrast(self):
+        def check(skin):
+            p = skin.palette
+            self.assertGreaterEqual(contrast_ratio(p.text, p.bg), 4.5, "text on background")
+            self.assertGreaterEqual(contrast_ratio(p.dim, p.bg), 4.5, "secondary text on background")
+            self.assertGreaterEqual(contrast_ratio(p.accent, p.bg), 3.0, "accent on background")
+            fbg, ffg = skin.focus_colors()
+            self.assertGreaterEqual(contrast_ratio(ffg, fbg), 4.5, "text on the focused item")
+            if not skin.inverse_focus:  # inverse skins draw everything on the focused item in `ffg`
+                self.assertGreaterEqual(contrast_ratio(p.dim, fbg), 4.5, "secondary text on the focused item")
+            if skin.inverse_focus:
+                self.assertGreaterEqual(contrast_ratio(p.on_accent, p.accent), 4.5, "text on accent")
+            sbg, sfg = skin.selected_colors()
+            self.assertGreaterEqual(contrast_ratio(sfg, sbg or p.bg), 4.5, "text on a selected item")
+        self.for_each_skin(check)
+
+    # --- geometry
+    def test_layout_fits_every_size(self):
+        def check(skin):
+            for w, h, ppi in SIZES[:4]:
+                lay = skin.layout(make_metrics(w, h, ppi))
+                self.assertGreater(lay.body.h, lay.row_h, f"{w}x{h}: room for at least one row")
+                self.assertEqual(lay.body.bottom + lay.footer_h, h)
+        self.for_each_skin(check)
+
+    # --- states stay distinguishable (a focus that cannot be seen is a bug)
+    def row_pixels(self, skin, cols=Columns(), **state):
+        p, surface = self.painter(skin)
+        rect = pygame.Rect(0, 200, 1280, skin.layout(p.m).row_h)
+        skin.paint_background(p)
+        skin.paint_row(p, rect, row(**state), cols)
+        return pygame.surfarray.array3d(surface.subsurface(rect)).astype(int)
+
+    def test_focus_and_selection_are_visible_and_different(self):
+        def check(skin):
+            for cols in (Columns(), COMPACT):
+                plain, focus = self.row_pixels(skin, cols), self.row_pixels(skin, cols, focused=True)
+                picked, both = self.row_pixels(skin, cols, selected=True), self.row_pixels(skin, cols, focused=True, selected=True)
+                self.assertGreater(changed(plain, focus), 2000, "focus must be unmistakable")
+                self.assertGreater(changed(plain, picked), 40, "selection must show")
+                self.assertGreater(changed(focus, picked), 2000, "focus and selection must differ")
+                self.assertGreater(changed(focus, both), 20, "selection must still show on the focused row")
+        self.for_each_skin(check)
+
+    def test_long_names_never_reach_the_right_edge(self):
+        def check(skin):
+            for cols in (Columns(), COMPACT):
+                for focused in (False, True):
+                    px = {}
+                    for label, name in (("short", "a.txt"), ("long", LONG)):
+                        p, surface = self.painter(skin)
+                        rect = pygame.Rect(0, 100, 1280, skin.layout(p.m).row_h)
+                        skin.paint_background(p)
+                        skin.paint_row(p, rect, row(name=name, focused=focused), cols)
+                        px[label] = pygame.surfarray.array3d(surface.subsurface(pygame.Rect(1262, 100, 14, rect.h))).tolist()
+                    self.assertEqual(px["short"], px["long"], f"compact={cols.compact} focused={focused}")
+        self.for_each_skin(check)
+
+    def test_layer_rows_show_their_labels(self):
+        """A label that is cut to nothing (a layout bug) must fail: compare with an empty label."""
+        def check(skin):
+            for builder in (lambda t, f: MenuRow(t, "", None, f), lambda t, f: MenuRow(t, "Ctrl+X", True, f),
+                            lambda t, f: HelpRow("action", t, "Ctrl+X", False, f), lambda t, f: HelpRow("header", t)):
+                for focused in (False, True):
+                    px = {}
+                    for text in ("", "Rename the file"):
+                        p, surface = self.painter(skin)
+                        rect = pygame.Rect(0, 100, 700, skin.layer_row_u and p.m.px(skin.layer_row_u))
+                        skin.paint_background(p)
+                        for paint in (skin.paint_menu_row, skin.paint_help_row):
+                            if (paint == skin.paint_menu_row) == isinstance(builder(text, focused), MenuRow):
+                                paint(p, rect, builder(text, focused))
+                        px[text] = pygame.surfarray.array3d(surface.subsurface(rect)).astype(int)
+                    self.assertGreater(changed(px[""], px["Rename the file"]), 100, "the label must be drawn")
+        self.for_each_skin(check)
+
+    # --- everything draws, at every size, with awkward content
+    def test_every_component_draws_at_every_size(self):
+        awkward = ("", "x", "é à ç ñ — …", LONG)
+
+        def check(skin):
+            for w, h, ppi in SIZES:
+                p, _ = self.painter(skin, w, h, ppi)
+                lay = skin.layout(p.m)
+                header = pygame.Rect(0, 0, w, max(1, lay.header_h))
+                tile = pygame.Rect(0, 0, lay.tile, lay.tile)
+                skin.paint_background(p)
+                for text in awkward:
+                    skin.paint_header(p, header, HeaderView(text, text, (text, text), text, True))
+                    skin.paint_header(p, header, HeaderView("Zettai", "14:27", (), text))
+                    skin.paint_footer(p, pygame.Rect(0, h - lay.footer_h, w, lay.footer_h), FooterView("?", text, text, text))
+                    skin.paint_message(p, lay.body, text, text)
+                    for cols in (Columns(), COMPACT, Columns(kind=True)):
+                        skin.paint_row(p, pygame.Rect(0, 0, w, lay.row_h), row(name=text or "x", focused=True, selected=True), cols)
+                    for focused in (True, False):
+                        skin.paint_tile(p, tile, row(name=text or "x", selected=True, focused=focused))
+                    skin.paint_menu_row(p, pygame.Rect(0, 0, w, 40), MenuRow(text, text, True, True))
+                    skin.paint_help_row(p, pygame.Rect(0, 0, w, 40), HelpRow("action", text, text, True, True))
+                    skin.paint_help_row(p, pygame.Rect(0, 0, w, 40), HelpRow("header", text))
+                    skin.paint_banner(p, pygame.Rect(0, 0, w, 40), text, True)
+                if lay.col_head_h:
+                    skin.paint_col_heads(p, pygame.Rect(0, lay.header_h, w, lay.col_head_h), Columns(kind=True))
+                self.assertGreater(skin.paint_panel(p, skin.panel_rect(p.m), LONG).w, 0)
+                skin.paint_scrollbar(p, lay.body, 3, 5, 50)
+                skin.paint_foreground(p)
+        self.for_each_skin(check)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,60 +1,19 @@
-"""Registry of every user action, with its context and default keys.
+"""Actions of the file explorer, added to the common ones (see zettai_core.common_actions).
 
 Screens never read keys: they receive action ids from the `Keymap`. To add a feature, register its action here
 (id, English label, context, default chords); the remap screen and the help overlay pick it up automatically.
-
-Keys the launcher's labwc already uses (see `keymap.RESERVED_CHORDS`) must not be used as defaults.
+Keys the launcher's labwc already uses (`keymap.RESERVED_CHORDS`) must not be used as defaults.
 """
-from dataclasses import dataclass
+from zettai_core.actions import Action, Context, action as _a
+from zettai_core.common_actions import COMMON_ACTIONS, COMMON_CONTEXTS
 
-# context -> parent context. A key is looked up in the active context, then in its parents.
-CONTEXTS: dict[str, str | None] = {
-    "global": None,    # always available: help, quit, actions menu, settings
-    "list": "global",  # anything with a focus moving over items (arrows, pages, cancel)
-    "browser": "list",
-    "menu": "list",
-    "dialog": "list",
-    "help": "list",
-    "keymap": "list",
-    "viewer": "global",
+CONTEXTS: dict[str, Context] = {
+    **COMMON_CONTEXTS,
+    "browser": Context("list", "Files and folders"),
+    "viewer": Context("global", "Viewer"),
 }
 
-
-@dataclass(frozen=True)
-class Action:
-    id: str  # "<group>.<name>", stable: it is the key of the user's keymap file
-    label: str
-    context: str
-    keys: tuple[str, ...] = ()  # default chords (see keymap.normalize_chord)
-
-
-def _a(id_: str, label: str, context: str, *keys: str) -> Action:
-    return Action(id_, label, context, keys)
-
-
-ACTIONS: tuple[Action, ...] = (
-    # --- global
-    _a("app.help", "Show shortcuts", "global", "shift+/", "f1"),
-    _a("app.menu", "Actions menu", "global", "tab"),
-    _a("app.theme", "Next theme", "global", "ctrl+t"),
-    _a("app.scale_up", "Larger interface", "global", "ctrl+=", "ctrl++"),
-    _a("app.scale_down", "Smaller interface", "global", "ctrl+-"),
-    _a("app.keymap", "Customize shortcuts", "global", "ctrl+k"),
-    _a("app.quit", "Quit", "global", "ctrl+q"),
-    # --- moving the focus (every list-like context)
-    _a("nav.up", "Move up", "list", "up"),
-    _a("nav.down", "Move down", "list", "down"),
-    _a("nav.left", "Move left", "list", "left"),
-    _a("nav.right", "Move right", "list", "right"),
-    _a("nav.page_up", "Page up", "list", "pageup"),
-    _a("nav.page_down", "Page down", "list", "pagedown"),
-    _a("nav.first", "First item", "list", "home"),
-    _a("nav.last", "Last item", "list", "end"),
-    _a("nav.cancel", "Back / cancel", "list", "escape"),
-    # --- menus, dialogs, help
-    _a("ui.confirm", "Confirm", "menu", "enter"),
-    _a("ui.confirm_dialog", "Confirm", "dialog", "enter"),
-    _a("ui.confirm_help", "Close", "help", "enter"),
+EXPLORER_ACTIONS: tuple[Action, ...] = (
     # --- browser: moving around
     _a("browser.open", "Open", "browser", "enter"),
     _a("browser.open_with", "Open with…", "browser", "shift+enter"),
@@ -95,10 +54,6 @@ ACTIONS: tuple[Action, ...] = (
     _a("viewer.rotate", "Rotate", "viewer", "r"),
     _a("viewer.info", "Details", "viewer", "i"),
     _a("viewer.fullscreen", "Hide the bars", "viewer", "f"),
-    # --- shortcut customisation screen
-    _a("keymap.rebind", "Change the shortcut", "keymap", "enter"),
-    _a("keymap.add", "Add a shortcut", "keymap", "a"),
-    _a("keymap.clear", "Remove the shortcut", "keymap", "delete"),
-    _a("keymap.reset", "Restore the default", "keymap", "r"),
-    _a("keymap.reset_all", "Restore all defaults", "keymap", "ctrl+shift+r"),
 )
+
+ACTIONS: tuple[Action, ...] = COMMON_ACTIONS + EXPLORER_ACTIONS

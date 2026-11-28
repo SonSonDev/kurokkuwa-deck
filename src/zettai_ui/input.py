@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pygame
 
-from ..keymap import normalize_chord
+from zettai_core.keymap import normalize_chord
 
 _MODIFIER_KEYS = {pygame.K_LSHIFT, pygame.K_RSHIFT, pygame.K_LCTRL, pygame.K_RCTRL, pygame.K_LALT, pygame.K_RALT,
                   pygame.K_LMETA, pygame.K_RMETA, pygame.K_LSUPER, pygame.K_RSUPER, pygame.K_MODE, pygame.K_CAPSLOCK,

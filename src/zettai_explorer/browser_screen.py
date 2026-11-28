@@ -1,0 +1,64 @@
+"""Turn a BrowserState into view models and draw the whole browser screen through the skin."""
+from __future__ import annotations
+
+import os
+
+import pygame
+
+from zettai_core.formatting import format_date, format_size
+from zettai_core.status import status_text
+from zettai_ui.itemview import columns_for, draw_items, viewport_for
+from zettai_ui.metrics import Viewport
+from zettai_ui.painter import Painter
+from zettai_ui.views import FooterView, HeaderView, RowView
+
+from .browser import BrowserState
+from .listing import Entry
+
+
+def crumbs_of(path: str) -> tuple[str, ...]:
+    """('~', 'Images', 'Holidays'): the path from the home folder when inside it, else from the root."""
+    home = os.path.expanduser("~")
+    if path == home or path.startswith(home + os.sep):
+        rel = os.path.relpath(path, home)
+        return ("~",) + (() if rel == "." else tuple(rel.split(os.sep)))
+    parts = tuple(p for p in path.split(os.sep) if p)
+    return parts or ("/",)
+
+
+def row_view(i: int, e: Entry, focused: bool, selected: bool) -> RowView:
+    stem, ext = os.path.splitext(e.name) if not e.is_dir else (e.name, "")
+    size = "" if e.is_dir else format_size(e.size)
+    date = format_date(e.mtime, short=True)
+    meta = "Folder" if e.is_dir else f"{size}  ·  {date}"
+    return RowView(i, e.name, stem or e.name, ext if stem else "", e.kind, e.is_dir, size, date, meta, focused, selected)
+
+
+def viewport(p_skin, metrics, st: BrowserState) -> Viewport:
+    return viewport_for(p_skin, metrics, st.view)
+
+
+def draw_browser(p: Painter, st: BrowserState, vp: Viewport, *, hint_key: str, toast: str) -> None:
+    skin, m = p.skin, p.m
+    lay = skin.layout(m, col_heads=st.view == "list")
+    skin.paint_background(p)
+    n_sel = len(st.selected)
+    meta = f"{len(st.entries)} items" + (f"  ·  {n_sel} selected" if n_sel else "")
+    skin.paint_header(p, pygame.Rect(0, 0, m.width, lay.header_h),
+                      HeaderView("Zettai · Files", status_text(), crumbs_of(st.path), meta, highlight=bool(n_sel)))
+    if lay.col_head_h:
+        skin.paint_col_heads(p, pygame.Rect(0, lay.header_h, m.width, lay.col_head_h), columns_for(m))
+    if st.error:
+        skin.paint_message(p, lay.body, "Cannot show this folder", st.error)
+    elif not st.entries:
+        skin.paint_message(p, lay.body, "This folder is empty", "")
+    else:
+        per_row = vp.columns if st.view == "grid" else 1
+        first = st.top * per_row
+        last = min(len(st.entries), first + vp.rows * per_row)
+        views = [row_view(i, st.entries[i], i == st.cursor, st.entries[i].path in st.selected) for i in range(first, last)]
+        draw_items(p, views, vp, st.view, st.top, len(st.entries))
+    arrow = "↓" if st.sort.reverse else "↑"
+    status = f"sort: {st.sort.key.value} {arrow}" + ("  ·  hidden shown" if st.show_hidden else "")
+    skin.paint_footer(p, pygame.Rect(0, m.height - lay.footer_h, m.width, lay.footer_h),
+                      FooterView(hint_key, "shortcuts", status, toast))

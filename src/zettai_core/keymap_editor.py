@@ -9,11 +9,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from .actions import CONTEXTS, Action
+from .actions import Action
 from .keymap import ConflictError, Keymap, ReservedChordError, format_chord
-
-GROUP_LABELS = {"global": "Application", "list": "Moving around", "browser": "Files and folders",
-                "menu": "Menus", "dialog": "Dialogs", "help": "Help", "keymap": "Shortcut editor", "viewer": "Viewer"}
 
 
 @dataclass
@@ -27,7 +24,7 @@ class KeymapEditor:
     def __init__(self, keymap: Keymap, save: Callable[[Keymap], None]):
         self.keymap = keymap
         self._save = save
-        order = {c: i for i, c in enumerate(CONTEXTS)}
+        order = {c: i for i, c in enumerate(keymap.contexts)}
         index = {a: i for i, a in enumerate(keymap.actions)}
         self.actions: list[Action] = sorted(keymap.actions.values(), key=lambda a: (order[a.context], index[a.id]))
         self.cursor = 0
@@ -35,6 +32,9 @@ class KeymapEditor:
         self.message = ""
         self._adding = False
         self._pending: _Pending | None = None
+
+    def group_label(self, context: str) -> str:
+        return self.keymap.contexts[context].label
 
     @property
     def current(self) -> Action:

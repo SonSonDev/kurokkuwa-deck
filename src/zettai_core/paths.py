@@ -1,0 +1,21 @@
+"""Where configuration lives. `ZETTAI_CONFIG_ROOT` moves everything (tests, trials)."""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+
+def shared_config_dir() -> Path:
+    """Settings shared by all Zettai apps (appearance): `$ZETTAI_CONFIG_ROOT/zettai` or `~/.config/zettai`."""
+    return _root() / "zettai"
+
+
+def app_config_dir(app_name: str) -> Path:
+    """Settings of one app: `~/.config/<app_name>`."""
+    return _root() / app_name
+
+
+def _root() -> Path:
+    if os.environ.get("ZETTAI_CONFIG_ROOT"):
+        return Path(os.environ["ZETTAI_CONFIG_ROOT"])
+    return Path(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"))

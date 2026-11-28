@@ -1,7 +1,7 @@
-"""The application: window, event loop, and the routing chord → action → screen.
+"""The application: window, event loop, and the routing chord → action → layer or screen.
 
-No screen reads keys: this module turns a key press into a chord, asks the Keymap which action the active context maps
-it to, and hands the action to the open layer or to the browser.
+No screen reads keys and none draws pixels: a key press becomes a chord, the Keymap says which action the active
+context maps it to, and the action goes to the open layer or to the browser. Drawing goes through the current skin.
 """
 from __future__ import annotations
 
@@ -11,53 +11,74 @@ from pathlib import Path
 
 import pygame
 
-from .actions import ACTIONS
-from .browser import HANDLED_ACTIONS, BrowserState, OpenFile, Viewport
-from .keymap import Keymap, format_chord, load_keymap
-from .keymap_editor import KeymapEditor
-from .listing import SortKey, SortSpec
-from .settings import Settings, config_dir, load_settings
-from .ui.browser_view import draw_browser, viewport_for
-from .ui.display import detect_ppi
-from .ui.draw import Painter
-from .ui.input import chord_from_event
-from .ui.metrics import make_metrics
-from .ui.overlays import CLOSE, HelpOverlay, KeymapOverlay, MenuItem, MenuOverlay
-from .ui.theme import get_theme, next_theme
+from zettai_core.appearance import Appearance, load_appearance
+from zettai_core.keymap import Keymap, format_chord, load_keymap
+from zettai_core.keymap_editor import KeymapEditor
+from zettai_core.paths import app_config_dir, shared_config_dir
+from zettai_ui.display import detect_ppi
+from zettai_ui.input import chord_from_event
+from zettai_ui.itemview import viewport_for
+from zettai_ui.layers import CLOSE, HelpLayer, KeymapLayer, MenuItem, MenuLayer
+from zettai_ui.metrics import Viewport, make_metrics
+from zettai_ui.painter import Painter
+from zettai_ui.skin import make_skin, next_variant, skin_class, skin_keys
+from zettai_ui import skins
 
-APP_ID = "zettai-explorer-pi"
+from .actions import ACTIONS, CONTEXTS
+from .browser import HANDLED_ACTIONS, BrowserState, OpenFile
+from .browser_screen import draw_browser
+from .listing import SortKey, SortSpec
+from .settings import load_settings
+
+APP_NAME = "zettai-explorer-pi"
 TOAST_SECONDS = 3.5
 SCALE_STEP = 0.1
 
 
 class App:
-    def __init__(self, screen: pygame.Surface, *, start_dir: str, cfg_dir: Path | None = None, ppi: float | None = None,
-                 use_default_keys: bool = False):
+    def __init__(self, screen: pygame.Surface, *, start_dir: str, cfg_dir: Path | None = None,
+                 shared_dir: Path | None = None, ppi: float | None = None, use_default_keys: bool = False):
         self.screen = screen
-        self.cfg_dir = cfg_dir or config_dir()
+        self.cfg_dir = cfg_dir or app_config_dir(APP_NAME)
+        self.shared_dir = shared_dir or shared_config_dir()
         self.ppi = ppi if ppi else detect_ppi()
         self.settings = load_settings(self.cfg_dir / "settings.json")
+        self.appearance: Appearance = load_appearance(self.shared_dir / "appearance.json")
         self.keymap_path = self.cfg_dir / "keymap.json"
-        self.keymap = Keymap(ACTIONS) if use_default_keys else load_keymap(ACTIONS, self.keymap_path)
         self.use_default_keys = use_default_keys
+        self.keymap = Keymap(ACTIONS, CONTEXTS) if use_default_keys else load_keymap(ACTIONS, CONTEXTS, self.keymap_path)
         s = self.settings
         self.browser = BrowserState(start_dir, view=s.view, show_hidden=s.show_hidden,
                                     sort=SortSpec(SortKey(s.sort_key), s.sort_reverse, s.dirs_first))
-        self.overlays: list = []
+        self.layers: list = []
         self.running = True
         self.dirty = True
         self._toast, self._toast_until = "", 0.0
-        for problem in (*self.settings.problems, *self.keymap.problems):
+        for problem in (*self.settings.problems, *self.appearance.problems, *self.keymap.problems, *skins.CUSTOM_PROBLEMS):
             self.toast(problem)
-        self._rebuild_metrics()
+        self._apply_appearance()
 
-    # --- state helpers
-    def _rebuild_metrics(self) -> None:
+    # --- appearance
+    def _apply_appearance(self) -> None:
+        a = self.appearance
+        self.skin = make_skin(a.skin, a.variant)
         w, h = self.screen.get_size()
-        self.metrics = make_metrics(w, h, self.ppi, self.settings.ui_scale)
-        self.theme = get_theme(self.settings.theme)
+        self.metrics = make_metrics(w, h, self.ppi, a.ui_scale)
         self.dirty = True
 
+    def _save_appearance(self) -> None:
+        try:
+            self.appearance.save(self.shared_dir / "appearance.json")
+        except OSError as exc:
+            self.toast(f"Could not save the appearance: {exc}")
+
+    def _set_look(self, skin_key: str, variant: str) -> None:
+        self.appearance.skin, self.appearance.variant = skin_key, variant
+        self._apply_appearance()
+        self._save_appearance()
+        self.toast(f"{self.skin.label} · {self.skin.variant}")
+
+    # --- helpers
     def toast(self, text: str) -> None:
         self._toast, self._toast_until, self.dirty = text, time.monotonic() + TOAST_SECONDS, True
 
@@ -80,17 +101,17 @@ class App:
 
     @property
     def context(self) -> str:
-        return self.overlays[-1].context if self.overlays else "browser"
+        return self.layers[-1].context if self.layers else "browser"
 
     def viewport(self) -> Viewport:
-        return viewport_for(self.metrics, self.theme, self.browser.view)
+        return viewport_for(self.skin, self.metrics, self.browser.view)
 
     # --- events
     def handle_event(self, ev: pygame.event.Event) -> None:
         if ev.type == pygame.QUIT:
             self.running = False
         elif ev.type in (pygame.VIDEORESIZE, pygame.WINDOWRESIZED, pygame.WINDOWSIZECHANGED):
-            self._rebuild_metrics()
+            self._apply_appearance()
         elif ev.type == pygame.MOUSEWHEEL and ev.y:  # trackball wheel moves the focus
             self.run_action("nav.up" if ev.y > 0 else "nav.down")
         elif ev.type == pygame.KEYDOWN:
@@ -100,7 +121,7 @@ class App:
 
     def on_chord(self, chord: str) -> None:
         self.dirty = True
-        top = self.overlays[-1] if self.overlays else None
+        top = self.layers[-1] if self.layers else None
         if top is not None and top.wants_raw_keys:
             top.raw_chord(chord)
             return
@@ -110,38 +131,37 @@ class App:
 
     def run_action(self, action: str) -> None:
         self.dirty = True
-        top = self.overlays[-1] if self.overlays else None
+        top = self.layers[-1] if self.layers else None
         if action == "app.quit":
             self.running = False
         elif action == "app.help":
-            if isinstance(top, HelpOverlay):
-                self.overlays.pop()
+            if isinstance(top, HelpLayer):
+                self.layers.pop()
             else:
-                self.overlays.append(HelpOverlay(self.keymap, self.context))
+                self.layers.append(HelpLayer(self.keymap, self.context))
         elif action == "app.menu":
             self._toggle_actions_menu()
+        elif action == "app.look":
+            if not (isinstance(top, MenuLayer) and top.title == "Appearance"):
+                self.layers.append(self._look_menu())
         elif action == "app.keymap":
-            if not isinstance(top, KeymapOverlay):
-                self.overlays.append(KeymapOverlay(KeymapEditor(self.keymap, self._save_keymap)))
+            if not isinstance(top, KeymapLayer):
+                self.layers.append(KeymapLayer(KeymapEditor(self.keymap, self._save_keymap)))
         elif action == "app.theme":
-            self.settings.theme = next_theme(self.settings.theme)
-            self._rebuild_metrics()
-            self._save_settings()
-            self.toast(f"Theme: {self.theme.label}")
+            self._set_look(self.skin.key, next_variant(self.skin))
         elif action in ("app.scale_up", "app.scale_down"):
             step = SCALE_STEP if action == "app.scale_up" else -SCALE_STEP
-            self.settings.ui_scale = round(min(2.0, max(0.6, self.settings.ui_scale + step)), 2)
-            self._rebuild_metrics()
-            self._save_settings()
-            self.toast(f"Interface size: {round(self.settings.ui_scale * 100)} %")
+            self.appearance.ui_scale = round(min(2.0, max(0.6, self.appearance.ui_scale + step)), 2)
+            self._apply_appearance()
+            self._save_appearance()
+            self.toast(f"Interface size: {round(self.appearance.ui_scale * 100)} %")
         elif top is not None:
             if top.handle(action) == CLOSE:
-                self.overlays.remove(top)
-                after = getattr(top, "after_close", None)
-                if after:
-                    after()
+                self.layers.remove(top)
+                if getattr(top, "after_close", None):
+                    top.after_close()
         elif action == "browser.sort":
-            self.overlays.append(self._sort_menu())
+            self.layers.append(self._sort_menu())
         elif action in HANDLED_ACTIONS:
             effect = self.browser.handle(action, self.viewport())
             if isinstance(effect, OpenFile):
@@ -156,8 +176,8 @@ class App:
 
     # --- layers
     def _toggle_actions_menu(self) -> None:
-        if self.overlays and isinstance(self.overlays[-1], MenuOverlay):
-            self.overlays.pop()
+        if self.layers and isinstance(self.layers[-1], MenuLayer):
+            self.layers.pop()
             return
         items = []
         for action in self.keymap.actions.values():
@@ -165,18 +185,26 @@ class App:
                 keys = self.keymap.keys_for(action.id)
                 items.append(MenuItem(action.label, format_chord(keys[0]) if keys else "",
                                       run=lambda a=action.id: self.run_action(a)))
+        items.append(MenuItem("Appearance…", run=lambda: self.run_action("app.look")))
         items.append(MenuItem("Customize shortcuts…", run=lambda: self.run_action("app.keymap")))
-        items.append(MenuItem("Next theme", run=lambda: self.run_action("app.theme")))
-        self.overlays.append(MenuOverlay("Actions", items))
+        self.layers.append(MenuLayer("Actions", items))
 
-    def _sort_menu(self) -> MenuOverlay:
+    def _look_menu(self) -> MenuLayer:
+        items, current = [], 0
+        for key in skin_keys():
+            cls = skin_class(key)
+            for variant in cls.variants:
+                on = key == self.skin.key and variant == self.skin.variant
+                current = len(items) if on else current
+                items.append(MenuItem(f"{cls.label} · {variant}", checked=on, run=lambda k=key, v=variant: self._set_look(k, v)))
+        return MenuLayer("Appearance", items, cursor=current)
+
+    def _sort_menu(self) -> MenuLayer:
         b = self.browser
-        items = [MenuItem(k.value.capitalize(), checked=b.sort.key is k, run=lambda k=k: self._set_sort(key=k))
-                 for k in SortKey]
+        items = [MenuItem(k.value.capitalize(), checked=b.sort.key is k, run=lambda k=k: self._set_sort(key=k)) for k in SortKey]
         items.append(MenuItem("Reverse order", checked=b.sort.reverse, run=lambda: self._set_sort(reverse=not b.sort.reverse)))
-        items.append(MenuItem("Folders first", checked=b.sort.dirs_first,
-                              run=lambda: self._set_sort(dirs_first=not b.sort.dirs_first)))
-        return MenuOverlay("Sort by", items)
+        items.append(MenuItem("Folders first", checked=b.sort.dirs_first, run=lambda: self._set_sort(dirs_first=not b.sort.dirs_first)))
+        return MenuLayer("Sort by", items)
 
     def _set_sort(self, **kw) -> None:
         self.browser.set_sort(**kw)
@@ -186,15 +214,14 @@ class App:
     def draw(self) -> None:
         if self._toast and time.monotonic() > self._toast_until:
             self._toast = ""
-        p = Painter(self.screen, self.theme, self.metrics)
-        self.screen.fill(self.theme.bg)
+        p = Painter(self.screen, self.skin, self.metrics)
         vp = self.viewport()
         self.browser.follow(vp)
         keys = self.keymap.keys_for("app.help")
-        hint = f"{format_chord(keys[0])}  shortcuts" if keys else "no key for the shortcut list: see Actions"
-        draw_browser(p, self.browser, vp, shortcut_hint=hint, toast=self._toast)
-        for layer in self.overlays:
+        draw_browser(p, self.browser, vp, hint_key=format_chord(keys[0]) if keys else "–", toast=self._toast)
+        for layer in self.layers:
             layer.draw(p)
+        self.skin.paint_foreground(p)
         self.dirty = False
 
     # --- loop
@@ -214,8 +241,8 @@ class App:
 
 def open_window(size: tuple[int, int] | None) -> pygame.Surface:
     os.environ.setdefault("SDL_VIDEODRIVER", "wayland,x11")
-    os.environ.setdefault("SDL_VIDEO_WAYLAND_WMCLASS", APP_ID)
-    os.environ.setdefault("SDL_VIDEO_X11_WMCLASS", APP_ID)
+    os.environ.setdefault("SDL_VIDEO_WAYLAND_WMCLASS", APP_NAME)
+    os.environ.setdefault("SDL_VIDEO_X11_WMCLASS", APP_NAME)
     pygame.display.init()
     pygame.font.init()
     pygame.display.set_caption("Zettai Explorer")
