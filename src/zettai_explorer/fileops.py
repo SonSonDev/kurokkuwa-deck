@@ -67,6 +67,7 @@ class Progress:
     done_files: int = 0
     current: str = ""
     phase: str = "scanning"  # scanning, copying, verifying, removing
+    percent: float | None = None   # 0..1 when the work knows its progress as a share (a video being made), else None
 
 
 @dataclass

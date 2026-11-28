@@ -104,6 +104,18 @@ REGISTRY.add(S(_G + "cache_size", "number", N_("Cache size limit"),
                N_("The oldest thumbnails are deleted when the cache grows beyond this."), 200,
                minimum=50, maximum=2000, step=50, unit=N_("MB"), advanced=True))
 
+REGISTRY.group(Group("video", N_("Video"), N_("Making a changed copy of a video (trim, sound, size, speed, GIF); needs ffmpeg."), order=21))
+
+_Vd = "video."
+REGISTRY.add(S(_Vd + "trim", "choice", N_("Trimming"),
+               N_("How a video is cut when nothing else about it changes."), "fast", (
+                   C("fast", N_("Fast"), N_("Copies the picture: instant, but cuts at the nearest keyframe.")),
+                   C("precise", N_("Exact"), N_("Re-encodes so the cut is exact; slow on the Pi.")))))
+REGISTRY.add(S(_Vd + "encoder", "choice", N_("Video encoder"),
+               N_("What makes the new video when it is re-encoded."), "software", (
+                   C("software", N_("Software"), N_("Works everywhere, looks best, but is slow on the Pi.")),
+                   C("hardware", N_("Pi hardware"), N_("Much faster, a little coarser; needs the Pi's encoder.")))))
+
 REGISTRY.group(Group("organisation", N_("Organisation"), N_("Favourites, tags and the search for duplicate files."), order=18))
 
 _O = "organisation."

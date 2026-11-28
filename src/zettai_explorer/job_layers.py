@@ -38,11 +38,11 @@ class JobLayer:
         skin, m = p.skin, p.m
         content, row_h = _dialog_frame(p, self.title, 3)
         prog = self.job.progress
-        fraction = prog.done_bytes / prog.total_bytes if prog.total_bytes else (prog.done_files / prog.total_files if prog.total_files else 0)
+        fraction = prog.percent if prog.percent is not None else prog.done_bytes / prog.total_bytes if prog.total_bytes else (prog.done_files / prog.total_files if prog.total_files else 0)
         bar = pygame.Rect(content.x + m.px(skin.margin_u), content.y + row_h // 2, content.w - 2 * m.px(skin.margin_u), max(4, m.px(5)))
         p.fill(bar, skin.palette.line)
         p.fill(pygame.Rect(bar.x, bar.y, max(1, int(bar.w * min(1.0, fraction))), bar.h), skin.palette.accent)
-        counts = tr("{done} of {total} items", done=prog.done_files, total=prog.total_files) if prog.total_files else tr_var(_PHASES.get(prog.phase, _PHASES["copying"]))
+        counts = f"{round(prog.percent * 100)} %" if prog.percent is not None else tr("{done} of {total} items", done=prog.done_files, total=prog.total_files) if prog.total_files else tr_var(_PHASES.get(prog.phase, _PHASES["copying"]))
         if prog.total_bytes:
             counts += "  ·  " + tr("{done} of {total}", done=format_size(prog.done_bytes), total=format_size(prog.total_bytes))
         skin.paint_banner(p, pygame.Rect(content.x, bar.bottom + m.px(4), content.w, row_h), prog.current or tr_var(_PHASES.get(prog.phase, _PHASES["copying"])), True)

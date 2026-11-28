@@ -16,6 +16,8 @@ from zettai_ui.views import MenuRow
 
 from . import opener, places as places_mod
 from .archives import archive_kind
+from . import videoedit
+from .video_editor import VideoEditorLayer, VideoServices
 from .image_editor import EditorServices, ImageEditorLayer
 from .gallery_layer import GalleryLayer, GalleryServices
 from .trash_screen import trash_layer
@@ -73,6 +75,7 @@ class NavController:
         self.trash, self.store, self.on_change = trash, store, on_change
         self.include_hidden = include_hidden
         self.runner = None   # how to run the eject commands (tests pass a fake)
+        self.video_services: Callable[[], VideoServices] | None = None
         self.editor_services: Callable[[], EditorServices] | None = None
         self.archives = None                    # the archive controller (the application sets it)
         self.gallery_services: Callable[[], GalleryServices] | None = None   # the application builds what the picture wall needs
@@ -159,8 +162,18 @@ class NavController:
             return
         if cur.kind == "image":
             self.edit_image(cur.path)
+        elif cur.kind == "video":
+            self.edit_video(cur.path)
         else:
             self._edit(cur.path)
+
+    def edit_video(self, path: str) -> None:
+        if self.video_services is None:
+            return
+        if not videoedit.tools_available():
+            self.notify(tr("ffmpeg is not installed"))
+            return
+        self.host.push(VideoEditorLayer(path, self.video_services()))
 
     def edit_image(self, path: str) -> None:
         if self.editor_services is None:
