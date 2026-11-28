@@ -65,6 +65,13 @@ Ctrl+G shows every picture in the folder and below as a wall of thumbnails, newe
 ## Archives (`done`)
 Enter on a zip, tar (gz, bz2, xz) or 7z file opens it like a folder you cannot change; every layout works, and Enter on a file inside unpacks a temporary copy and opens it. **Ctrl+E** extracts an archive next to itself into a new folder named after it, or, from inside, the selected items. Password-protected archives are reported, not guessed; archives that look like decompression bombs or try to write outside their folder are refused. Settings: whether Enter looks inside or uses another program, and the largest size an archive may unpack to.
 
+## S — Silent Fill client (`zettai_silentfill`, `done` for the first version)
+- First run asks for the server address (a full address with the secret path is accepted: only the origin is kept), then the passphrase (masked). The session token is kept between runs; when it ends, the passphrase is asked again. Wrong passphrase and lockout delays are reported.
+- List (newest first, pinned marked `*`) with a preview pane on wide windows (Settings → Silent Fill → Layout): texts in full, links with their site, files with type/size/dates, picture thumbnails and the first lines of text files, fetched after a short pause and cached.
+- Enter copies a text or a link (clipboard through `xclip`) and downloads a file into `~/Downloads`; `Ctrl+O` opens a link in the browser; `Ctrl+N` / `Ctrl+V` add a text, a link or the clipboard; `Delete` deletes after asking; `Ctrl+F` searches on the server; `[` / `]` change the filter (all, files, texts, links, pinned); `Ctrl+G` filters by tag; `F5` refreshes; `Ctrl+Shift+Q` signs out. `?` lists every shortcut; everything is remappable.
+- Settings: layout, refresh period (never / 30 s / 1 min / 5 min), ask before deleting, picture previews.
+- Not yet: uploading files, sharing links, editing tags, pinning, live sync, full-size picture viewer, French texts.
+
 ## L — Launcher (`zettai_launcher`, `done`, replaces the single-file launcher)
 - Same job as before: the home screen of the labwc session; apps start in their own process group, stay in the background (limit 2/3/4/6/8, default 4; the least recent is closed), are followed through `wlrctl`; Ctrl+O (compositor) returns home; launcher-kill and launcher-home keep working (`launcher-running.json`, `launcher-main.pid`, USR1).
 - Built on the toolkit: shared skin and size (same files as every Zettai app), remappable keys (`~/.config/zettai-launcher/keymap.json`), contextual help (`?`), Appearance menu (Ctrl+T), skin-specific home layouts (matrix / menu / clock panel + big type).

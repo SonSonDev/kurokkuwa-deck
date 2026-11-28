@@ -50,6 +50,10 @@ src/
     operations.py job_layers.py   the file actions (clipboard, paste, rename, trash…) and the progress / name-clash / report layers
     browser_screen.py     BrowserState -> view models -> skin
     app.py                window, event loop, routing chord -> action -> layer or screen
+  zettai_silentfill/      client of the Silent Fill drive (a web service on the owner's Pi), the third app on the toolkit
+    client.py             HTTP client on `urllib` (cookie session, items, tags, download that never overwrites or escapes its folder)   (pure)
+    connection.py state.py rows.py system.py worker.py actions.py   saved address + session token (0600), list state (filter, cursor, paging), items → row/preview view models, clipboard/browser helpers, network worker thread, actions   (pure)
+    screen.py prompts.py app.py   panes and drawing through the skin, the masked passphrase dialog, window + loop + routing chord → action → layer or screen
 tests/                    unittest; test_skins_contract.py checks every skin; test_app.py drives the app headless
 tools/shots.py shots_launcher.py   screenshots of every skin and variant at four window sizes (explorer, launcher)
 tools/i18n.py             extract strings, keep the catalogs in sync, list what is untranslated

@@ -23,8 +23,10 @@ class ImageViewerLayer:
     context = "viewer"
     wants_raw_keys = False
 
-    def __init__(self, source: PageSource, index: int, settings: Callable[[str], object], *, loader: PageLoader | None = None):
+    def __init__(self, source: PageSource, index: int, settings: Callable[[str], object], *, loader: PageLoader | None = None,
+                 on_edit: Callable[[str], None] | None = None):
         self.source, self.index, self.get = source, index, settings
+        self.on_edit = on_edit
         self.loader = loader or PageLoader(source, capacity=2 * int(settings("viewer.preload")) + 1)
         self.state = ViewState()
         self.show_info = False
@@ -146,6 +148,9 @@ class ImageViewerLayer:
             self.state.set_mode("actual")
         elif action == "viewer.rotate":
             self.state.rotate()
+        elif action == "viewer.edit":
+            if self.on_edit and not self.source.pages_of_one_file:
+                self.on_edit(str(self.source.paths[self.index]))
         elif action == "viewer.info":
             self.show_info = not self.show_info
         elif action == "viewer.fullscreen":
@@ -181,7 +186,7 @@ class ImageViewerLayer:
                                    tuple((tr_var(k), v) for k, v in page.info))
 
     def _hint(self) -> str:
-        return tr("Arrows move · +/- zoom · 0 whole · W width · 1 actual size · R rotate · I details · Esc closes")
+        return tr("Arrows move · +/- zoom · 0 whole · W width · 1 actual size · R rotate · E edit · I details · Esc closes")
 
     def _draw_page(self, p: Painter, page: Loaded, view: pygame.Rect) -> None:
         iw, ih, vw, vh, enlarge = self._geometry()

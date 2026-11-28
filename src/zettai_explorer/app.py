@@ -38,6 +38,7 @@ from . import archive_actions, navigation, organisation
 from .library import Library, LibraryTooNew
 from .archive_actions import ArchiveController
 from .gallery_layer import GalleryServices
+from .image_editor import EditorServices
 from .navigation import NavController
 from .navigation import complete_path
 from .thumbs import ThumbCache, ThumbWorker
@@ -95,6 +96,7 @@ class App:
         self._thumb_cache: ThumbCache | None = None
         self._thumb_worker: ThumbWorker | None = None
         self.nav.gallery_services = self._gallery_services
+        self.nav.editor_services = self._editor_services
         self.arch = ArchiveController(lambda: self.browser, self.files, self.settings_store, self, self.toast, self.cache_dir,
                                       lambda: [b.reload() for b in self.browsers])
         self.nav.archives = self.arch
@@ -167,6 +169,15 @@ class App:
         if self._thumb_worker is None:
             self._thumb_worker = ThumbWorker(self.thumbs_cache())
         return self._thumb_worker
+
+    def _editor_services(self) -> EditorServices:
+        def saved(path) -> None:
+            for b in self.browsers:
+                b.reload()
+            if self.browser.site is None and self.browser.results is None and Path(self.browser.path) == path.parent:
+                self.browser.focus_name(path.name)
+
+        return EditorServices(self.toast, self, self.files.run_job, saved)
 
     def _gallery_services(self) -> GalleryServices:
         return GalleryServices(self.settings_store.get, self.settings_store.set, self.toast, self, self.thumb_worker(),

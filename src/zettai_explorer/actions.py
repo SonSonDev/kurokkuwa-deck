@@ -16,6 +16,7 @@ CONTEXTS: dict[str, Context] = {
     "trash": Context("list", "Trash"),
     "dupes": Context("list", "Duplicates"),
     "gallery": Context("list", "Picture wall"),
+    "editor": Context("list", "Picture editor"),
 }
 
 EXPLORER_ACTIONS: tuple[Action, ...] = (
@@ -108,6 +109,15 @@ EXPLORER_ACTIONS: tuple[Action, ...] = (
     _a("viewer.rotate", "Rotate", "viewer", "r"),
     _a("viewer.info", "Details", "viewer", "i"),
     _a("viewer.fullscreen", "Hide the bars", "viewer", "f"),
+    _a("viewer.edit", "Edit this picture", "viewer", "e"),
+    # --- picture editor
+    _a("editor.apply", "Apply", "editor", "enter"),
+    _a("editor.undo", "Undo", "editor", "ctrl+z"),
+    _a("editor.redo", "Redo", "editor", "ctrl+y"),
+    _a("editor.save", "Save a copy", "editor", "ctrl+s"),
+    _a("editor.more", "Larger", "editor", "=", "+"),
+    _a("editor.less", "Smaller", "editor", "-"),
+    _a("editor.cycle", "Change the shape or the way it hides", "editor", "a"),
     # --- reader (text and Markdown)
     _a("reader.close", "Close", "reader", "backspace"),
     _a("reader.wrap", "Wrap long lines", "reader", "w"),

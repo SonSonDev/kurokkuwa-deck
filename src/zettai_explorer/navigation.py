@@ -16,6 +16,7 @@ from zettai_ui.views import MenuRow
 
 from . import opener, places as places_mod
 from .archives import archive_kind
+from .image_editor import EditorServices, ImageEditorLayer
 from .gallery_layer import GalleryLayer, GalleryServices
 from .trash_screen import trash_layer
 from .text_editor import TextEditorLayer, can_edit
@@ -72,6 +73,7 @@ class NavController:
         self.trash, self.store, self.on_change = trash, store, on_change
         self.include_hidden = include_hidden
         self.runner = None   # how to run the eject commands (tests pass a fake)
+        self.editor_services: Callable[[], EditorServices] | None = None
         self.archives = None                    # the archive controller (the application sets it)
         self.gallery_services: Callable[[], GalleryServices] | None = None   # the application builds what the picture wall needs
         self.run_other: Callable[[str], bool] = lambda action: False   # the application sets it: lets a place run an action of another controller
@@ -152,10 +154,18 @@ class NavController:
 
     def _edit_current(self) -> None:
         cur = self.browser.current
-        if cur is None or cur.is_dir:
-            self.notify(tr("Choose a text file to edit"))
+        if cur is None or cur.is_dir or self.browser.site is not None:
+            self.notify(tr("Choose a file to edit"))
             return
-        self._edit(cur.path)
+        if cur.kind == "image":
+            self.edit_image(cur.path)
+        else:
+            self._edit(cur.path)
+
+    def edit_image(self, path: str) -> None:
+        if self.editor_services is None:
+            return
+        self.host.push(ImageEditorLayer(path, self.editor_services()))
 
     def _gallery(self) -> None:
         if self.gallery_services is None:
@@ -207,7 +217,7 @@ class NavController:
             self.archives.open_archive(effect.entry.path)
             return
         if self.store is not None:
-            layer = viewer_for(effect.entry, self.browser.entries if entries is None else entries, self.store.get, self._edit)
+            layer = viewer_for(effect.entry, self.browser.entries if entries is None else entries, self.store.get, self._edit, self.edit_image)
             if layer is not None:
                 self.host.push(layer)
                 return

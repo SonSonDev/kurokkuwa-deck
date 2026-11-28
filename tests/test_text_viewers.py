@@ -241,7 +241,7 @@ class EditorTests(TextCase):
         self.assertIn("not a text file", self.app._toast)
         self.app.browser.focus_name("alpha")
         self.press("f4")
-        self.assertIn("Choose a text file", self.app._toast)
+        self.assertIn("Choose a file", self.app._toast)
         self.app.browser.focus_name("long.txt")
         self.press("f4")
         self.assertIsInstance(self.app.layers[-1], TextEditorLayer)

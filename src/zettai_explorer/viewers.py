@@ -9,7 +9,7 @@ from .text_viewer import TextViewerLayer
 from .viewing import FolderSource, PdfSource, pictures_of
 
 
-def viewer_for(entry, entries, settings, on_edit=None):
+def viewer_for(entry, entries, settings, on_edit=None, on_edit_image=None):
     """A layer for `entry` (an Entry) or None. `entries` is what the list shows (the pictures around it become the slideshow)."""
     if not settings("viewer.builtin"):
         return None
@@ -18,7 +18,7 @@ def viewer_for(entry, entries, settings, on_edit=None):
         paths, index = pictures_of(entries, entry.path)
         if not paths:
             paths, index = [Path(entry.path)], 0
-        return ImageViewerLayer(FolderSource(paths), index, settings)
+        return ImageViewerLayer(FolderSource(paths), index, settings, on_edit=on_edit_image)
     if kind in ("text", "markdown"):
         return TextViewerLayer(entry.path, settings, markdown=kind == "markdown", on_edit=on_edit)
     if kind == "pdf":

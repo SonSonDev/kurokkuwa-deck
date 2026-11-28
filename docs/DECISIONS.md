@@ -1,5 +1,12 @@
 # Decisions (newest first)
 
+## 2026-11-28 — Silent Fill client: native, in this repository, standard-library HTTP
+- Choice: the owner's online drive (Silent Fill, a Node service) is reached from the uConsole by a native app, `zettai_silentfill`, in this repository, because the web app is poor on a 5-inch screen with no touch. It uses the server's public `/api/v1` (cookie session), so the server needed no change. Only the origin is configured: the secret path of the web app is not needed by the API.
+- Network calls run in one worker thread and come back through `Worker.poll()` on the UI thread (no locks in screens). No new dependency: `urllib` + `http.cookiejar`.
+- Safety: the passphrase is asked at every sign-in and never stored (only the address and the session token, file mode 0600); a saved link opens in the browser only if it is http(s); downloads go to `~/Downloads`, names are sanitised and never overwrite (`name (2)`), a failed download leaves no partial file; deleting asks first (setting).
+- Options as settings (group *Silent Fill*): layout, refresh period, confirmation before deleting, picture previews. First version is read, copy, download, delete and add text; uploads, sharing, tag editing and live sync (SSE) come later.
+- Revert: `git revert` the commit, delete `~/.config/zettai-silentfill/`.
+
 ## 2026-11-28 — Archives: a read-only folder, extraction treated as hostile input
 - Choice: the browser gets an optional "site" (archive, inner folder); its entries come from the archive's listing, and the real path stays the folder holding the archive, so everything that depends on the real path keeps working. File operations that would write are refused with a message instead of being half-supported. The archive is read in a job (a large tar.gz takes time) and members open through a temporary copy that is cleaned after a day.
 - Extraction assumes the archive is hostile: unsafe names dropped, no writing through links, no links or devices created, limits checked before and while writing, space checked first, a `.part` folder renamed at the end. These are tested with crafted archives (traversal, absolute names, symlinks, devices, a bomb, a header that lies about sizes, encryption).

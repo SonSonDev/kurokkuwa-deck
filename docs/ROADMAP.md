@@ -28,6 +28,8 @@ Status: **done**, **in progress**, **next**, **planned**. Updated at the end of 
 | Dialogs | text field (selection, word moves), text input dialog, choice dialog, compact dialog frame |
 | Explorer operations | copy / cut / paste with progress and name-clash dialogs, rename, new folder/file, trash, delete for good, copy path, properties (M1) |
 
+| Silent Fill client | `zettai_silentfill`: sign-in, list with preview, search, filters, tags, copy, download, add text, delete (first version, 2026-11-28) |
+
 ## 2. Milestones
 
 ### M1 — Operations in the explorer *(done)*
