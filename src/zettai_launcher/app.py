@@ -17,7 +17,7 @@ import pygame
 
 from zettai_core.appearance import Appearance, load_appearance
 from zettai_core.formatting import format_day
-from zettai_core.i18n import N_, detect_language, set_language, tr, trn, tr_var
+from zettai_core.i18n import N_, tr, trn, tr_var, use_language
 from zettai_core.keymap import Keymap, format_chord, load_keymap
 from zettai_core.keymap_editor import KeymapEditor
 from zettai_core.status import battery_percent
@@ -60,7 +60,7 @@ class LauncherApp:
         progress = on_progress or (lambda f, label: None)
         self.ppi = ppi if ppi else detect_ppi()
         self.appearance: Appearance = load_appearance(self.paths.shared / "appearance.json")
-        set_language(detect_language(self.appearance.language))
+        use_language("", self.appearance.language)       # until the settings are read
         self._apply_appearance()
         progress(0.3, "Applications…")
         self.conf = load_conf(self.paths.conf)
@@ -71,6 +71,8 @@ class LauncherApp:
         self.use_default_keys = use_default_keys
         self.keymap = Keymap(ACTIONS, CONTEXTS) if use_default_keys else load_keymap(ACTIONS, CONTEXTS, self.paths.keymap)
         self.settings_store = SettingsStore(self.paths.shared / "settings.json")
+        use_language(self.settings_store.get("general.language"), self.appearance.language)
+        self.settings_store.subscribe(self._on_setting)
         self.ball = TrackballInput(self.settings_store)  # the device is opened by run(), never by tests
         self.windows = windows or Windows()
         self.running = Running(self.windows, self.paths.registry, APP_ID, popen=popen)
@@ -88,6 +90,11 @@ class LauncherApp:
         progress(0.9, "Icons…")
 
     # --- appearance
+    def _on_setting(self, key: str) -> None:
+        if key == "general.language":
+            use_language(self.settings_store.get(key), self.appearance.language)
+            self.dirty = True
+
     def _apply_appearance(self) -> None:
         a = self.appearance
         self.skin = make_skin(a.skin, a.variant)

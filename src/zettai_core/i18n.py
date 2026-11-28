@@ -58,6 +58,12 @@ def detect_language(setting: str = "") -> str:
     return next((w for w in wanted if w and w in avail), "en")
 
 
+def use_language(setting: str, fallback: str = "") -> str:
+    """Apply the user's choice: `setting` is "auto" or a code (Settings → General), `fallback` the older appearance value."""
+    chosen = "" if setting in ("", "auto") else setting
+    return set_language(detect_language(chosen or fallback))
+
+
 def set_language(code: str) -> str:
     """Switch language (an unknown code means English); returns the language now in use."""
     global _language

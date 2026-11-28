@@ -12,7 +12,7 @@ from pathlib import Path
 import pygame
 
 from zettai_core.appearance import Appearance, load_appearance
-from zettai_core.i18n import detect_language, set_language, tr, tr_var, trn
+from zettai_core.i18n import tr, tr_var, trn, use_language
 from zettai_core.keymap import Keymap, format_chord, load_keymap
 from zettai_core.keymap_editor import KeymapEditor
 from zettai_core.formatting import format_date, format_size
@@ -67,11 +67,13 @@ class App:
         self.ppi = ppi if ppi else detect_ppi()
         self.settings = load_settings(self.cfg_dir / "settings.json")
         self.appearance: Appearance = load_appearance(self.shared_dir / "appearance.json")
-        set_language(detect_language(self.appearance.language))
+        use_language("", self.appearance.language)       # until the settings are read
         self.keymap_path = self.cfg_dir / "keymap.json"
         self.use_default_keys = use_default_keys
         self.keymap = Keymap(ACTIONS, CONTEXTS) if use_default_keys else load_keymap(ACTIONS, CONTEXTS, self.keymap_path)
         self.settings_store = SettingsStore(self.shared_dir / "settings.json")
+        use_language(self.settings_store.get("general.language"), self.appearance.language)
+        self.settings_store.subscribe(self._on_setting)
         self.ball = TrackballInput(self.settings_store)  # the device is opened by run(), never by tests
         s = self.settings
         make = lambda: BrowserState(start_dir, view=s.view, show_hidden=s.show_hidden,
@@ -143,6 +145,11 @@ class App:
             self.settings.save(self.cfg_dir / "settings.json")
         except OSError as exc:
             self.toast(tr("Could not save the settings: {error}", error=exc))
+
+    def _on_setting(self, key: str) -> None:
+        if key == "general.language":
+            use_language(self.settings_store.get(key), self.appearance.language)
+            self.dirty = True
 
     def _sync_browser_settings(self) -> None:
         b, s = self.browser, self.settings

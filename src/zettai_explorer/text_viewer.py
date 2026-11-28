@@ -8,6 +8,7 @@ import pygame
 
 from zettai_core.formatting import format_size
 from zettai_core.i18n import tr
+from zettai_ui.fonts import text_width
 from zettai_ui.layers import CLOSE, _Scroller
 from zettai_ui.painter import Painter
 
@@ -64,7 +65,7 @@ class TextViewerLayer(_Scroller):
             font = p.font(role[0], role[1])
             indent_px = p.m.px(8) * b.indent + (p.m.px(10) if b.kind in ("bullet", "number", "quote") else 0)
             room = width - indent_px
-            pieces = wrap_line(b.text, room, lambda s: font.size(s)[0]) if self.wrap else [b.text]
+            pieces = wrap_line(b.text, room, lambda s: text_width(font, s)) if self.wrap else [b.text]
             for i, piece in enumerate(pieces):
                 rows.append((b.kind, piece, indent_px, b.marker if i == 0 else ""))
         self._rows, self._rows_key = rows, key

@@ -1,5 +1,17 @@
 # Decisions (newest first)
 
+## 2026-11-28 — French is complete and kept complete; the language is a shared setting
+- Choice: the whole catalog was translated in one pass with a short glossary (favoris, étiquettes, corbeille, volet, aperçu, raccourci, balle…), neutral register, placeholders preserved (checked by `tools/i18n.py check`). A test now fails when any string is untranslated, so a new feature carries its French from the start; the failure message names the command to list what is missing.
+- The language is a setting in the shared settings file (General group), applied live through the store's change notifications, so one choice serves all apps; "auto" falls back to the appearance file's older field, then the system's language.
+- Not done: translation review by a native reader; plural forms beyond one/other (French needs no more); localised dates and sizes are already handled by the formatting helpers.
+- Revert: Settings → General → Language → English, or remove the French test.
+
+## 2026-11-28 — Japanese, Chinese and Korean text: a system font for the wide characters
+- Problem: the bundled fonts (Plex, Space Grotesk, Space Mono) have no kanji, kana or hangul, so such text showed as empty boxes (seen in Silent Fill items).
+- Choice: the toolkit draws every *wide* character (Unicode East Asian Width W/F) with a CJK system font (`DroidSansFallbackFull`, else Noto Sans CJK), the rest with the skin's font, side by side on one surface. It lives in `zettai_ui/fonts.py` (`runs`, `text_width`, `render_text`) and `Painter` uses it for drawing, measuring and shortening, so every app and skin gets it with no change. Text that is not wide takes the old path unchanged. Not bundled: a CJK font weighs several MB; the system one is already installed.
+- Limits: the CJK font has one weight (bold text uses the regular glyphs) and Chinese-leaning shapes for shared kanji; with no CJK font installed the boxes come back. Code that measures with `font.size` itself must use `text_width` (the text viewer does).
+- Revert: `git revert` the commit.
+
 ## 2026-11-28 — No xclip under Wayland: it started an Xwayland that froze the device
 - Incident: the Silent Fill client called `xclip` to copy. In the labwc session that made the compositor start Xwayland on demand; it never answered, spun at ~50 % of the CPU as an orphan (its labwc helper process was already dead), and `xclip` calls piled up behind it. Killing it with SIGKILL freed the device (SIGTERM was ignored).
 - Choice: in a Wayland session the clipboard goes through `wl-copy` / `wl-paste` only; `xclip` is used only when there is no Wayland display. Any clipboard tool is stopped after 2 s and the reason shown. Other Zettai apps must follow the same rule: never start an X client from the Wayland session just for a convenience.

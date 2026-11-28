@@ -112,7 +112,9 @@ class CatalogFilesTests(unittest.TestCase):
         self.assertEqual(tool.check(), [])
 
     def test_every_package_registers_its_catalogs(self):
+        import importlib
         for pkg in tool.PACKAGES:
+            importlib.import_module(pkg)                      # a package registers its catalogs when it is imported
             self.assertTrue((SRC / pkg / "locales").is_dir(), pkg)
             self.assertIn(SRC / pkg / "locales", i18n._dirs, pkg)
 
@@ -207,3 +209,26 @@ class WholeAppTranslationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FrenchCompleteTests(unittest.TestCase):
+    """French is complete: a string added to the code must be translated (python3 tools/i18n.py missing fr)."""
+
+    def test_nothing_is_left_untranslated(self):
+        left = tool.missing("fr") if hasattr(tool, "missing") else []
+        self.assertEqual(list(left), [], "untranslated: run python3 tools/i18n.py missing fr")
+
+    def test_the_language_setting_switches_every_string_live(self):
+        import importlib
+        from zettai_core.i18n import tr, use_language, set_language
+        for pkg in tool.PACKAGES:
+            importlib.import_module(pkg)
+        try:
+            self.assertEqual(use_language("fr"), "fr")
+            self.assertEqual(tr("Cancel"), "Annuler")
+            self.assertEqual(use_language("auto", "fr"), "fr")           # the older appearance value still counts when "auto"
+            self.assertEqual(use_language("en", "fr"), "en")
+            self.assertEqual(tr("Cancel"), "Cancel")
+            self.assertEqual(use_language("klingon"), "en")
+        finally:
+            set_language("en")

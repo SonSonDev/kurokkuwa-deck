@@ -13,7 +13,7 @@ from pathlib import Path
 import pygame
 
 from zettai_core.appearance import Appearance, load_appearance
-from zettai_core.i18n import detect_language, set_language, tr, tr_var
+from zettai_core.i18n import tr, tr_var, use_language
 from zettai_core.keymap import Keymap, format_chord, load_keymap
 from zettai_core.keymap_editor import KeymapEditor
 from zettai_core.paths import app_config_dir, shared_config_dir
@@ -56,11 +56,13 @@ class App:
         self.shared_dir = shared_dir or shared_config_dir()
         self.ppi = ppi if ppi else detect_ppi()
         self.appearance: Appearance = load_appearance(self.shared_dir / "appearance.json")
-        set_language(detect_language(self.appearance.language))
+        use_language("", self.appearance.language)       # until the settings are read
         self.keymap_path = self.cfg_dir / "keymap.json"
         self.use_default_keys = use_default_keys
         self.keymap = Keymap(ACTIONS, CONTEXTS) if use_default_keys else load_keymap(ACTIONS, CONTEXTS, self.keymap_path)
         self.settings_store = SettingsStore(self.shared_dir / "settings.json")
+        use_language(self.settings_store.get("general.language"), self.appearance.language)
+        self.settings_store.subscribe(self._on_setting)
         self.ball = TrackballInput(self.settings_store)
         self.connection_path = self.cfg_dir / "connection.json"
         self.connection: Connection = load_connection(self.connection_path)
@@ -86,6 +88,11 @@ class App:
         self._apply_appearance()
 
     # --- appearance and helpers (same as the other apps)
+    def _on_setting(self, key: str) -> None:
+        if key == "general.language":
+            use_language(self.settings_store.get(key), self.appearance.language)
+            self.dirty = True
+
     def _apply_appearance(self) -> None:
         a = self.appearance
         self.skin = make_skin(a.skin, a.variant)

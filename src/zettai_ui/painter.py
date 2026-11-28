@@ -5,19 +5,19 @@ from functools import lru_cache
 
 import pygame
 
-from .fonts import load_font
+from .fonts import load_font, render_text, text_width
 from .metrics import Metrics
 from .skin import Color, Skin
 
 
 @lru_cache(maxsize=1024)
 def _render(font: pygame.font.Font, text: str, color: Color) -> pygame.Surface:
-    return font.render(text, True, color)
+    return render_text(font, text, color)
 
 
 @lru_cache(maxsize=4096)
 def _fit(font: pygame.font.Font, text: str, max_w: int, mode: str) -> str:
-    if font.size(text)[0] <= max_w:
+    if text_width(font, text) <= max_w:
         return text
 
     def cut(keep: int) -> str:
@@ -29,7 +29,7 @@ def _fit(font: pygame.font.Font, text: str, max_w: int, mode: str) -> str:
     lo, hi = 0, len(text) - 1
     while lo < hi:  # largest `keep` that still fits
         mid = (lo + hi + 1) // 2
-        if font.size(cut(mid))[0] <= max_w:
+        if text_width(font, cut(mid)) <= max_w:
             lo = mid
         else:
             hi = mid - 1
@@ -51,7 +51,7 @@ class Painter:
         return self.font(role).get_linesize()
 
     def text_w(self, text: str, role: str, bold: bool | None = None) -> int:
-        return self.font(role, bold).size(text)[0]
+        return text_width(self.font(role, bold), text)
 
     def fit(self, text: str, role: str, max_w: int, *, bold: bool | None = None, mode: str = "end") -> str:
         return _fit(self.font(role, bold), text, max(0, max_w), mode)

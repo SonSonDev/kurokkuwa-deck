@@ -6,6 +6,13 @@ defaults are the choice I would make blind, the other options exist because the 
 from .i18n import N_
 from .settings_schema import REGISTRY, Choice as C, Group, Setting as S
 
+REGISTRY.group(Group("general", N_("General"), N_("Settings shared by every Zettai app."), order=12))
+REGISTRY.add(S("general.language", "choice", N_("Language"),
+               N_("The language of the Zettai apps; Automatic follows the system."), "auto", (
+                   C("auto", N_("Automatic"), N_("The system's language when there is a translation, else English.")),
+                   C("en", N_("English"), N_("Shown in English.")),
+                   C("fr", N_("Français"), N_("Affiché en français.")))))
+
 REGISTRY.group(Group("trackball", N_("Trackball"),
                      N_("The ball can move the focus, scroll or turn pages in lists and grids of the Zettai apps."), order=10))
 
