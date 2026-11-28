@@ -1,0 +1,152 @@
+import json
+import tempfile
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from zettai_silentfill.client import ApiError, SilentFillClient, normalise_origin, safe_filename, unique_path
+
+ITEM = {"id": "a1", "kind": "text", "title": "hello", "body": "hello world", "mime": None, "size": None, "number": 1,
+        "preview": None, "thumbnail": False, "tags": ["work"], "card": None, "pinned": True,
+        "createdAt": "2026-11-28T10:00:00.000Z", "expiresAt": None}
+FILE = {**ITEM, "id": "f1", "kind": "file", "title": "../../evil.txt", "body": None, "mime": "text/plain", "size": 5}
+
+
+class Handler(BaseHTTPRequestHandler):
+    log: list = []
+
+    def log_message(self, *args):
+        pass
+
+    def _send(self, status, body=b"", ctype="application/json", cookie=None):
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _authed(self):
+        return "sf_session=good" in (self.headers.get("Cookie") or "")
+
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        body = json.loads(self.rfile.read(length) or b"{}")
+        Handler.log.append((self.command, self.path, body))
+        if self.path == "/api/v1/auth/login":
+            if body.get("passphrase") == "right":
+                self._send(200, b'{"authenticated":true}', cookie="sf_session=good; Path=/; HttpOnly")
+            else:
+                self._send(401, json.dumps({"error": {"code": "bad_login", "message": "Wrong passphrase.", "retryAfterSeconds": 3}}).encode())
+        elif not self._authed():
+            self._send(401, b'{"error":{"code":"unauthorized","message":"Sign in."}}')
+        elif self.path == "/api/v1/items":
+            self._send(201, json.dumps({"item": ITEM}).encode())
+        else:
+            self._send(404, b'{"error":{"code":"not_found","message":"Nope."}}')
+
+    def do_GET(self):
+        Handler.log.append((self.command, self.path, None))
+        if self.path == "/api/v1/auth/session":
+            self._send(200, json.dumps({"authenticated": self._authed()}).encode())
+        elif not self._authed():
+            self._send(401, b'{"error":{"code":"unauthorized","message":"Sign in."}}')
+        elif self.path.startswith("/api/v1/items/f1/content"):
+            self._send(200, b"hello", "application/octet-stream")
+        elif self.path.startswith("/api/v1/items/f1/preview"):
+            self._send(200, "café".encode(), "text/plain")
+        elif self.path.startswith("/api/v1/items"):
+            self._send(200, json.dumps({"items": [ITEM, FILE]}).encode())
+        elif self.path == "/api/v1/tags":
+            self._send(200, b'{"tags":[{"tag":"work","count":2}]}')
+        else:
+            self._send(404, b"{}")
+
+    def do_DELETE(self):
+        Handler.log.append((self.command, self.path, None))
+        self._send(204 if self._authed() else 401)
+
+
+class ClientTests(unittest.TestCase):
+    def setUp(self):
+        Handler.log = []
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.shutdown)
+        self.addCleanup(self.server.server_close)
+        self.origin = f"http://127.0.0.1:{self.server.server_port}"
+
+    def test_login_keeps_the_session_and_lists_items(self):
+        client = SilentFillClient(self.origin)
+        with self.assertRaises(ApiError) as ctx:
+            client.list_items()
+        self.assertTrue(ctx.exception.unauthorized)
+        client.login("right")
+        self.assertEqual(client.session, "good")
+        items = client.list_items(query="a b", tag="work")
+        self.assertEqual([i.id for i in items], ["a1", "f1"])
+        self.assertTrue(items[0].pinned)
+        self.assertEqual(items[0].tags, ("work",))
+        self.assertIn("/api/v1/items?q=a+b&tag=work", [path for _, path, _ in Handler.log])
+
+    def test_wrong_passphrase_reports_the_delay(self):
+        with self.assertRaises(ApiError) as ctx:
+            SilentFillClient(self.origin).login("nope")
+        self.assertEqual((ctx.exception.status, ctx.exception.retry_after), (401, 3))
+
+    def test_a_saved_session_is_reused(self):
+        client = SilentFillClient(self.origin, session="good")
+        self.assertTrue(client.is_authenticated())
+        self.assertEqual(client.tags(), [{"tag": "work", "count": 2}])
+
+    def test_create_and_delete(self):
+        client = SilentFillClient(self.origin, session="good")
+        self.assertEqual(client.create("hello world").id, "a1")
+        client.delete("a1")
+        self.assertIn(("POST", "/api/v1/items", {"content": "hello world"}), Handler.log)
+        self.assertIn(("DELETE", "/api/v1/items/a1", None), Handler.log)
+
+    def test_download_never_leaves_the_folder_and_never_overwrites(self):
+        client = SilentFillClient(self.origin, session="good")
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "dl"
+            folder.mkdir()
+            first = client.download("f1", folder, "../../evil.txt")
+            second = client.download("f1", folder, "../../evil.txt")
+            self.assertEqual(first.parent, folder)
+            self.assertEqual(first.read_bytes(), b"hello")
+            self.assertNotEqual(first, second)
+            self.assertEqual(sorted(p.name for p in folder.iterdir()), sorted([first.name, second.name]))
+
+    def test_text_preview_and_unreachable_server(self):
+        self.assertEqual(SilentFillClient(self.origin, session="good").text_preview("f1"), "café")
+        with self.assertRaises(ApiError) as ctx:
+            SilentFillClient("http://127.0.0.1:9").list_items()
+        self.assertEqual(ctx.exception.status, 0)
+
+
+class HelpersTests(unittest.TestCase):
+    def test_origin_keeps_only_scheme_and_host(self):
+        self.assertEqual(normalise_origin("drive.example.com/secret-path/#/x"), "https://drive.example.com")
+        self.assertEqual(normalise_origin(" http://localhost:8787/dev/ "), "http://localhost:8787")
+        for bad in ("", "ftp://x.org", "https://"):
+            with self.assertRaises(ValueError):
+                normalise_origin(bad)
+
+    def test_safe_filename(self):
+        self.assertEqual(safe_filename("../a/b.txt"), "_a_b.txt")
+        self.assertEqual(safe_filename("..."), "file")
+        self.assertEqual(safe_filename(""), "file")
+
+    def test_unique_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "a.txt").write_text("x")
+            (folder / "a (2).txt").write_text("x")
+            self.assertEqual(unique_path(folder, "a.txt").name, "a (3).txt")
+
+
+if __name__ == "__main__":
+    unittest.main()

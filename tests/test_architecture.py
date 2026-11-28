@@ -10,11 +10,13 @@ ALLOWED = {
     "zettai_ui": {"zettai_core", "zettai_ui", "pygame", "evdev", "PIL"},
     "zettai_explorer": {"zettai_core", "zettai_ui", "zettai_explorer", "pygame", "PIL"},
     "zettai_launcher": {"zettai_core", "zettai_ui", "zettai_launcher", "pygame"},
+    "zettai_silentfill": {"zettai_core", "zettai_ui", "zettai_silentfill", "pygame"},
 }
 # modules of the app that must stay free of Pygame (pure logic: unit-tested without a display)
 PURE_APP_MODULES = {"browser.py", "listing.py", "filekinds.py", "settings.py", "actions.py", "fileops.py", "trash.py", "jobs.py", "preview.py"}
 PURE_LAUNCHER_MODULES = {"desktop.py", "state.py", "home.py", "pad.py", "pad_editor.py", "running.py", "windows.py",
                          "actions.py", "paths.py"}
+PURE_SILENTFILL_MODULES = {"client.py", "connection.py", "state.py", "rows.py", "system.py", "worker.py", "actions.py"}
 PURE_UI_MODULES = {"metrics.py", "views.py"}  # no Pygame either, apps' pure logic imports them
 
 
@@ -56,12 +58,14 @@ class ArchitectureTests(unittest.TestCase):
             self.assertNotIn("pygame", imports_of(SRC / "zettai_explorer" / name), name)
         for name in PURE_LAUNCHER_MODULES:
             self.assertNotIn("pygame", imports_of(SRC / "zettai_launcher" / name), name)
+        for name in PURE_SILENTFILL_MODULES:
+            self.assertNotIn("pygame", imports_of(SRC / "zettai_silentfill" / name), name)
         for name in PURE_UI_MODULES:
             self.assertNotIn("pygame", imports_of(SRC / "zettai_ui" / name), name)
 
     def test_screens_do_not_draw_primitives_themselves(self):
         """Drawing belongs to skins: the explorer's screen code must not call pygame.draw or load fonts."""
-        for path in [*(SRC / "zettai_explorer").rglob("*.py"), *(SRC / "zettai_launcher").rglob("*.py")]:
+        for path in [*(SRC / "zettai_explorer").rglob("*.py"), *(SRC / "zettai_launcher").rglob("*.py"), *(SRC / "zettai_silentfill").rglob("*.py")]:
             text = path.read_text(encoding="utf-8")
             self.assertNotIn("pygame.draw", text, path.name)
             self.assertNotIn("font.Font", text, path.name)
