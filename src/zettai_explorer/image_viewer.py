@@ -186,7 +186,7 @@ class ImageViewerLayer:
                                    tuple((tr_var(k), v) for k, v in page.info))
 
     def _hint(self) -> str:
-        return tr("Arrows move · +/- zoom · 0 whole · W width · 1 actual size · R rotate · E edit · I details · Esc closes")
+        return tr("? shortcuts")
 
     def _draw_page(self, p: Painter, page: Loaded, view: pygame.Rect) -> None:
         iw, ih, vw, vh, enlarge = self._geometry()

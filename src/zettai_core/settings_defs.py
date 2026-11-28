@@ -92,6 +92,11 @@ REGISTRY.add(S(_V + "seek_step", "choice", N_("Jump of the arrows"),
                    C("30", N_("30 seconds"), N_("Long steps, for long recordings.")))))
 REGISTRY.add(S(_V + "autoplay_next", "toggle", N_("Play the next file"),
                N_("When a sound or video ends, the next one of the folder starts."), True))
+REGISTRY.add(S(_V + "player_bars", "choice", N_("Player bars"),
+               N_("The title and progress bars of the player; the bars key hides or shows them at any time."), "auto", (
+                   C("auto", N_("When needed"), N_("Shown after a key and while paused, hidden otherwise.")),
+                   C("always", N_("Always"), N_("Always on screen.")),
+                   C("never", N_("Never"), N_("Only the picture; the bars key brings them back.")))))
 REGISTRY.add(S(_V + "video_size", "choice", N_("Video picture size"),
                N_("The largest picture decoded; smaller is smoother on the Raspberry Pi, larger is sharper."), "640", (
                    C("480", N_("Small"), N_("Smoothest; the picture is enlarged to fit the screen.")),

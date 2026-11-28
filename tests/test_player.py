@@ -260,6 +260,27 @@ class LayerTests(unittest.TestCase):
         self.assertIsNone(layer.handle("player.background"))
         self.assertFalse(layer.closed)
 
+    def test_bars_hide_by_themselves_while_playing_and_the_key_overrides(self):
+        layer = self.layer(0)
+        wait_for(lambda: layer.engine is not None)
+        self.assertTrue(layer.bars)                              # just opened
+        self.now[0] += 10.0
+        self.assertFalse(layer.bars)                             # playing: the picture has the whole screen
+        layer.handle("player.restart")
+        self.assertTrue(layer.bars)                              # any key brings them back for a moment
+        self.now[0] += 10.0
+        layer.engine.set_playing(False)
+        self.assertTrue(layer.bars)                              # paused: shown
+        layer.handle("player.fullscreen")
+        self.assertFalse(layer.bars)                             # the bars key wins
+
+    def test_bars_setting_always_and_never(self):
+        for mode, expected in (("always", True), ("never", False)):
+            self.settings = {**{"viewer.seek_step": "10", "viewer.video_size": "64", "viewer.video_fps": "10"}, "viewer.player_bars": mode}.get
+            layer = self.layer(0)
+            self.now[0] += 10.0
+            self.assertEqual(layer.bars, expected)
+
     def test_space_pauses_and_resumes(self):
         layer = self.layer()
         layer.handle("player.toggle")

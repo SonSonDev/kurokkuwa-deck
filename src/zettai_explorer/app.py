@@ -438,7 +438,7 @@ class App:
     def _media_action(self, action: str) -> None:
         bg = self.background
         if bg is None or bg.engine is None:
-            self.toast(tr("No music in the background (B in the player keeps it playing)"))
+            self.toast(tr("No music in the background"))
             return
         if action == "media.stop":
             self._stop_background()

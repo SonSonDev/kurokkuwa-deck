@@ -22,6 +22,7 @@ from .player_engine import MediaInfo, PlayerEngine, probe_media
 
 SEEK_SETTLE = 0.25        # seconds without a seek key before the decoders restart at the target
 VOLUME_STEP = 0.1
+BARS_SECONDS = 3.0        # "auto" bars: how long they stay after a key
 OVERLAY_SECONDS = 1.5     # how long a volume change stays on screen
 
 
@@ -40,7 +41,8 @@ class PlayerLayer:
         self.rows: list[tuple[str, str]] = []
         self.cover: tuple[int, int, bytes] | None = None
         self.show_info = False
-        self.bars = True
+        self._bars_manual: bool | None = None   # the bars key overrides the setting until the player closes
+        self._bars_until = now() + BARS_SECONDS
         self.closed = False
         self.after_close: Callable[[], None] | None = None
         self.backgrounded = False            # closed on purpose but still playing: the explorer keeps it
@@ -64,6 +66,7 @@ class PlayerLayer:
         self._release()
         self.index = index
         self._token += 1
+        self._bars_until = self._now() + BARS_SECONDS
         self.error = self.note = ""
         self.rows, self.cover, self._cover_surface, self._surface_key, self._seek_target = [], None, None, None, None
         info = probe_media(self.path)
@@ -119,9 +122,21 @@ class PlayerLayer:
 
     # --- the state seen by the interface
     @property
+    def bars(self) -> bool:
+        """Whether the title and progress bars are drawn: the setting (always, never, or only just after a key and when paused)."""
+        if self._bars_manual is not None:
+            return self._bars_manual
+        mode = self.get("viewer.player_bars") or "auto"
+        if mode != "auto":
+            return mode == "always"
+        e = self.engine
+        return bool(self.error) or e is None or not e.playing or self._now() < self._bars_until
+
+    @property
     def live(self) -> bool:
         e = self.engine
-        return e is None or e.playing or self._seek_target is not None or e.frame() is None or self._overlay is not None
+        return (e is None or e.playing or self._seek_target is not None or e.frame() is None or self._overlay is not None
+                or self._now() < self._bars_until)
 
     def position(self) -> float:
         if self._seek_target is not None:
@@ -132,6 +147,7 @@ class PlayerLayer:
     def handle(self, action: str) -> str | None:
         e = self.engine
         step = float(self.get("viewer.seek_step"))
+        self._bars_until = self._now() + BARS_SECONDS
         if action in ("player.close", "nav.cancel"):
             self.close()
             return CLOSE
@@ -149,7 +165,7 @@ class PlayerLayer:
         elif action == "player.info":
             self.show_info = not self.show_info
         elif action == "player.fullscreen":
-            self.bars = not self.bars
+            self._bars_manual = not self.bars
         elif e is None:
             return None
         elif action == "player.toggle":
@@ -244,7 +260,7 @@ class PlayerLayer:
             skin.paint_viewer_info(p, pygame.Rect(p.rect.w - width, top, width, max(1, bottom - top)), tuple(self.rows))
 
     def _hint(self) -> str:
-        return tr("Space plays · Left/Right seek · Up/Down volume · N/P next/previous · B background · I details · Esc closes")
+        return tr("? shortcuts")
 
     def _draw_progress(self, p: Painter, rect: pygame.Rect, duration: float) -> None:
         pal = p.skin.palette

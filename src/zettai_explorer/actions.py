@@ -124,7 +124,7 @@ EXPLORER_ACTIONS: tuple[Action, ...] = (
     _a("player.next", "Next file", "player", "n"),
     _a("player.prev", "Previous file (or the start)", "player", "p"),
     _a("player.info", "Details", "player", "i"),
-    _a("player.fullscreen", "Hide the bars", "player", "f"),
+    _a("player.fullscreen", "Hide or show the bars", "player", "f"),
     _a("player.background", "Keep playing in the background", "player", "b"),
     _a("player.close", "Close", "player", "escape", "backspace"),
     # --- music kept playing while browsing
