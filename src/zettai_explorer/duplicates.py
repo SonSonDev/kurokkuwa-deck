@@ -55,7 +55,7 @@ def _hash(path: str, whole: bool, size: int, cancel: threading.Event) -> str | N
 
 
 def find_duplicates(roots: list[str], *, is_excluded: Callable[[str], bool] = lambda p: False, min_size: int = 1,
-                    include_hidden: bool = False, cancel: threading.Event | None = None,
+                    include_hidden: bool = False, by: str = "content", cancel: threading.Event | None = None,
                     progress: Callable[[str, int], None] = lambda phase, n: None) -> Scan:
     cancel = cancel or threading.Event()
     scan = Scan()
@@ -88,6 +88,16 @@ def find_duplicates(roots: list[str], *, is_excluded: Callable[[str], bool] = la
         except OSError:
             scan.skipped += 1
         progress("listing", scan.files)
+    if by == "name_size":                                     # fast and approximate: same name and size, content not read
+        names: dict[tuple[str, int], list[str]] = defaultdict(list)
+        for size, paths in by_size.items():
+            for p in paths:
+                names[(os.path.basename(p), size)].append(p)
+        for (name, size), same in names.items():
+            if len(same) > 1:
+                scan.groups.append(Group(size, tuple(sorted(same, key=lambda q: (_mtime(q), q)))))
+        scan.groups.sort(key=lambda g: -g.wasted)
+        return scan
     candidates = {s: p for s, p in by_size.items() if len(p) > 1}
     done = 0
     for size, paths in sorted(candidates.items(), reverse=True):

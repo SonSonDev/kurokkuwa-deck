@@ -33,7 +33,10 @@ from . import operations
 from .browser import HANDLED_ACTIONS, BrowserState, OpenFile
 from .browser_screen import SORT_NAMES
 from .explorer_view import ParentColumn, PaneGeometry, compute_panes, draw_explorer
+from . import navigation, organisation
+from .library import Library, LibraryTooNew
 from .navigation import NavController
+from .organisation import OrganisationController, tag_note
 from .preview import PreviewLimits, PreviewManager
 from .listing import SortKey, SortSpec
 from .trash import Trash
@@ -72,10 +75,20 @@ class App:
         self._pv_target: tuple[str, float] | None = None   # (path under the cursor, when it got there)
         self.layers: list = []
         self.trash = trash or Trash()
+        try:
+            self.library = Library(self.shared_dir / "library.db")
+        except (LibraryTooNew, OSError) as exc:          # never lose someone's data to a version mismatch: work without it
+            self.library = Library(":memory:")
+            self.toast(tr("Favourites and tags are unavailable: {reason}", reason=str(exc)))
         self.files = operations.FileController(lambda: self.browser, self._other_browser, lambda: self.browsers,
-                                               self.settings_store, self.trash, self, self.toast)
+                                               self.settings_store, self.trash, self, self.toast, library=self.library)
+        self.org = OrganisationController(lambda: self.browser, self.library, self.settings_store, self, self.toast, self.files,
+                                          lambda: self.shared_dir / "library-export.json")
         self.nav = NavController(lambda: self.browser, self, self.toast, lambda: self.browser.show_hidden,
                                  self.trash, self.settings_store, lambda: [b.reload() for b in self.browsers])
+        self.nav.run_other = lambda action: self.org.handle(action)
+        self.nav.excluder = self.library.excluder
+        self.nav.tag_results = lambda tag: self.org.show_paths(tr("Tag “{name}”", name=tag), self.library.paths_with(tag))
         self.running = True
         self.dirty = True
         self._toast, self._toast_until = "", 0.0
@@ -181,7 +194,20 @@ class App:
         if data.image and getattr(data, "surface", None) is None:
             w, h, raw = data.image
             data.surface = pygame.image.frombuffer(raw, (w, h), "RGBA")
-        return PreviewView(data.kind, data.title, data.subtitle, tuple(data.info), tuple(data.text), getattr(data, "surface", None), data.note)
+        info = tuple(data.info)
+        if self.settings_store.get("organisation.tags_show") != "never":
+            note = tag_note(self.library.tags_of(cur.path), self.library.is_favourite(cur.path))
+            if note:
+                info = ((tr("Tags"), note),) + info
+        return PreviewView(data.kind, data.title, data.subtitle, info, tuple(data.text), getattr(data, "surface", None), data.note)
+
+    def _notes(self, paths: list[str]) -> dict[str, str]:
+        """Tags and favourite star to show beside the visible rows (a single query for all of them)."""
+        if self.settings_store.get("organisation.tags_show") != "everywhere" or not paths:
+            return {}
+        tags = self.library.tags_for(paths)
+        favs = set(self.library.favourites()) if len(paths) < 5000 else set()
+        return {p: tag_note(tags.get(p, []), p in favs) for p in paths if p in tags or p in favs}
 
     def _preview_busy(self) -> bool:
         """True while a preview is being waited for or computed: the screen keeps redrawing to show it when it arrives."""
@@ -278,7 +304,7 @@ class App:
                 self.active = 1 - self.active
             else:
                 self.toast(tr("Show two lists to use this (Settings → Explorer → Layout)"))
-        elif self.files.handle(action) or self.nav.handle(action):
+        elif self.files.handle(action) or self.nav.handle(action) or self.org.handle(action):
             pass
         elif action in HANDLED_ACTIONS:
             effect = self.browser.handle(action, self.viewport())
@@ -319,6 +345,7 @@ class App:
         items = []
         for action in self.keymap.actions.values():
             if action.context == "browser" and (action.id in HANDLED_ACTIONS or action.id in operations.HANDLED
+                                                or action.id in navigation.HANDLED or action.id in organisation.HANDLED
                                                 or action.id in ("browser.sort", "browser.layout", "pane.switch")):
                 keys = self.keymap.keys_for(action.id)
                 items.append(MenuItem(action.title, format_chord(keys[0]) if keys else "",
@@ -376,7 +403,7 @@ class App:
                 self.browsers[g.browser].follow(g.vp)
         keys = self.keymap.keys_for("app.help")
         draw_explorer(p, geoms, self.browsers, self.active, self.parent_column, self._preview_view(geoms),
-                      hint_key=format_chord(keys[0]) if keys else "–", toast=self._toast, cut=self.files.cut_paths)
+                      hint_key=format_chord(keys[0]) if keys else "–", toast=self._toast, cut=self.files.cut_paths, notes=self._notes)
         for layer in self.layers:
             layer.draw(p)
         self.skin.paint_foreground(p)

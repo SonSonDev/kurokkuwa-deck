@@ -83,6 +83,7 @@ def list_places(home: str, *, mounts_text: str | None = None, dirs_text: str | N
         path = xdg.get(key) or os.path.join(home, label)
         if exists(path) and os.path.normpath(path) != os.path.normpath(home):
             places.append(Place(label, path, "folder", translate=True))
+    places.append(Place(N_("Favourites"), "", "favourites", translate=True))
     places.append(Place(N_("Trash"), os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(home, ".local", "share"), "Trash", "files"),
                         "trash", translate=True))
     places.append(Place(N_("Computer"), "/", "root", translate=True))

@@ -80,7 +80,10 @@ Done early so every later screen inherits the pane structure.
 - Settings: default zoom (fit / fill / 100 %), image smoothing, ball role in the viewer (pan / next-previous / seek), preload count, text wrapping and size.
 - Try on the device: ball feel while panning and seeking, decoding speed of large photos on the CM4.
 
-### M6 — Organisation
+### M6 — Organisation *(done, with gaps)*
+- **Delivered**: `library.py` (SQLite in `~/.config/zettai/library.db`, numbered migrations each in one transaction, a newer file refused and left alone; favourites, tags, folders left out; the data follows renames, moves and undo, and is forgotten on a permanent delete; JSON export/import that merges and rejects bad data; "forget missing items"), `organisation.py` (Ctrl+D favourite, Alt+T tags with `name` / `-name`, Alt+F favourites, Alt+G by tag, `#tag` in the search, Alt+X leave a folder out, duplicates screen), `duplicates.py` (size, then ends, then full hash; hard links and links ignored; group by name and size as a faster option), the keep-one wizard (Enter on a group, then on the copy to keep; `O` oldest, `N` newest; the others go to the trash and Ctrl+Z brings them back). Settings group *Organisation*: where tags show, how duplicates are judged.
+- **Gaps**: tags show after the size and date of two-line rows and in the preview, not as chips in the wide columns; no "sort rules" (nothing in the explorer needed them yet); no tag rename/delete screen (the library supports it); export/import use a fixed file (`~/.config/zettai/library-export.json`); the excluded-folders list has no add-by-path (use Alt+X in the folder).
+- (Original plan below.)
 - **Favourites, tags, sort rules, excluded folders, duplicate finder, export/import of the data (JSON).** Storage: SQLite (standard library), one file in the config folder, with migrations and migration tests (the Android app uses Room).
 - Tag chips in the preview and list, `#tag` search, a favourites place, a duplicates screen (group by size then checksum, keep-one wizard, everything through the trash).
 - Settings: where tags show, duplicate comparison (size+name / checksum), excluded folders list.

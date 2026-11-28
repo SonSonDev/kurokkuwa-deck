@@ -70,6 +70,9 @@ class NavController:
         self.trash, self.store, self.on_change = trash, store, on_change
         self.include_hidden = include_hidden
         self.runner = None   # how to run the eject commands (tests pass a fake)
+        self.run_other: Callable[[str], bool] = lambda action: False   # the application sets it: lets a place run an action of another controller
+        self.excluder: Callable[[], Callable[[str], bool]] = lambda: (lambda path: False)   # a snapshot test, safe in a worker thread
+        self.tag_results: Callable[[str], None] | None = None           # (tag) -> shows what carries it
         self.spawn = opener._spawn   # how to start an application (tests pass a fake)
         self.run_gio = opener._run
 
@@ -125,6 +128,9 @@ class NavController:
                 if place.kind == "trash":
                     self._trash_view()
                     return CLOSE
+                if place.kind == "favourites":
+                    self.run_other("browser.favourites")
+                    return CLOSE
                 if os.path.isdir(place.path):
                     self.browser._go(place.path)
                     return CLOSE
@@ -172,7 +178,7 @@ class NavController:
                 return CLOSE
             if action == "places.open":
                 kind, label = self._KINDS[cursor]
-                source = ScanSource([root], kind_predicate({kind}), include_hidden=self.include_hidden()).start()
+                source = ScanSource([root], kind_predicate({kind}), include_hidden=self.include_hidden(), is_excluded=self.excluder()).start()
                 b.show_results(tr("{kind} in “{name}”", kind=tr_var(label), name=root.name or "/"), source)
                 return CLOSE
             return None
@@ -222,7 +228,10 @@ class NavController:
             return tr("Type part of a name, or a pattern like *.jpg") if not value.strip() else ""
 
         def submit(value: str) -> str | None:
-            source = ScanSource([root], name_predicate(value), include_hidden=self.include_hidden()).start()
+            if value.strip().startswith("#") and self.tag_results is not None:
+                self.tag_results(value.strip()[1:])
+                return None
+            source = ScanSource([root], name_predicate(value), include_hidden=self.include_hidden(), is_excluded=self.excluder()).start()
             b.show_results(tr("Search “{query}”", query=value.strip()), source)
             return None
 

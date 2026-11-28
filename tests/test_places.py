@@ -31,9 +31,9 @@ class PlacesTests(unittest.TestCase):
     def test_the_list_has_home_folders_that_exist_trash_computer_and_drives(self):
         existing = {"/home/u/Téléchargements", "/home/u/Documents"}
         out = places.list_places("/home/u", mounts_text=MOUNTS, dirs_text=DIRS, exists=lambda p: p in existing, usage=lambda p: (32 * 10**9, 0, 12 * 10**9))
-        self.assertEqual([p.kind for p in out], ["home", "folder", "folder", "trash", "root", "drive", "drive", "drive"])
+        self.assertEqual([p.kind for p in out], ["home", "folder", "folder", "favourites", "trash", "root", "drive", "drive", "drive"])
         self.assertEqual([p.path for p in out[1:3]], ["/home/u/Documents", "/home/u/Téléchargements"])
-        stick = out[5]
+        stick = out[6]
         self.assertEqual((stick.label, stick.device, stick.ejectable), ("MY STICK", "/dev/sda1", True))
         self.assertIn("free of", stick.detail)
         self.assertFalse(out[0].ejectable)

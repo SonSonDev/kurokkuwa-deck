@@ -14,6 +14,7 @@ CONTEXTS: dict[str, Context] = {
     "reader": Context("list", "Text viewer"),
     "places": Context("list", "Places"),
     "trash": Context("list", "Trash"),
+    "dupes": Context("list", "Duplicates"),
 }
 
 EXPLORER_ACTIONS: tuple[Action, ...] = (
@@ -40,6 +41,19 @@ EXPLORER_ACTIONS: tuple[Action, ...] = (
     _a("trash.restore", "Restore", "trash", "enter"),
     _a("trash.purge", "Delete for good", "trash", "delete"),
     _a("trash.empty", "Empty the trash", "trash", "shift+delete"),
+    _a("file.favourite", "Add to or remove from the favourites", "browser", "ctrl+d"),
+    _a("file.tag", "Tags", "browser", "alt+t"),
+    _a("browser.favourites", "Show the favourites", "browser", "alt+f"),
+    _a("browser.tags", "Show by tag", "browser", "alt+g"),
+    _a("browser.duplicates", "Find duplicates here", "browser", "ctrl+shift+u"),
+    _a("browser.exclude", "Leave this folder out of searches", "browser", "alt+x"),
+    _a("browser.excluded", "Folders left out", "browser"),
+    _a("library.export", "Export favourites and tags", "browser"),
+    _a("library.import", "Import favourites and tags", "browser"),
+    _a("library.tidy", "Forget missing items", "browser"),
+    _a("dupes.open", "Choose the copy to keep", "dupes", "enter"),
+    _a("dupes.keep_oldest", "Keep the oldest copy", "dupes", "o"),
+    _a("dupes.keep_newest", "Keep the newest copy", "dupes", "n"),
     _a("browser.filter", "Filter this list", "browser", "ctrl+shift+f"),
     _a("browser.layout", "Next layout", "browser", "ctrl+shift+l"),
     _a("pane.switch", "Switch pane", "browser", "ctrl+tab"),

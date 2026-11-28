@@ -218,7 +218,7 @@ class SettingsLayerTests(unittest.TestCase):
         return [(r.kind, r.label) for r, _, _ in self.layer._entries()]
 
     def test_groups_then_settings_with_advanced_last(self):
-        self.assertEqual([l for _, l in self.labels()], ["Trackball", "Explorer", "Viewer", "Files"])
+        self.assertEqual([l for _, l in self.labels()], ["Trackball", "Explorer", "Viewer", "Organisation", "Files"])
         self.open_group()
         labels = self.labels()
         self.assertEqual(labels[0], ("action", "Use the trackball"))

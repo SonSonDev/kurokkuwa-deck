@@ -86,7 +86,7 @@ class ParentColumn:
 
 
 def draw_explorer(p: Painter, geoms: list[PaneGeometry], browsers: list[BrowserState], active: int, parent: ParentColumn,
-                  preview: PreviewView, *, hint_key: str, toast: str, cut=frozenset()) -> None:
+                  preview: PreviewView, *, hint_key: str, toast: str, cut=frozenset(), notes=lambda paths: {}) -> None:
     skin, m = p.skin, p.m
     lay = skin.layout(m, col_heads=False)
     skin.paint_background(p)
@@ -106,7 +106,7 @@ def draw_explorer(p: Painter, geoms: list[PaneGeometry], browsers: list[BrowserS
     for i, g in enumerate(geoms):
         skin.paint_pane_frame(p, g.rect, g.title, g.browser == active and g.title != "" and g.browser >= 0, i == 0)
         if g.spec.kind in ("list", "list2"):
-            _draw_list(p, g, browsers[g.browser], g.browser == active, cut)
+            _draw_list(p, g, browsers[g.browser], g.browser == active, cut, notes)
         elif g.spec.kind == "parent":
             _draw_parent(p, g, b, parent)
         else:
@@ -116,7 +116,7 @@ def draw_explorer(p: Painter, geoms: list[PaneGeometry], browsers: list[BrowserS
     skin.paint_footer(p, pygame.Rect(0, m.height - lay.footer_h, m.width, lay.footer_h), FooterView(hint_key, tr("shortcuts"), status, toast))
 
 
-def _draw_list(p: Painter, g: PaneGeometry, b: BrowserState, is_active: bool, cut) -> None:
+def _draw_list(p: Painter, g: PaneGeometry, b: BrowserState, is_active: bool, cut, notes) -> None:
     skin = p.skin
     if b.error:
         skin.paint_message(p, g.inner, tr("Cannot show this folder"), b.error)
@@ -128,7 +128,9 @@ def _draw_list(p: Painter, g: PaneGeometry, b: BrowserState, is_active: bool, cu
         per_row = vp.columns if b.view == "grid" else 1
         first = b.top * per_row
         last = min(len(b.entries), first + vp.rows * per_row)
-        views = [row_view(i, b.entries[i], is_active and i == b.cursor, b.entries[i].path in b.selected, b.entries[i].path in cut)
+        shown = notes([b.entries[i].path for i in range(first, last)])
+        views = [row_view(i, b.entries[i], is_active and i == b.cursor, b.entries[i].path in b.selected, b.entries[i].path in cut,
+                          shown.get(b.entries[i].path, ""))
                  for i in range(first, last)]
         draw_pane_items(p, g.inner, views, vp, b.view, b.top, len(b.entries), g.cols)
 

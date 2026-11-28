@@ -62,7 +62,7 @@ class _Active:
 
 class FileController:
     def __init__(self, active, other, everyone, store: SettingsStore, trash: Trash, host: LayerHost, notify,
-                 text_clipboard: list[str] | None = None):
+                 text_clipboard: list[str] | None = None, library=None):
         """`active()` is the browser the actions apply to, `other()` the second pane's browser (None unless two lists are
         shown), `everyone()` every browser (they are all reloaded after a change)."""
         self._get_active, self._get_other, self._get_all = active, other, everyone
@@ -71,6 +71,7 @@ class FileController:
         self.text_clipboard = text_clipboard if text_clipboard is not None else [""]
         self._active: _Active | None = None
         self.journal = UndoJournal(store.get("files.undo_depth"))
+        self.library = library          # follows renames and moves so tags and favourites stay with their files
 
     @property
     def browser(self) -> BrowserState:
@@ -153,6 +154,7 @@ class FileController:
         if kind == "move" and res.ok and from_clipboard:
             self.clipboard = Clipboard()
         if kind == "move" and res.done:
+            self._follow([(s, d) for s, d in res.done])
             self._remember(Step("move", trn("{n} item", "{n} items", len(res.done)), tuple(res.done)))
         done = len(res.done)
         if res.cancelled:
@@ -204,6 +206,7 @@ class FileController:
             self._reload_all()
             self.browser.focus_name(new.name)
             if new != path:
+                self._follow([(path, new)])
                 self._remember(Step("rename", path.name, ((path, new),)))
             self.notify(tr("Renamed to “{name}”", name=new.name))
             return None
@@ -313,9 +316,14 @@ class FileController:
         except OSError as exc:
             return exc.strerror or str(exc)
         self._reload_all()
+        self._follow(done)
         self._remember(Step("rename", trn("{n} item", "{n} items", len(done)), tuple(done)))
         self.notify(trn("{n} item renamed", "{n} items renamed", len(done)))
         return None
+
+    def _follow(self, pairs) -> None:
+        if self.library is not None:
+            self.library.moved([(str(a), str(b)) for a, b in pairs])
 
     def _remember(self, step: Step) -> None:
         self.journal.depth = self.store.get("files.undo_depth")
@@ -332,6 +340,8 @@ class FileController:
             self.notify(tr("Nothing to undo"))
             return
         self._reload_all()
+        if step.kind in ("rename", "move") and not problem:
+            self._follow([(now, old) for old, now in step.pairs])
         what = {"rename": tr("Rename undone"), "move": tr("Move undone"), "trash": tr("Restored from the trash")}.get(step.kind, tr("Undone"))
         if problem in self._UNDO_PROBLEMS:
             self.notify(tr("{what}: {reason}", what=what, reason=tr_var(self._UNDO_PROBLEMS[problem])))
@@ -360,7 +370,19 @@ class FileController:
         else:
             self._do_trash(targets)
 
-    def _do_trash(self, targets: list[str]) -> None:
+    def run_job(self, title: str, work, on_done) -> None:
+        """Run `work(ctx) -> OpResult` in the background with the usual progress and cancel; `on_done(result)` after."""
+        if self._busy_notice():
+            return
+        self._start(title, work, on_done)
+
+    def trash_paths(self, paths: list[str], then=lambda: None) -> None:
+        """Move paths to the trash (undoable) without asking: the caller already asked."""
+        if self._busy_notice():
+            return
+        self._do_trash(paths, then)
+
+    def _do_trash(self, targets: list[str], then=lambda: None) -> None:
         entries = []
 
         def work(ctx: JobContext) -> OpResult:
@@ -382,6 +404,7 @@ class FileController:
             self._reload_all()
             if entries:
                 self._remember(Step("trash", trn("{n} item", "{n} items", len(entries)), entries=tuple(entries)))
+            then()
             self.notify(trn("{n} item moved to the trash", "{n} items moved to the trash", len(res.done)) if not res.cancelled
                         else tr("Cancelled: {n} done", n=len(res.done)))
             self._report(tr("Some items were not done"), res.failed)
@@ -403,6 +426,8 @@ class FileController:
 
         def done(res: OpResult) -> None:
             self._reload_all()
+            if self.library is not None:
+                self.library.forget(str(s) for s, _ in res.done)
             self.notify(trn("{n} item deleted", "{n} items deleted", len(res.done)))
             self._report(tr("Some items were not done"), res.failed)
 

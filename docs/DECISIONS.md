@@ -1,5 +1,12 @@
 # Decisions (newest first)
 
+## 2026-11-28 — Favourites and tags: SQLite with migrations, keyed by path
+- Choice: one SQLite file (standard library), keyed by absolute path, with numbered migrations run each in a transaction and a refusal (not an upgrade) for a file written by a newer version. The explorer updates the keys when it renames or moves, so the data follows files it touches; files changed by other programs lose their tags, which "forget missing items" tidies. Trashing keeps the data (so a restore brings the tags back); a permanent delete forgets it.
+- Why not extended attributes: they do not survive FAT/exFAT cards, which are the usual home of photos on this device. Why not a file id: not stable across volumes either.
+- SQLite is used from the interface thread only; worker threads get a snapshot (`excluder()`), never the connection.
+- Duplicates never delete: the scan only reports; the keep-one wizard sends the others to the trash, so Ctrl+Z recovers them.
+- Revert: `git revert` the M6 commits; the database file can simply be deleted (the export first, if wanted).
+
 ## 2026-11-28 — One page viewer for pictures and PDF, text kept apart
 - Choice: pictures and PDF pages are both "pages" of a `PageSource`; one layer, one loader (a worker that decodes the wanted page, then its neighbours, into a small cache) and one zoom/pan model (`ViewState`, pure) serve both. Only the visible part of the picture is scaled, which keeps panning a large photo cheap on the CM4. PDF rendering is delegated to `pdftoppm` rather than a library. Text has its own reader and editor because wrapping, scrolling by row and typing have nothing in common with pan and zoom.
 - The built-in viewers can be turned off (Settings → Viewer) to hand files to the system's applications: the viewers are a convenience, not a lock-in.

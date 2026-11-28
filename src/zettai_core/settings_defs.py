@@ -80,6 +80,19 @@ REGISTRY.add(S(_V + "preload", "number", N_("Pictures loaded ahead"),
                N_("Neighbouring pictures prepared in the background so the next one appears at once."), 1,
                minimum=0, maximum=4, step=1, unit=N_("pictures"), advanced=True))
 
+REGISTRY.group(Group("organisation", N_("Organisation"), N_("Favourites, tags and the search for duplicate files."), order=18))
+
+_O = "organisation."
+REGISTRY.add(S(_O + "tags_show", "choice", N_("Show tags"),
+               N_("Where a file's tags and favourite star appear."), "everywhere", (
+                   C("everywhere", N_("List and preview"), N_("After the size and date of two-line rows, and in the preview.")),
+                   C("preview", N_("Preview only"), N_("The list stays plain.")),
+                   C("never", N_("Nowhere"), N_("Tags are kept but not shown.")))))
+REGISTRY.add(S(_O + "duplicates", "choice", N_("Duplicates are"),
+               N_("How two files are judged identical when looking for duplicates."), "content", (
+                   C("content", N_("Same content"), N_("Compares what is inside: slower on a card, but reliable.")),
+                   C("name_size", N_("Same name and size"), N_("Fast, but different files could be taken for copies.")))))
+
 REGISTRY.group(Group("files", N_("Files"), N_("How the explorer copies, moves and deletes, and what it asks first."), order=20))
 
 _F = "files."

@@ -182,7 +182,12 @@ class Library:
         return [r[0] for r in self.db.execute("SELECT path FROM excluded ORDER BY path")]
 
     def is_excluded(self, path: str) -> bool:
-        return any(path == e or path.startswith(e.rstrip("/") + "/") for e in self.excluded())
+        return _inside_any(path, self.excluded())
+
+    def excluder(self):
+        """A test for worker threads: it holds today's list, so it never touches the database (SQLite stays in one thread)."""
+        folders = self.excluded()
+        return lambda path: _inside_any(path, folders)
 
     # --- following the files
     def moved(self, pairs: Iterable[tuple[str, str]]) -> None:
@@ -259,6 +264,10 @@ class Library:
                 return self.import_data(json.load(f))
         except (OSError, ValueError) as exc:
             return 0, str(exc)
+
+
+def _inside_any(path: str, folders: list[str]) -> bool:
+    return any(path == e or path.startswith(e.rstrip("/") + "/") for e in folders)
 
 
 def _statements(script: str) -> list[str]:

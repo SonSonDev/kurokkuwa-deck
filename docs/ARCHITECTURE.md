@@ -40,6 +40,7 @@ src/
     actions.py            explorer actions and contexts, on top of the common ones
     listing.py filekinds.py browser.py settings.py        pure logic and state
     fileops.py trash.py jobs.py   copy/move/rename/create/delete (conflicts asked, temp-name writes, verified), freedesktop trash, worker-thread jobs (pure)
+    library.py organisation.py duplicates.py   favourites/tags/exclusions in SQLite with migrations, their actions, duplicate finder
     viewing.py image_viewer.py text_viewer.py text_editor.py reading.py viewers.py   page sources and loader, picture/PDF viewer, text reader and editor
     trash_screen.py batch_rename.py undo.py archive_write.py   the trash list, renaming several, the undo journal, zip writing
     navigation.py places.py search.py opener.py   go to / search / filter / places / type views, drives, the scanner, opening with applications

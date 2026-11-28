@@ -41,8 +41,9 @@ def name_predicate(query: str, case: bool = False) -> Callable[[str, bool], bool
 
 class ScanSource:
     def __init__(self, roots: list[Path], predicate: Callable[[str, bool], bool], *, include_hidden: bool = False,
-                 max_results: int = 3000):
+                 max_results: int = 3000, is_excluded: Callable[[str], bool] = lambda path: False):
         self.roots = [Path(r) for r in roots]
+        self.is_excluded = is_excluded
         self.predicate, self.include_hidden, self.max_results = predicate, include_hidden, max_results
         self._entries: list[Entry] = []
         self._lock = threading.Lock()
@@ -79,6 +80,8 @@ class ScanSource:
         stack = [str(r) for r in reversed(self.roots)]
         while stack and not self._cancel.is_set():
             folder = stack.pop()
+            if self.is_excluded(folder):
+                continue
             try:
                 with os.scandir(folder) as it:
                     children = []
@@ -105,3 +108,29 @@ class ScanSource:
                 continue
             self.scanned += 1
             stack.extend(sorted(children, reverse=True))   # depth first, in name order
+
+
+class StaticSource:
+    """Results that are already known (favourites, everything with a tag): same interface as ScanSource, nothing to wait for."""
+    running = False
+    truncated = False
+    skipped = 0
+
+    def __init__(self, paths: list[str]):
+        self._entries: list[Entry] = []
+        for p in paths:
+            try:
+                with os.scandir(os.path.dirname(p)) as it:
+                    for de in it:
+                        if de.path == p:
+                            self._entries.append(entry_of(de))
+                            break
+            except OSError:
+                continue
+        self.missing = len(paths) - len(self._entries)
+
+    def snapshot(self) -> list[Entry]:
+        return list(self._entries)
+
+    def cancel(self) -> None:
+        pass
