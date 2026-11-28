@@ -26,7 +26,8 @@ python3 tools/shots.py OUT  |  tools/shots_launcher.py OUT   # headless screensh
 python3 tools/i18n.py check                            # translation catalogs in sync
 ```
 
-Dependencies are Debian packages: `python3-pygame`, `python3-pil`.
+Dependencies are Debian packages: `python3-pygame`, `python3-pil`, `python3-evdev` (trackball).
+Programs the apps call when present (each feature says so when one is missing): `ffmpeg` (video editor, video thumbnails), `poppler-utils` (PDF pages), `p7zip-full` (7z), `udisks2` and `libglib2.0-bin` (eject, open with), `wlr-randr` (screen density), `xdg-utils` (open a link), `wl-clipboard` (Silent Fill clipboard). For Korean text install `fonts-nanum` or `fonts-noto-cjk`; Japanese and Chinese work with the installed `Droid Sans Fallback`. The full list with the reason for each is kept in `~/docs/ETAT-PAQUETS.md` on the device.
 
 ## Documentation
 
