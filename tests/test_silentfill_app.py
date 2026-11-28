@@ -145,7 +145,7 @@ class AppTests(unittest.TestCase):
         copied = []
         import zettai_silentfill.app as module
         original = module.copy_to_clipboard
-        module.copy_to_clipboard = lambda text, *a, **k: copied.append(text) or True
+        module.copy_to_clipboard = lambda text, *a, **k: copied.append(text)
         self.addCleanup(setattr, module, "copy_to_clipboard", original)
         self.start()
         self.press("enter")
@@ -226,6 +226,48 @@ class ServerChangeTests(AppTests):
                   client_factory=FakeClient)
         self.addCleanup(app.worker.stop)
         self.assertEqual((app.connection.origin, app.connection.session), ("https://new.example.org", ""))
+
+
+class FakeProc:
+    def __init__(self, code=0, hang=False):
+        import io
+        self.stdin, self.code, self.hang, self.killed = io.BytesIO(), code, hang, False
+        self.stdin.close = lambda: None
+
+    def wait(self, timeout=None):
+        if self.hang:
+            import subprocess
+            raise subprocess.TimeoutExpired("x", timeout)
+        return self.code
+
+    def kill(self):
+        self.killed = True
+
+
+class ClipboardTests(unittest.TestCase):
+    def test_prefers_wayland_then_falls_back_to_xclip(self):
+        from zettai_silentfill.system import copy_to_clipboard
+        started = []
+
+        def popen(cmd, **kw):
+            started.append(cmd[0])
+            if cmd[0] == "wl-copy":
+                raise FileNotFoundError
+            return FakeProc()
+        self.assertIsNone(copy_to_clipboard("x", {"WAYLAND_DISPLAY": "w", "DISPLAY": ":0"}, popen))
+        self.assertEqual(started, ["wl-copy", "xclip"])
+
+    def test_a_tool_that_never_answers_is_killed_and_reported(self):
+        from zettai_silentfill.system import copy_to_clipboard
+        proc = FakeProc(hang=True)
+        self.assertEqual(copy_to_clipboard("x", {"DISPLAY": ":0"}, lambda *a, **k: proc), "xclip did not answer")
+        self.assertTrue(proc.killed)
+
+    def test_reasons(self):
+        from zettai_silentfill.system import copy_to_clipboard
+        self.assertEqual(copy_to_clipboard("x", {}), "no display")
+        self.assertEqual(copy_to_clipboard("x", {"WAYLAND_DISPLAY": "w"}, lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError())),
+                         "wl-copy is not installed")
 
 
 class StateTests(unittest.TestCase):

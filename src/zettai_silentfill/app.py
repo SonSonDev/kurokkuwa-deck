@@ -381,10 +381,8 @@ class App:
 
     def _copy(self, item: Item) -> None:
         text = item.body if item.kind in ("text", "link") else item.title
-        if text and copy_to_clipboard(text):
-            self.toast(tr("Copied"))
-        else:
-            self.toast(tr("Could not copy (is xclip installed?)"))
+        problem = copy_to_clipboard(text) if text else tr("nothing to copy")
+        self.toast(tr("Copied") if problem is None else tr("Could not copy: {reason}", reason=problem))
 
     def _download(self, item: Item) -> None:
         if item.kind != "file" or self.client is None:
