@@ -470,6 +470,7 @@
  "limit reached": "limite atteinte",
  "limit reached, refine the search": "limite atteinte, affinez la recherche",
  "line {row}, column {col}": "ligne {row}, colonne {col}",
+ "loading {done} / {total}": "chargement {done} / {total}",
  "lower case": "minuscules",
  "measuring…": "mesure…",
  "muted": "coupé",

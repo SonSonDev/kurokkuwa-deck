@@ -3,6 +3,7 @@ copy/move to a folder, and the picture viewer on Enter. Drawing goes through the
 from __future__ import annotations
 
 import os
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -61,6 +62,17 @@ class GalleryLayer:
     @property
     def live(self) -> bool:
         return self.source.running or self.sv.worker.pending()
+
+    @property
+    def loading(self) -> tuple[str, float | None] | None:
+        """What is still loading, for the indicator: (text, fraction or None when unknown), or None when everything is in.
+        Searching the folder comes first (no total yet), then the thumbnails of what is on screen and just around it."""
+        if self.source.running:
+            return tr("searching…"), None
+        done, total = self.sv.worker.progress()
+        if done < total:
+            return tr("loading {done} / {total}", done=done, total=total), done / total
+        return None
 
     def _grouping(self) -> str:
         return self.sv.settings("gallery.grouping")
@@ -267,11 +279,14 @@ class GalleryLayer:
         skin = p.skin
         n = len(self.layout)
         right = trn("{n} picture", "{n} pictures", n) + (("   ·   " + tr("{n} selected", n=len(self.selected))) if self.selected else "")
-        if self.source.running:
-            right += "   ·   " + tr("searching…")
+        load = self.loading
+        if load:
+            right += "   ·   " + load[0]
         elif getattr(self.source, "truncated", False):
             right += "   ·   " + tr("limit reached")
         skin.paint_viewer_bar(p, pygame.Rect(0, 0, p.rect.w, bar_h), self.title, right)
+        if load:                                      # a thin line under the top bar: filled as the thumbnails come in
+            skin.paint_load_line(p, pygame.Rect(0, bar_h, p.rect.w, max(2, p.m.px(2))), load[1], time.monotonic())
         cur = self.layout.flat[self.cursor].name if self.layout.flat and self.cursor < len(self.layout.flat) else ""
         skin.paint_viewer_bar(p, pygame.Rect(0, p.rect.h - bar_h, p.rect.w, bar_h),
                               cur or tr("Enter opens · Space selects · G groups · +/- size · F5 copies · F6 moves · Esc closes"), "", top=False)

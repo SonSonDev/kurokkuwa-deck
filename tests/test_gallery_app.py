@@ -210,6 +210,26 @@ class _GrowingSource:
         return list(self.entries)
 
 
+class LoadingIndicatorTests(unittest.TestCase):
+    def layer(self, scanning, ready, wanted):
+        from types import SimpleNamespace
+        source = _GrowingSource()
+        source.running = scanning
+        worker = SimpleNamespace(progress=lambda: (ready, wanted))
+        return GalleryLayer("t", source, SimpleNamespace(settings=lambda key: "day", worker=worker), "/pics")
+
+    def test_searching_comes_first_with_no_total(self):
+        self.assertEqual(self.layer(True, 0, 0).loading, ("searching…", None))
+
+    def test_thumbnails_show_how_many_are_in(self):
+        text, fraction = self.layer(False, 10, 40).loading
+        self.assertEqual((text, fraction), ("loading 10 / 40", 0.25))
+
+    def test_nothing_shows_once_everything_is_in(self):
+        self.assertIsNone(self.layer(False, 40, 40).loading)
+        self.assertIsNone(self.layer(False, 0, 0).loading)
+
+
 class CursorWhilePicturesArriveTests(unittest.TestCase):
     def layer(self, grouping="day"):
         from types import SimpleNamespace

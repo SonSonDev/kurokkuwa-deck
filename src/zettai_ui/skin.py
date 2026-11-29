@@ -270,6 +270,18 @@ class Skin:
     def paint_app(self, p: "Painter", rect: pygame.Rect, v: AppView) -> None:
         raise NotImplementedError
 
+    def paint_load_line(self, p: "Painter", rect: pygame.Rect, fraction: float | None, t: float = 0.0) -> None:
+        """A thin line for work in progress: filled up to `fraction`, or a dash sweeping along it when the total is unknown
+        (`t` = seconds, only used then). Colours come from the palette, so every skin gets it."""
+        pal = self.palette
+        p.fill(rect, pal.line)
+        if fraction is None:
+            w = max(1, rect.w // 5)
+            x = rect.x + int((t * 0.8 % 1.0) * (rect.w + w)) - w
+            p.fill(pygame.Rect(x, rect.y, w, rect.h).clip(rect), pal.accent)
+        else:
+            p.fill(pygame.Rect(rect.x, rect.y, int(rect.w * min(1.0, max(0.0, fraction))), rect.h), pal.accent)
+
     def paint_progress(self, p: "Painter", rect: pygame.Rect, fraction: float, label: str) -> None:
         """Loading screen: a bar and what is being done."""
         pal, m = self.palette, p.m

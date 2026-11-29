@@ -182,6 +182,11 @@ class ThumbWorker:
         with self._lock:
             return any(p not in self._ready for p in self._wanted)
 
+    def progress(self) -> tuple[int, int]:
+        """(thumbnails ready, thumbnails wanted) for the current wish list: what a loading indicator shows."""
+        with self._lock:
+            return sum(1 for p in self._wanted if p in self._ready), len(self._wanted)
+
     def _next(self) -> tuple[str, int] | None:
         for p in self._wanted:
             if p not in self._ready and p not in self._claimed:

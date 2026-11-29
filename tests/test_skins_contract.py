@@ -42,6 +42,22 @@ class SkinContract(unittest.TestCase):
         surface = pygame.Surface((w, h))
         return Painter(surface, skin, make_metrics(w, h, ppi)), surface
 
+    def test_the_load_line_stays_in_its_rectangle_and_shows_the_progress(self):
+        def check(skin):
+            p, surface = self.painter(skin, 400, 100, 160)
+            rect = pygame.Rect(20, 40, 300, 3)
+            for fraction, t in ((0.0, 0), (0.5, 0), (1.0, 0), (None, 0.0), (None, 0.37), (None, 0.99)):
+                surface.fill((0, 0, 0))
+                skin.paint_load_line(p, rect, fraction, t)
+                outside = surface.copy()
+                outside.fill((0, 0, 0), rect)
+                self.assertEqual(pygame.transform.average_color(outside)[:3], (0, 0, 0), (fraction, t))   # nothing leaks out
+            surface.fill((0, 0, 0))
+            skin.paint_load_line(p, rect, 0.5)
+            self.assertEqual(surface.get_at((rect.x + 10, rect.y + 1))[:3], skin.palette.accent)          # the filled part
+            self.assertEqual(surface.get_at((rect.right - 10, rect.y + 1))[:3], skin.palette.line)        # the rest of the track
+        self.for_each_skin(check)
+
     # --- declaration
     def test_registry_is_consistent(self):
         keys = skin_keys()

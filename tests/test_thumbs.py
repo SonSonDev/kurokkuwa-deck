@@ -109,6 +109,19 @@ class WorkerTests(Tmp):
         self.assertTrue(w.wait_idle())
         self.assertIsNotNone(w.get(paths[7]))
 
+    def test_progress_counts_what_is_ready_among_what_is_wanted(self):
+        paths = [self.pic(f"p{i}.png", (100 + i, 100)) for i in range(4)]
+        w = ThumbWorker(self.cache, threads=2)
+        self.addCleanup(w.stop)
+        self.assertEqual(w.progress(), (0, 0))                     # nothing wanted: nothing to show
+        w.want(paths, 96)
+        self.assertTrue(w.wait_idle())
+        self.assertEqual(w.progress(), (4, 4))
+        w.want(paths + [self.pic("late.png")], 96)
+        done, total = w.progress()
+        self.assertEqual(total, 5)
+        self.assertLessEqual(done, 5)
+
     def test_changing_the_size_starts_again_and_reuses_nothing_wrong(self):
         p = self.pic("a.png", (500, 500))
         w = ThumbWorker(self.cache)
