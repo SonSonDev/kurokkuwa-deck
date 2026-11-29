@@ -46,6 +46,7 @@ class ComicViewerLayer(ImageViewerLayer):
         start = progress.page_for(self.key, book.count) if progress and settings("comics.resume") else 0
         source, index, loader = self._make(start, settings)
         super().__init__(source, index, settings, loader=loader)
+        self.bars = not settings("comics.fullscreen")             # the page fills the screen unless the reader wants the bars
 
     # --- layouts
     def _make(self, page: int, settings=None):

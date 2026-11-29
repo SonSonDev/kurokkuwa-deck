@@ -227,6 +227,9 @@ REGISTRY.add(S(_Comics + "zoom", "choice", N_("Page fit"),
                N_("How a page is shown when it opens; the arrows and the ball scroll down the page, then go to the next one."), "width", (
                    C("width", N_("Fit the width"), N_("As wide as the screen, read from top to bottom like a PDF.")),
                    C("fit", N_("Whole page"), N_("The whole page on screen; zoom in to read the text."))), section=N_("Pages")))
+REGISTRY.add(S(_Comics + "fullscreen", "toggle", N_("Hide the bars while reading"),
+               N_("A comic opens with the title and help bars hidden, so the page fills the screen; F shows them again."), True,
+               section=N_("Pages")))
 REGISTRY.add(S(_Comics + "resume", "toggle", N_("Resume where you stopped"),
                N_("A comic opens on the page where you stopped; off always starts on the first page."), True, section=N_("Pages")))
 REGISTRY.add(S(_Comics + "step_base", "choice", N_("Strip step based on"),

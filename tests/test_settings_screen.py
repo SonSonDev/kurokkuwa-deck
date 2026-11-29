@@ -75,7 +75,7 @@ class GroupScreenTests(unittest.TestCase):
         entries = sl._entries()
         self.assertEqual(entries[0][0].kind, "header")                    # the screen opens on a heading,
         self.assertEqual(entries[sl._current()[0]][0].label, "Page layout")  # the cursor on the first setting
-        self.assertEqual(len(sl._selectable()), 12)
+        self.assertEqual(len(sl._selectable()), 13)
 
     def test_dependent_settings_share_a_section(self):
         sl = layer()

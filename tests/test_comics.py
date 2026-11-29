@@ -157,6 +157,23 @@ class LayerTests(Tmp):
         self.addCleanup(layer.loader.stop)
         return layer
 
+    def test_the_bars_are_hidden_when_the_comic_opens_if_the_setting_says_so_and_f_brings_them_back(self):
+        self.assertTrue(self.layer().bars)                                   # (the test settings leave it off: bars shown as before)
+        L = self.layer(**{"comics.fullscreen": True})
+        self.assertFalse(L.bars)                                             # the page fills the screen
+        L.handle("viewer.fullscreen")
+        self.assertTrue(L.bars)                                              # F shows them
+        L.handle("viewer.fullscreen")
+        self.assertFalse(L.bars)
+
+    def test_changing_the_layout_keeps_the_bars_as_the_reader_left_them(self):
+        L = self.layer(**{"comics.fullscreen": True})
+        L.handle("comic.layout")
+        self.assertFalse(L.bars)
+        L.handle("viewer.fullscreen")
+        L.handle("comic.layout")
+        self.assertTrue(L.bars)
+
     def test_a_book_read_over_a_network_can_ask_for_parallel_loading_in_every_layout(self):
         from zettai_media.comic_viewer import ComicViewerLayer
 
