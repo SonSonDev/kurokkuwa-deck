@@ -47,6 +47,20 @@ class GalleryCase(LayoutCase):
         self.app.draw()
 
 
+class GalleryRedrawTests(GalleryCase):
+    def test_thumbnails_that_arrive_after_a_frame_are_drawn_without_a_key_press(self):
+        """The loop redraws only while `live` is true: when the last thumbnail arrives just after a frame was drawn
+        with blank tiles, the wall must still ask for one more frame."""
+        import unittest.mock as mock
+        g = self.open_gallery()                                          # everything loaded and drawn
+        worker = self.app.thumb_worker()
+        with mock.patch.object(worker, "pending", return_value=True):    # the frame being drawn saw thumbnails missing
+            self.app.draw()
+        self.assertTrue(g.live, "blank tiles were drawn and the thumbnails are ready: one more frame is needed")
+        self.app.draw()
+        self.assertFalse(g.live)
+
+
 class StandaloneGalleryTests(GalleryCase):
     """The launcher's Gallery entry: `zettai-explorer --gallery FOLDER` shows the wall and quits when it closes."""
     def test_the_wall_opens_at_once_and_closing_it_quits(self):

@@ -337,5 +337,23 @@ class SkinPaneHooksTests(unittest.TestCase):
                 self.assertTrue(ys.max() <= rect.bottom, (key, w))
 
 
+class PreviewRedrawTests(LayoutCase):
+    def test_a_preview_that_arrives_after_the_loading_frame_is_drawn_without_a_key_press(self):
+        """The loop redraws while `_preview_busy()`. The preview may arrive just after "loading" was drawn: the app must
+        still ask for one more frame, or the pane stays on "loading" until a key is pressed."""
+        import unittest.mock as mock
+        self.app.settings_store.set("explorer.layout", "preview")
+        self.app.browser.focus_name("file01.txt")
+        self.app.draw()
+        self.settle_preview()                                            # the preview is ready and drawn
+        self.assertFalse(self.app._preview_busy())
+        with mock.patch.object(self.app.preview, "get", return_value=None):   # the frame being drawn saw it as not ready
+            self.app.draw()
+            self.assertTrue(self.app._preview_busy())
+        self.assertTrue(self.app._preview_busy(), "the pane shows loading while the preview is ready: one more frame is needed")
+        self.app.draw()
+        self.assertFalse(self.app._preview_busy())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -34,6 +34,7 @@ class ImageViewerLayer:
         self.closed = False
         self.after_close: Callable[[], None] | None = None
         self.viewport = pygame.Rect(0, 0, 1280, 720)         # set at draw time
+        self._drew_blank = True                              # nothing drawn yet: the first frame is still to come
         self._surfaces: dict = {}                            # page key -> [Surface, …] (kept for the pages in the loader's cache)
         self._scaled: tuple | None = None
         self._origin = time.monotonic()
@@ -53,8 +54,10 @@ class ImageViewerLayer:
 
     @property
     def live(self) -> bool:
+        """Whether the loop must keep redrawing. Also true while the last frame drawn was the loading screen: the picture
+        may have arrived since, and without one more frame "Loading…" would stay until a key is pressed."""
         page = self.loader.get(self.index)
-        return page is None or len(page.frames) > 1 or self.loader.busy()
+        return page is None or len(page.frames) > 1 or self.loader.busy() or self._drew_blank
 
     def close(self) -> None:
         self.loader.stop()
@@ -165,6 +168,7 @@ class ImageViewerLayer:
         bar_h = skin.viewer_bar_h(m)
         view = pygame.Rect(0, 0, p.rect.w, p.rect.h)
         self.viewport = view
+        self._drew_blank = self._page() is None
         right = self._paint(p, view)
         if self.bars:
             skin.paint_viewer_bar(p, pygame.Rect(0, 0, p.rect.w, bar_h), self.source.name(self.index), self._count_text() + (f"   ·   {right}" if right else ""))

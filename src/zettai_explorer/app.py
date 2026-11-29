@@ -92,6 +92,7 @@ class App:
         self.parent_column = ParentColumn()
         self.preview = PreviewManager(self._preview_limits)
         self._pv_target: tuple[str, float] | None = None   # (path under the cursor, when it got there)
+        self._drew_loading_preview = False                 # the last frame showed "loading": one more is needed when it arrives
         self.layers: list = []
         self.trash = trash or Trash()
         try:
@@ -286,6 +287,7 @@ class App:
 
     def _preview_view(self, geoms: list[PaneGeometry]) -> PreviewView:
         """The preview of the item under the cursor: requested after a short pause, shown when the worker has it."""
+        self._drew_loading_preview = False
         if not self._has_preview(geoms):
             return PreviewView("empty")
         cur = self.browser.current
@@ -301,6 +303,7 @@ class App:
         if now - self._pv_target[1] >= self.settings_store.get("explorer.preview_delay") / 1000:
             self.preview.request(cur.path)
         data = self.preview.get(cur.path)
+        self._drew_loading_preview = data is None
         if data is None:
             return PreviewView("loading", cur.name)
         if data.image and getattr(data, "surface", None) is None:
@@ -324,7 +327,8 @@ class App:
     def _preview_busy(self) -> bool:
         """True while a preview is being waited for or computed: the screen keeps redrawing to show it when it arrives."""
         cur = self.browser.current
-        return cur is not None and self.preview.get(cur.path) is None and self._pv_target is not None
+        waiting = cur is not None and self.preview.get(cur.path) is None and self._pv_target is not None
+        return waiting or self._drew_loading_preview      # the preview may have arrived since the "loading" frame was drawn
 
     # --- events
     def handle_event(self, ev: pygame.event.Event) -> None:

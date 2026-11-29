@@ -55,13 +55,16 @@ class GalleryLayer:
         self._count = -1
         self._grouping_seen = ""
         self._columns = 1
+        self._drew_incomplete = True                      # nothing drawn yet
         self._removed: set[str] = set()
         self._surfaces: dict[str, pygame.Surface] = {}
 
     # --- data
     @property
     def live(self) -> bool:
-        return self.source.running or self.sv.worker.pending()
+        # also while the last frame drawn was incomplete: the thumbnails may have arrived since, and without one more frame
+        # a blank tile would stay blank until a key is pressed
+        return self.source.running or self.sv.worker.pending() or self._drew_incomplete
 
     @property
     def loading(self) -> tuple[str, float | None] | None:
@@ -240,6 +243,7 @@ class GalleryLayer:
                 if lay.rows[r].kind == "tiles":
                     ahead.extend(lay.flat[i].path for i in range(lay.rows[r].first, lay.rows[r].first + lay.rows[r].count))
         self.sv.worker.want(wanted + ahead, bucket)
+        self._drew_incomplete = self.source.running or self.sv.worker.pending()     # before the tiles are painted
         clip = p.surface.get_clip()
         p.surface.set_clip(area)
         for row, y, h in placements:

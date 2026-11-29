@@ -34,6 +34,20 @@ class ViewerCase(LayoutCase):
 
 
 class ImageViewerTests(ViewerCase):
+    def test_a_picture_that_arrives_after_the_loading_screen_is_drawn_without_a_key_press(self):
+        """The loop redraws only while `live` is true. The picture may finish loading just after "Loading…" was drawn:
+        the viewer must then still ask for one more frame, or the message stays on screen until a key is pressed."""
+        import unittest.mock as mock
+        self.press("enter")
+        v = self.app.layers[-1]
+        self.addCleanup(v.loader.stop)
+        v.loader.wait_idle()                                        # the picture is ready...
+        with mock.patch.object(v.loader, "get", return_value=None):  # ...but the frame being drawn saw it as not loaded yet
+            self.app.draw()
+        self.assertTrue(v.live, "the screen shows Loading… and the picture is ready: one more frame is needed")
+        self.app.draw()                                             # that frame
+        self.assertFalse(v.live)
+
     def test_enter_opens_the_picture_among_its_neighbours(self):
         v = self.open_viewer()
         self.assertEqual((v.index, v.source.count), (0, 3))
