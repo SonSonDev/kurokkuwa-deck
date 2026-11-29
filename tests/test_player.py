@@ -207,7 +207,7 @@ class LayerTests(unittest.TestCase):
         FakeProc.commands = []
         self.now = [100.0]
         self.sink = FakeSink()
-        self.settings = {"viewer.seek_step": "10", "viewer.video_size": "64", "viewer.video_fps": "10", "viewer.autoplay_next": True}.get
+        self.settings = {"playback.seek_step": "10", "playback.video_size": "64", "playback.video_fps": "10", "playback.autoplay_next": True}.get
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.files = []
@@ -276,7 +276,7 @@ class LayerTests(unittest.TestCase):
 
     def test_bars_setting_always_and_never(self):
         for mode, expected in (("always", True), ("never", False)):
-            self.settings = {**{"viewer.seek_step": "10", "viewer.video_size": "64", "viewer.video_fps": "10"}, "viewer.player_bars": mode}.get
+            self.settings = {**{"playback.seek_step": "10", "playback.video_size": "64", "playback.video_fps": "10"}, "playback.bars": mode}.get
             layer = self.layer(0)
             self.now[0] += 10.0
             self.assertEqual(layer.bars, expected)
@@ -352,7 +352,7 @@ class LayerTests(unittest.TestCase):
         self.assertEqual(layer.path.name, "b.mp3")
 
     def test_autoplay_can_be_turned_off(self):
-        self.settings = {"viewer.seek_step": "10", "viewer.video_size": "64", "viewer.video_fps": "10", "viewer.autoplay_next": False}.get
+        self.settings = {"playback.seek_step": "10", "playback.video_size": "64", "playback.video_fps": "10", "playback.autoplay_next": False}.get
         layer = self.layer()
         wait_for(lambda: all(layer.engine._done.values()))
         self.sink.pending = 0
@@ -477,7 +477,7 @@ class InTheExplorerTests(unittest.TestCase):
     def test_the_system_player_is_used_when_the_setting_is_off(self):
         launched = []
         self.app.nav.spawn = lambda cmd, **kw: launched.append(cmd)   # never start a real program from a test
-        self.app.settings_store.set("viewer.player", False)
+        self.app.settings_store.set("playback.enabled", False)
         self.app.browser.focus_name("tone.mp3")
         self.case.press("enter")
         self.assertEqual(self.app.layers, [])

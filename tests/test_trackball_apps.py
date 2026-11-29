@@ -12,6 +12,7 @@ import pygame
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_launcher_logic import FakeProc, FakeWindows
+from test_settings_screen import enter
 from zettai_core.settings_schema import REGISTRY
 from zettai_core.settings_store import SettingsStore
 from zettai_core.trackball import BallStep
@@ -212,18 +213,21 @@ class SettingsLayerTests(unittest.TestCase):
         self.layer = SettingsLayer(self.store, self.ran.append)
 
     def open_group(self):
-        self.layer.handle("settings.activate")        # the first (only) group: Trackball
+        enter(self.layer, "Trackball")                # under "Controls": not the first group of the list
 
     def labels(self):
         return [(r.kind, r.label) for r, _, _ in self.layer._entries()]
 
     def test_groups_then_settings_with_advanced_last(self):
-        self.assertEqual([l for _, l in self.labels()], ["Trackball", "General", "Launcher", "Silent Fill", "Explorer", "Viewer", "Organisation", "Gallery", "Files", "Video"])
+        rows = self.labels()
+        self.assertEqual(rows[0], ("header", "General"))             # groups come under their category heading
+        self.assertIn(("action", "Trackball"), rows)
+        self.assertLess(rows.index(("header", "Controls")), rows.index(("action", "Trackball")))
         self.open_group()
         labels = self.labels()
-        self.assertEqual(labels[0], ("action", "Use the trackball"))
-        self.assertIn(("header", "Advanced"), labels)
-        self.assertEqual(labels.index(("header", "Advanced")), len(labels) - 4)   # then dead zone, typing pause, end of a roll... after the header
+        self.assertEqual(labels[:2], [("header", "Use"), ("action", "Use the trackball")])   # sections, not one long list
+        self.assertIn(("header", "Advanced · Feel"), labels)
+        self.assertEqual(labels.index(("header", "Advanced · Feel")), len(labels) - 4)   # then dead zone, typing pause, end of a roll
         self.assertEqual(labels[-1][1], "End of a roll")
 
     def test_headers_are_not_selectable_and_the_cursor_stops_at_the_ends(self):
@@ -298,6 +302,10 @@ class SettingsLayerTests(unittest.TestCase):
         self.assertEqual(self.layer.handle("nav.cancel"), CLOSE)
 
     def test_notes_explain_the_selection(self):
+        for _ in range(40):                                           # on the group row: its intro is shown
+            if self.layer._entries()[self.layer._current()[0]][0].label == "Trackball":
+                break
+            self.layer.handle("nav.down")
         self.assertIn("move the focus", self.layer._notes()[0])      # the group's intro
         self.open_group()
         self.go("trackball.vertical")
@@ -323,7 +331,8 @@ class SettingsLayerTests(unittest.TestCase):
         self.store.set("trackball.invert", True)
         self.assertTrue({r.label: r.customized for r, _, _ in self.layer._entries()}["Reverse the direction"])
         self.layer.handle("nav.cancel")
-        self.assertEqual(self.layer._entries()[0][0].keys, "1 changed")
+        group_row = next(r for r, _, _ in self.layer._entries() if r.label == "Trackball")
+        self.assertEqual(group_row.keys, "1 changed")
 
     def test_draws_with_every_skin_and_size(self):
         for key in skin_keys():
@@ -457,7 +466,7 @@ class ExplorerBallTests(unittest.TestCase):
     def test_settings_from_the_menu_and_the_key(self):
         self.app.on_chord("ctrl+,")
         self.assertIsInstance(self.app.layers[-1], SettingsLayer)
-        self.app.on_chord("enter")                    # open the Trackball group
+        enter(self.app.layers[-1], "Trackball")       # the group sits under "Controls", not first in the list
         self.app.on_chord("down")                     # "Active"
         self.app.on_chord("right")
         self.assertEqual(self.app.settings_store.get("trackball.activation"), "shift")
@@ -471,9 +480,13 @@ class ExplorerBallTests(unittest.TestCase):
 
     def test_the_test_screen_is_reachable_and_redraws_by_itself(self):
         self.app.on_chord("ctrl+,")
-        self.app.on_chord("enter")
-        while self.app.layers[-1]._current()[1].key != "trackball.test":
+        enter(self.app.layers[-1], "Trackball")
+        for _ in range(40):   # bounded: a missing row must fail, not hang
+            if self.app.layers[-1]._current()[1].key == "trackball.test":
+                break
             self.app.on_chord("down")
+        else:
+            self.fail("the trackball test row is not reachable")
         self.app.on_chord("enter")
         self.assertTrue(self.app.layers[-1].live)
         self.roll(0, 40)

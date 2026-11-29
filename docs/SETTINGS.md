@@ -27,22 +27,56 @@ REGISTRY.add(S("trackball.vertical", "choice", N_("Rolling up and down"),
 Kinds: `choice`, `toggle`, `number` (minimum, maximum, step, unit), `action` (a row that opens something: the app handles its id,
 listed in `HANDLED_SETTING_ACTIONS`). Declaring validates at import time; a bad declaration fails at once.
 
+## How the settings are organised
+Three levels, named after what the owner is doing or configuring, never after the code that reads them:
+**category → group → section**. The screen lists the groups under their category's heading; inside a group, sections have
+headings too. There is no catch-all group (an earlier "Viewer" group mixed pictures, comics, text, sound and video; it is gone).
+
+| Category | Groups today |
+|---|---|
+| General | General (language) |
+| Controls | Trackball |
+| Files | Explorer, File operations, Organisation |
+| Media | Pictures, Gallery, Comics, Playback, Text, Video editor |
+| Apps | Launcher, Silent Fill (and any app that declares its own groups) |
+
+Run `python3 tools/settings_overview.py` for the exact current list (groups, sections, settings), so this table never has to
+be the only place that knows.
+
+### Where does a new setting go?
+1. Ask *which thing would the owner say they are configuring?* and use the group of that thing (Comics, Playback…). If the
+   thing is a medium or an app and has no group yet, create one in the matching category. Never use a catch-all.
+2. A setting that two groups need is declared **once in each** (like `pictures.preload` and `comics.preload`), so that
+   whoever tunes one finds it there; share a single setting only when the two must always stay equal.
+3. Related settings sit together in one **section**, named for what they share (Display, Sorting, Opening, Preview…). Order
+   inside a section: master switch first, then what is changed most often.
+4. Settings that depend on each other share a section, and a help text never says "above" or "below": it names the setting.
+5. Labels do not repeat the group's name ("Page layout" in Comics, not "Comic page layout").
+6. Moving or renaming a setting is allowed, never silent: declare `REGISTRY.rename("old.key", "new.key")` and the store
+   carries the stored value over (and writes the new key at once). A setting split in two is `rename(old, new_a, new_b)`.
+7. Another repository's app declares its groups in the same registry, with a category (`Group(..., category="apps")`), and
+   calls `REGISTRY.problems()` in its tests.
+
 ## Conventions (checked by `tests/test_settings.py`)
-- **Group**: a label and an intro sentence. A group lists its **basic** settings first, its `advanced=True` ones in an "Advanced" section after.
-- **Label** ≤ 30 characters; **help** = ONE sentence ≤ 120 characters saying *what it does and when to change it*.
+- **Group**: a label, an intro sentence and a category. A group lists its **basic** settings first, then its `advanced=True`
+  ones in "Advanced" (or "Advanced · <section>") headings. Two groups never share a label.
+- **Size**: more than 6 settings → divided into sections, and then **every** setting of the group has one; a section holds at
+  least 2 settings and a division has at least 2 sections; more than 14 settings → split the group; at most 7 groups per category.
+- **Label** ≤ 30 characters; **help** = ONE sentence ≤ 120 characters saying *what it does and when to change it*; **section** ≤ 24.
 - **Options are named** (≤ 24 characters) and **each explains itself** in a hint (≤ 70). Prefer named levels (Low, Medium, High) to raw numbers.
 - A raw **number** is advanced, has a unit and at most 40 steps.
 - Every text goes through `N_()` (translation); every setting must be **wired** to behaviour (no dead options), and every
   `action` row must be handled.
+- Every rename has its target declared and its old key gone (`REGISTRY.problems()` is empty).
 - Choose the default you would pick blind, and make every other viable option reachable.
 
 ## The screen
-Groups, then the settings of a group. The value is on the right (accent colour when it differs from the default). Under the
-list two lines always explain the selected row: what it does, then what the current option means (or the range, and the
-default when changed). Left/Right change a value, Enter cycles it or opens a sub-screen, R restores one setting,
-Ctrl+Shift+R the whole group. All of it is remappable like any other action.
+First the groups under their category's heading, then the settings of a group under their section headings. The value is on
+the right (accent colour when it differs from the default). Under the list two lines always explain the selected row: what it
+does, then what the current option means (or the range, and the default when changed); on a group, what the group is for.
+Left/Right change a value, Enter cycles it or opens a sub-screen, R restores one setting, Ctrl+Shift+R the whole group.
+Moving onto the first setting of a section brings its heading into view. All of it is remappable like any other action.
 
 ## Current groups
-- **Explorer**: layout (automatic / single / list and preview / three columns / two lists), pane widths (balanced / wide list / wide preview), preview pictures (on/off); advanced: preview delay (ms), largest picture previewed (MB).
-- **Files** (explorer): ask before the trash (always / only for several items / never), when a name is taken (ask / keep both / skip), show the progress (always / only when it takes time / never), check moves between disks (size / full comparison).
-- **Trackball** (shared by all apps): see `SPEC.md`, section « Trackball ».
+See the table above and `tools/settings_overview.py`. Values shared by every Zettai app live in
+`~/.config/zettai/settings.json`; the trackball is described in `SPEC.md`, section « Trackball ».

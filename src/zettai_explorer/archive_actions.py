@@ -46,7 +46,7 @@ class ArchiveController:
         return self._active()
 
     def limits(self) -> Limits:
-        return Limits(max_total=int(self.store.get("files.archive_limit")) * 1024 ** 3)
+        return Limits(max_total=int(self.store.get("explorer.archive_limit")) * 1024 ** 3)
 
     def handle(self, action: str) -> bool:
         if action not in HANDLED:

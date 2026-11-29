@@ -27,7 +27,7 @@ class ImageViewerLayer:
                  on_edit: Callable[[str], None] | None = None):
         self.source, self.index, self.get = source, index, settings
         self.on_edit = on_edit
-        self.loader = loader or PageLoader(source, capacity=2 * int(settings("viewer.preload")) + 1)
+        self.loader = loader or PageLoader(source, capacity=2 * int(settings("pictures.preload")) + 1)
         self.state = ViewState()
         self.show_info = False
         self.bars = True
@@ -42,12 +42,12 @@ class ImageViewerLayer:
 
     # --- state
     def _apply_default_mode(self) -> None:
-        mode = self.source.default_mode if self.source.default_mode != "fit" else self.get("viewer.zoom")
+        mode = self.source.default_mode if self.source.default_mode != "fit" else self.get("pictures.zoom")
         self.state.set_mode(mode)
         self._pending = "top"        # where to put the view once the page size is known: "top", "bottom" or None
 
     def _want(self) -> None:
-        n = int(self.get("viewer.preload"))
+        n = int(self.get("pictures.preload"))
         order = [self.index] + [self.index + d * k for k in range(1, n + 1) for d in (1, -1)]
         self.loader.want(order)
 
@@ -100,7 +100,7 @@ class ImageViewerLayer:
         page = self._page()
         if page is None or not page.frames:
             return None
-        return (*page.size, self.viewport.w, self.viewport.h, bool(self.get("viewer.enlarge")))
+        return (*page.size, self.viewport.w, self.viewport.h, bool(self.get("pictures.enlarge")))
 
     def _pan(self, dx: float, dy: float) -> None:
         g = self._geometry()
@@ -110,7 +110,7 @@ class ImageViewerLayer:
         iw, ih, vw, vh, enlarge = g
         movable = self.state.limits(iw, ih, vw, vh, enlarge)[0 if axis == "x" else 1] > 0.5
         if not movable:
-            if self.get("viewer.ball") == "auto":
+            if self.get("pictures.ball") == "auto":
                 self.go(-direction if axis == "x" and self._flip_x() else direction)
             return
         step = (vw if axis == "x" else vh) * PAN_FRACTION
@@ -226,9 +226,9 @@ class ImageViewerLayer:
                           max(1, round(visible.w / scale)), max(1, round(visible.h / scale))).clip(base.get_rect())
         if src.w <= 0 or src.h <= 0:
             return
-        key = (self.source.key(self.index), self._frame_index(page), st.rotation, src.topleft, src.size, visible.size, bool(self.get("viewer.smooth")))
+        key = (self.source.key(self.index), self._frame_index(page), st.rotation, src.topleft, src.size, visible.size, bool(self.get("pictures.smooth")))
         if self._scaled is None or self._scaled[0] != key:
             piece = base.subsurface(src)
-            out = pygame.transform.smoothscale(piece, visible.size) if self.get("viewer.smooth") and scale != 1 else pygame.transform.scale(piece, visible.size)
+            out = pygame.transform.smoothscale(piece, visible.size) if self.get("pictures.smooth") and scale != 1 else pygame.transform.scale(piece, visible.size)
             self._scaled = (key, out)
         p.surface.blit(self._scaled[1], visible.topleft)

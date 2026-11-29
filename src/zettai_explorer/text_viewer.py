@@ -27,7 +27,7 @@ class TextViewerLayer(_Scroller):
         self.path, self.get, self.on_edit = Path(path), settings, on_edit
         self.file: TextFile = load_text(path)
         self.markdown = markdown if markdown is not None else self.path.suffix.lower() in (".md", ".markdown")
-        self.wrap = bool(settings("viewer.wrap"))
+        self.wrap = bool(settings("text.wrap"))
         self.closed = False
         self.after_close = None
         self._rows: list[tuple[str, str, int, str]] | None = None     # (kind, text, indent in chars, marker)

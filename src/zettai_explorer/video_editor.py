@@ -93,7 +93,7 @@ class VideoEditorLayer:
         self.info = None
         self.cursor = 0
         self.top = 0
-        self.plan = VideoPlan(encoder=str(services.settings("video.encoder")), precise_trim=services.settings("video.trim") == "precise")
+        self.plan = VideoPlan(encoder=str(services.settings("videoedit.encoder")), precise_trim=services.settings("videoedit.trim") == "precise")
         try:
             self.info = ve.probe(path)
         except VideoError as exc:

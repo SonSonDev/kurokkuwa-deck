@@ -64,7 +64,7 @@ class ImageViewerTests(ViewerCase):
         self.assertLess(v.state.ox, before)                           # moved the picture, did not change page
 
     def test_the_setting_can_stop_the_flipping(self):
-        self.app.settings_store.set("viewer.ball", "pan")
+        self.app.settings_store.set("pictures.ball", "pan")
         v = self.open_viewer()
         self.press("right")
         self.assertEqual(v.index, 0)
@@ -101,7 +101,7 @@ class ImageViewerTests(ViewerCase):
     def test_the_system_viewer_can_be_chosen_instead(self):
         started = []
         self.app.nav.spawn = started.append
-        self.app.settings_store.set("viewer.builtin", False)
+        self.app.settings_store.set("explorer.builtin_viewers", False)
         self.press("enter")
         self.assertEqual(self.app.layers, [])
         self.assertEqual(started[0][0], "xdg-open")

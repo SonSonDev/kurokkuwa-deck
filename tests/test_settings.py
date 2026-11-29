@@ -4,8 +4,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from zettai_core.settings_schema import (MAX_CHOICE, MAX_HELP, MAX_HINT, MAX_LABEL, REGISTRY, Choice, Group, Registry,
-                                         Setting)
+from zettai_core import settings_defs  # noqa: F401 - registers the toolkit's settings
+from zettai_core.settings_schema import (CATEGORIES, MAX_CHOICE, MAX_GROUP_SIZE, MAX_HELP, MAX_HINT, MAX_LABEL, REGISTRY,
+                                         SECTION_THRESHOLD, Choice, Group, Registry, Setting)
 from zettai_core.settings_store import SettingsStore
 
 
@@ -74,10 +75,30 @@ class RegistryConventionTests(unittest.TestCase):
             self.assertTrue(g.label.strip() and g.intro.strip(), g.key)
             self.assertTrue(REGISTRY.in_group(g.key), f"group {g.key} is empty")
 
-    def test_basic_settings_come_first_in_each_group(self):
+    def test_basic_settings_come_first_in_each_section(self):
+        """The screen always shows basic blocks before advanced ones; in the file, a section reads basic then advanced too."""
         for g in REGISTRY.ordered_groups():
-            flags = [s.advanced for s in REGISTRY.in_group(g.key)]
-            self.assertEqual(flags, sorted(flags), f"{g.key}: advanced settings must come after the basic ones")
+            for name in {s.section for s in REGISTRY.in_group(g.key)}:
+                flags = [s.advanced for s in REGISTRY.in_group(g.key) if s.section == name]
+                self.assertEqual(flags, sorted(flags), f"{g.key}/{name}: advanced settings must come after the basic ones")
+
+    def test_the_organisation_rules_hold(self):
+        """Categories, sections, sizes, renames: see REGISTRY.problems() and docs/SETTINGS.md."""
+        self.assertEqual(REGISTRY.problems(), [])
+
+    def test_every_group_is_in_a_known_category_and_categories_keep_their_order(self):
+        keys = [key for key, _ in CATEGORIES]
+        self.assertEqual([k for k, _, _ in REGISTRY.categories()], [k for k in keys if any(g.category == k for g in REGISTRY.groups.values() if REGISTRY.in_group(g.key))])
+        for g in REGISTRY.groups.values():
+            self.assertIn(g.category, keys, g.key)
+
+    def test_there_is_no_catch_all_group(self):
+        for vague in ("viewer", "misc", "other", "options"):
+            self.assertNotIn(vague, REGISTRY.groups)
+
+    def test_an_old_key_is_never_declared_again(self):
+        for old in REGISTRY.renames:
+            self.assertNotIn(old, REGISTRY.settings)
 
     def test_help_is_one_sentence(self):
         for s in REGISTRY.settings.values():
@@ -103,6 +124,112 @@ class RegistryConventionTests(unittest.TestCase):
         for s in REGISTRY.settings.values():
             if s.kind == "action":
                 self.assertIn(s.action, HANDLED_SETTING_ACTIONS, s.key)
+
+
+class OrganisationRuleTests(unittest.TestCase):
+    """The rules themselves, on small registries: each one must catch what it is meant to catch."""
+
+    @staticmethod
+    def toggles(r, group, n, sections=()):
+        for i in range(n):
+            r.add(Setting(f"{group}.t{i}", "toggle", f"T{i}", "Does it.", False, section=sections[i] if sections else ""))
+
+    def registry(self, **group):
+        r = Registry()
+        r.group(Group("demo", "Demo", "A demo group.", **group))
+        return r
+
+    def test_a_small_group_needs_no_sections(self):
+        r = self.registry()
+        self.toggles(r, "demo", SECTION_THRESHOLD)
+        self.assertEqual(r.problems(), [])
+
+    def test_a_big_group_must_be_divided_and_every_setting_must_have_a_section(self):
+        r = self.registry()
+        self.toggles(r, "demo", SECTION_THRESHOLD + 1)
+        self.assertTrue(any("divide it into sections" in p for p in r.problems()))
+        r = self.registry()
+        self.toggles(r, "demo", SECTION_THRESHOLD + 1, ["A"] * 3 + ["B"] * 3 + [""])
+        self.assertTrue(any("divide it" in p or "either every" in p for p in r.problems()))
+        r = self.registry()
+        self.toggles(r, "demo", SECTION_THRESHOLD + 1, ["A"] * 4 + ["B"] * 3)
+        self.assertEqual(r.problems(), [])
+
+    def test_a_section_with_one_setting_is_refused(self):
+        r = self.registry()
+        self.toggles(r, "demo", SECTION_THRESHOLD + 1, ["A"] * 6 + ["B"])
+        self.assertTrue(any("single setting" in p for p in r.problems()))
+
+    def test_one_section_is_no_division(self):
+        r = self.registry()
+        self.toggles(r, "demo", 3, ["A"] * 3)
+        self.assertTrue(any("single section" in p for p in r.problems()))
+
+    def test_a_huge_group_must_be_split(self):
+        r = self.registry()
+        self.toggles(r, "demo", MAX_GROUP_SIZE + 1, ["A"] * 8 + ["B"] * (MAX_GROUP_SIZE - 7))
+        self.assertTrue(any("split it" in p for p in r.problems()))
+
+    def test_two_groups_cannot_share_a_label(self):
+        r = Registry()
+        r.group(Group("a", "Same", "One."))
+        r.group(Group("b", "Same", "Two."))
+        self.toggles(r, "a", 1)
+        self.toggles(r, "b", 1)
+        self.assertTrue(any("both called" in p for p in r.problems()))
+
+    def test_too_many_groups_in_a_category(self):
+        r = Registry()
+        for i in range(8):
+            r.group(Group(f"g{i}", f"Group {i}", "Intro.", category="media"))
+            self.toggles(r, f"g{i}", 1)
+        self.assertTrue(any("category 'media'" in p for p in r.problems()))
+
+    def test_unknown_category_and_long_section_names_fail_at_once(self):
+        r = Registry()
+        with self.assertRaises(ValueError):
+            r.group(Group("x", "X", "Intro.", category="nowhere"))
+        r = self.registry()
+        with self.assertRaises(ValueError):
+            r.add(Setting("demo.t", "toggle", "T", "Does it.", False, section="S" * 40))
+
+    def test_a_rename_needs_its_target_and_must_not_keep_the_old_key(self):
+        r = self.registry()
+        self.toggles(r, "demo", 1)
+        r.rename("old.key", "demo.missing")
+        self.assertTrue(any("not declared" in p for p in r.problems()))
+        r.rename("demo.t0", "demo.t0")
+        self.assertTrue(any("still declared" in p for p in r.problems()))
+        with self.assertRaises(ValueError):
+            r.rename("old.key", "demo.t0")
+
+    def test_sections_come_in_order_of_first_appearance(self):
+        r = self.registry()
+        r.add(Setting("demo.a", "toggle", "A", "Does it.", False, section="Two"))
+        r.add(Setting("demo.b", "toggle", "B", "Does it.", False, section="One"))
+        r.add(Setting("demo.c", "toggle", "C", "Does it.", False, section="Two"))
+        r.add(Setting("demo.d", "toggle", "D", "Does it.", False, section="One", advanced=True))
+        self.assertEqual([(n, [s.key for s in items]) for n, items in r.sections("demo", advanced=False)],
+                         [("Two", ["demo.a", "demo.c"]), ("One", ["demo.b"])])
+        self.assertEqual([(n, [s.key for s in items]) for n, items in r.sections("demo", advanced=True)], [("One", ["demo.d"])])
+
+    def test_the_advanced_block_follows_the_order_of_the_basic_sections(self):
+        r = self.registry()
+        r.add(Setting("demo.a", "toggle", "A", "Does it.", False, section="First"))
+        r.add(Setting("demo.b", "toggle", "B", "Does it.", False, section="Second"))
+        r.add(Setting("demo.c", "toggle", "C", "Does it.", False, section="Second", advanced=True))   # declared before...
+        r.add(Setting("demo.d", "toggle", "D", "Does it.", False, section="First", advanced=True))    # ...its section's first
+        self.assertEqual([n for n, _ in r.sections("demo", advanced=False)], ["First", "Second"])
+        self.assertEqual([n for n, _ in r.sections("demo", advanced=True)], ["First", "Second"])
+
+    def test_groups_are_ordered_by_category_then_order(self):
+        r = Registry()
+        r.group(Group("late", "Late", "Intro.", order=1, category="apps"))
+        r.group(Group("second", "Second", "Intro.", order=20, category="files"))
+        r.group(Group("first", "First", "Intro.", order=10, category="files"))
+        for g in ("late", "second", "first"):
+            self.toggles(r, g, 1)
+        self.assertEqual([g.key for g in r.ordered_groups()], ["first", "second", "late"])
 
 
 class StoreTests(unittest.TestCase):
@@ -156,6 +283,57 @@ class StoreTests(unittest.TestCase):
             s = self.store()
             self.assertEqual(s.get("demo.mode"), "a")
             self.assertTrue(s.problems or text == '{"values": 3}')
+
+    # --- reorganisation: renamed settings keep what the user chose
+    def old_file(self, values):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.write_text(json.dumps({"version": 1, "values": values}))
+
+    def test_a_renamed_setting_keeps_its_stored_value_and_the_file_is_rewritten(self):
+        self.reg.rename("old.mode", "demo.mode")
+        self.old_file({"old.mode": "b"})
+        s = self.store()
+        self.assertEqual(s.get("demo.mode"), "b")
+        self.assertEqual(json.loads(self.path.read_text())["values"], {"demo.mode": "b"})   # the old key is gone from the file
+
+    def test_a_split_setting_feeds_both_new_settings(self):
+        self.reg.add(Setting("demo.size2", "number", "Size 2", "Big.", 10, minimum=0, maximum=100, step=5, unit="px"))
+        self.reg.rename("old.size", "demo.size", "demo.size2")
+        self.old_file({"old.size": 40})
+        s = self.store()
+        self.assertEqual((s.get("demo.size"), s.get("demo.size2")), (40, 40))
+
+    def test_a_value_already_stored_under_the_new_key_wins(self):
+        self.reg.rename("old.mode", "demo.mode")
+        self.old_file({"old.mode": "b", "demo.mode": "a"})
+        self.assertEqual(self.store().get("demo.mode"), "a")
+
+    def test_a_renamed_value_that_is_now_invalid_is_reported_not_applied(self):
+        self.reg.rename("old.mode", "demo.mode")
+        self.old_file({"old.mode": "zzz"})
+        s = self.store()
+        self.assertEqual(s.get("demo.mode"), "a")
+        self.assertTrue(s.problems)
+
+    def test_unknown_keys_are_still_kept_untouched(self):
+        self.reg.rename("old.mode", "demo.mode")
+        self.old_file({"old.mode": "b", "future.thing": 7})
+        self.store()
+        self.assertEqual(json.loads(self.path.read_text())["values"], {"demo.mode": "b", "future.thing": 7})
+
+    def test_the_toolkit_migrates_the_old_viewer_keys(self):
+        """A settings file written before the reorganisation: every value reaches its new group."""
+        old = {"viewer.comic_layout": "double", "viewer.zoom": "width", "viewer.player": False, "viewer.wrap": False,
+               "viewer.builtin": False, "viewer.preload": 3, "video.trim": "precise", "files.archive_limit": 8}
+        self.old_file(old)
+        s = SettingsStore(self.path)
+        for key, value in (("comics.layout", "double"), ("pictures.zoom", "width"), ("playback.enabled", False), ("text.wrap", False),
+                           ("explorer.builtin_viewers", False), ("pictures.preload", 3), ("comics.preload", 3),
+                           ("videoedit.trim", "precise"), ("explorer.archive_limit", 8)):
+            self.assertEqual(s.get(key), value, key)
+        stored = json.loads(self.path.read_text())["values"]
+        self.assertFalse([k for k in stored if k.startswith(("viewer.", "video."))], stored)
+
 
     def test_snapshot_skips_actions(self):
         self.assertEqual(self.store().snapshot(), {"demo.mode": "a", "demo.size": 10})

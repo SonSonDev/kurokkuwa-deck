@@ -77,11 +77,11 @@ class PlayerLayer:
         sink = None
         if info.has_audio:
             try:
-                sink = self._sink_factory() if self._sink_factory else _mixer_sink(int(self.get("viewer.audio_buffer") or 4096))
+                sink = self._sink_factory() if self._sink_factory else _mixer_sink(int(self.get("playback.audio_buffer") or 4096))
             except Exception as exc:     # no sound card, busy device: play the picture anyway
                 self.note = tr("No sound: {reason}", reason=str(exc) or type(exc).__name__)
-        width = int(self.get("viewer.video_size"))
-        self.engine = PlayerEngine(self.path, info, sink, max_size=(width, width), fps=float(self.get("viewer.video_fps")),
+        width = int(self.get("playback.video_size"))
+        self.engine = PlayerEngine(self.path, info, sink, max_size=(width, width), fps=float(self.get("playback.video_fps")),
                                    popen=self._popen)
         self.engine.set_volume(0.0 if self._muted else self.volume)
         self.engine.start(0.0)
@@ -126,7 +126,7 @@ class PlayerLayer:
         """Whether the title and progress bars are drawn: the setting (always, never, or only just after a key and when paused)."""
         if self._bars_manual is not None:
             return self._bars_manual
-        mode = self.get("viewer.player_bars") or "auto"
+        mode = self.get("playback.bars") or "auto"
         if mode != "auto":
             return mode == "always"
         e = self.engine
@@ -146,7 +146,7 @@ class PlayerLayer:
     # --- actions
     def handle(self, action: str) -> str | None:
         e = self.engine
-        step = float(self.get("viewer.seek_step"))
+        step = float(self.get("playback.seek_step"))
         self._bars_until = self._now() + BARS_SECONDS
         if action in ("player.close", "nav.cancel"):
             self.close()
@@ -223,7 +223,7 @@ class PlayerLayer:
         if self._seek_target is not None and now >= self._seek_at:
             target, self._seek_target = self._seek_target, None
             e.seek(target)
-        elif self._seek_target is None and e.ended and e.playing and self.get("viewer.autoplay_next"):
+        elif self._seek_target is None and e.ended and e.playing and self.get("playback.autoplay_next"):
             if not self.step_track(1):
                 e.set_playing(False)
 

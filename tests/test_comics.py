@@ -135,9 +135,9 @@ class SpreadTests(Tmp):
 
 
 class LayerTests(Tmp):
-    SETTINGS = {"viewer.comic_layout": "single", "viewer.comic_direction": "ltr", "viewer.comic_cover": True,
-                "viewer.comic_resume": True, "viewer.preload": 1, "viewer.smooth": False, "viewer.ball": "auto",
-                "viewer.zoom": "fit", "viewer.enlarge": True, "viewer.comic_step": 20, "viewer.comic_step_base": "window", "viewer.comic_screen": 90}
+    SETTINGS = {"comics.layout": "single", "comics.direction": "ltr", "comics.cover": True,
+                "comics.resume": True, "pictures.preload": 1, "comics.preload": 1, "pictures.smooth": False, "pictures.ball": "auto",
+                "pictures.zoom": "fit", "pictures.enlarge": True, "comics.step": 20, "comics.step_base": "window", "comics.screen": 90}
 
     def layer(self, saved=None, **over):
         from zettai_explorer.comic_viewer import ComicViewerLayer
@@ -159,10 +159,10 @@ class LayerTests(Tmp):
             seen.append((L.layout, L.strip.page if L.in_strip else L._current_page()))
         self.assertEqual([s[0] for s in seen], ["double", "scroll", "strip", "single"])
         self.assertEqual([page for _, page in seen], [3, 3, 3, 3])      # page 5 sits in the pair (4, 5): the pair is kept after
-        self.assertEqual(self.saved["viewer.comic_layout"], "single")
+        self.assertEqual(self.saved["comics.layout"], "single")
 
     def test_double_page_goes_by_spreads_and_remembers_its_first_page(self):
-        L = self.layer(**{"viewer.comic_layout": "double"})
+        L = self.layer(**{"comics.layout": "double"})
         self.assertEqual((L.source.count, L._count_text()), (5, "1 / 8"))
         L.go(1)
         L.go(1)
@@ -175,18 +175,18 @@ class LayerTests(Tmp):
         self.assertFalse(L._flip_x())
         L.handle("comic.direction")
         self.assertTrue(L._flip_x())
-        self.assertEqual(self.saved["viewer.comic_direction"], "rtl")
+        self.assertEqual(self.saved["comics.direction"], "rtl")
 
     def test_pairing_key_only_works_in_two_page_layout(self):
         L = self.layer()
         L.handle("comic.pairing")
-        self.assertNotIn("viewer.comic_cover", self.saved)
-        L = self.layer(**{"viewer.comic_layout": "double"})
+        self.assertNotIn("comics.cover", self.saved)
+        L = self.layer(**{"comics.layout": "double"})
         L.handle("comic.pairing")
-        self.assertEqual((self.saved["viewer.comic_cover"], L.source.spreads[0]), (False, (0, 1)))
+        self.assertEqual((self.saved["comics.cover"], L.source.spreads[0]), (False, (0, 1)))
 
     def test_scroll_steps_follow_the_settings(self):
-        L = self.layer(**{"viewer.comic_layout": "scroll", "viewer.comic_step": 50, "viewer.comic_screen": 100})
+        L = self.layer(**{"comics.layout": "scroll", "comics.step": 50, "comics.screen": 100})
         L.viewport.size = (1000, 600)
         L.handle("viewer.pan_down")
         self.assertEqual(L.strip.position(1000, 600), 300)             # half of the 600 px window
@@ -194,8 +194,8 @@ class LayerTests(Tmp):
         self.assertEqual(L.strip.position(1000, 600), 900)             # a whole window more
 
     def test_steps_can_be_a_share_of_the_page(self):
-        L = self.layer(**{"viewer.comic_layout": "scroll", "viewer.comic_step": 25, "viewer.comic_screen": 100,
-                          "viewer.comic_step_base": "page"})
+        L = self.layer(**{"comics.layout": "scroll", "comics.step": 25, "comics.screen": 100,
+                          "comics.step_base": "page"})
         L.viewport.size = (1000, 600)
         for i in range(8):
             L.strip.set_size(i, 100, 200)                              # a page is 2000 px long at this width
@@ -205,7 +205,7 @@ class LayerTests(Tmp):
         self.assertEqual(L.strip.position(1000, 600), 2500)            # a whole page more
 
     def test_horizontal_arrows_move_by_the_first_page_shown(self):
-        L = self.layer(**{"viewer.comic_layout": "strip", "viewer.comic_step": 100, "viewer.comic_step_base": "first"})
+        L = self.layer(**{"comics.layout": "strip", "comics.step": 100, "comics.step_base": "first"})
         L.viewport.size = (1000, 600)
         for i, ratio in enumerate((2, 1, 2, 1, 1, 1, 1, 1)):
             L.strip.set_size(i, 100, 100 * ratio)                      # at a height of 600: widths 300, 600, 300, 600…
@@ -217,7 +217,7 @@ class LayerTests(Tmp):
         self.assertEqual(L.strip.position(1000, 600), 600)             # back by the width of the page that starts the view
 
     def test_a_sliver_of_the_previous_page_is_not_the_first_page_shown(self):
-        L = self.layer(**{"viewer.comic_layout": "strip", "viewer.comic_step": 100, "viewer.comic_step_base": "first"})
+        L = self.layer(**{"comics.layout": "strip", "comics.step": 100, "comics.step_base": "first"})
         L.viewport.size = (1000, 600)
         for i in range(8):
             L.strip.set_size(i, 100, 200 if i == 0 else 100)           # page 0 is 300 wide, the others 600
@@ -226,7 +226,7 @@ class LayerTests(Tmp):
         self.assertEqual(L.strip.position(1000, 600), 299 + 600)       # by the width of page 1, the one really on screen
 
     def test_strip_keys_scroll_and_the_place_is_remembered(self):
-        L = self.layer(**{"viewer.comic_layout": "scroll"})
+        L = self.layer(**{"comics.layout": "scroll"})
         self.assertTrue(L.in_strip)
         L.viewport.size = (1000, 600)
         for i in range(8):

@@ -147,7 +147,7 @@ class TextViewerTests(TextCase):
         self.assertEqual(v.cursor, 0)
 
     def test_wrap_toggle_changes_the_rows(self):
-        self.app.settings_store.set("viewer.wrap", False)
+        self.app.settings_store.set("text.wrap", False)
         v = self.open_file("story.md")
         self.app.draw()
         unwrapped = v.total

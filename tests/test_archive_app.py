@@ -211,7 +211,7 @@ class ExtractTests(ArchiveCase):
     def test_a_protected_or_too_big_archive_is_reported_and_nothing_is_left(self):
         with zipfile.ZipFile(self.home / "big.zip", "w") as z:
             z.writestr("zeros", b"0" * 5000)
-        self.app.settings_store.set("files.archive_limit", 2)
+        self.app.settings_store.set("explorer.archive_limit", 2)
         self.app.arch.limits = lambda: __import__("zettai_explorer.archives", fromlist=["Limits"]).Limits(max_total=1000)
         self.app.browser.reload()
         self.app.browser.focus_name("big.zip")

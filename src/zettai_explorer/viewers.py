@@ -15,7 +15,7 @@ from .viewing import FolderSource, PdfSource, pictures_of
 
 def viewer_for(entry, entries, settings, on_edit=None, on_edit_image=None, put=None):
     """A layer for `entry` (an Entry) or None (`put` saves a setting changed from the viewer's own keys). `entries` is what the list shows (the pictures around it become the slideshow)."""
-    if not settings("viewer.builtin"):
+    if not settings("explorer.builtin_viewers"):
         return None
     kind = kind_of(entry.name)
     if kind == "image":
@@ -25,7 +25,7 @@ def viewer_for(entry, entries, settings, on_edit=None, on_edit_image=None, put=N
         return ImageViewerLayer(FolderSource(paths), index, settings, on_edit=on_edit_image)
     if kind in ("text", "markdown"):
         return TextViewerLayer(entry.path, settings, markdown=kind == "markdown", on_edit=on_edit)
-    if kind in ("audio", "video") and settings("viewer.player") and media_preview.tools_for(kind):
+    if kind in ("audio", "video") and settings("playback.enabled") and media_preview.tools_for(kind):
         playlist = [e.path for e in entries if not e.is_dir and kind_of(e.name) in ("audio", "video")]
         if entry.path in playlist:
             return PlayerLayer(playlist, playlist.index(entry.path), settings)
@@ -36,6 +36,6 @@ def viewer_for(entry, entries, settings, on_edit=None, on_edit_image=None, put=N
     if kind == "comic":
         comic = CbzSource(Path(entry.path))
         if comic.count:
-            comic.default_mode = settings("viewer.comic_zoom")
+            comic.default_mode = settings("comics.zoom")
             return ComicViewerLayer(comic, settings, ReadingProgress(), put)
     return None

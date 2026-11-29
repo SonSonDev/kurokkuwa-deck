@@ -1,6 +1,7 @@
 """The settings screen, generated from the registry (zettai_core.settings_schema): groups, then the settings of a group.
 
-Readability rules the screen follows: a group lists its basic settings first and an "Advanced" section after; the value
+Readability rules the screen follows: groups are listed under their category's heading; a group lists its basic settings
+first (under section headings when it has sections) and "Advanced" headings after; the value
 is on the right (in the accent colour when it differs from the default); the two lines under the list always explain
 the selected row (what it does, then what the current option means or what the default is); Left/Right change a value,
 Enter cycles it or opens a sub-screen, R restores the default of one setting, Ctrl+Shift+R the whole group.
@@ -20,6 +21,7 @@ from .metrics import scroll_to
 from .painter import Painter
 from .views import HelpRow
 
+HEADING_SCALE = 0.62   # a heading is this share of a setting's height
 HANDLED_SETTING_ACTIONS = frozenset({"trackball.test", "gallery.clear_cache"})  # action rows the apps know how to run
 
 
@@ -49,16 +51,30 @@ class SettingsLayer:
     def _entries(self) -> list[tuple[HelpRow, Setting | None, str]]:
         """(row, setting or None for a header/group, group key) for the current level."""
         if self.group is None:
-            return [(HelpRow("action", g.title, tr("{n} changed", n=self.store.changed_count(g.key)) if self.store.changed_count(g.key) else "›",
-                             self.store.changed_count(g.key) > 0), None, g.key) for g in self.registry.ordered_groups()]
+            out = []
+            for _, label, groups in self.registry.categories():
+                out.append((HelpRow("header", tr_var(label)), None, ""))
+                for g in groups:
+                    changed = self.store.changed_count(g.key)
+                    out.append((HelpRow("action", g.title, tr("{n} changed", n=changed) if changed else "›", changed > 0), None, g.key))
+            return out
         out = []
         for advanced in (False, True):
-            items = self.registry.in_group(self.group, advanced=advanced)
-            if advanced and items:
-                out.append((HelpRow("header", tr("Advanced")), None, ""))
-            out += [(HelpRow("action", s.title, value_text(s, self.store.get(s.key)), not self.store.is_default(s.key)
-                             if s.kind != "action" else False), s, self.group) for s in items]
+            for section, items in self.registry.sections(self.group, advanced=advanced):
+                heading = self._heading(section, advanced)
+                if heading:
+                    out.append((HelpRow("header", heading), None, ""))
+                out += [(HelpRow("action", s.title, value_text(s, self.store.get(s.key)), not self.store.is_default(s.key)
+                                 if s.kind != "action" else False), s, self.group) for s in items]
         return out
+
+    @staticmethod
+    def _heading(section: str, advanced: bool) -> str:
+        """The heading above a block of settings: its section, "Advanced", or "Advanced · section"."""
+        title = tr_var(section) if section else ""
+        if advanced:
+            return tr("Advanced · {section}", section=title) if title else tr("Advanced")
+        return title
 
     def _selectable(self) -> list[int]:
         return [i for i, (row, _, _) in enumerate(self._entries()) if row.kind == "action"]
@@ -149,14 +165,21 @@ class SettingsLayer:
         entries = self._entries()
         cur = self._current()
         cursor_row = cur[0] if cur else 0
-        visible = max(1, content.h // row_h)
-        self.top = scroll_to(self.top, cursor_row, visible, len(entries))
-        for i in range(visible):
-            idx = self.top + i
-            if idx >= len(entries):
+        # Headings are slimmer than settings, so they cost little room: rows have two heights and the scrolling is by height.
+        heights = [round(row_h * HEADING_SCALE) if e[0].kind == "header" else row_h for e in entries]
+        # the heading above the first setting of a section is brought into view with it
+        anchor = cursor_row - 1 if cursor_row > 0 and entries[cursor_row - 1][0].kind == "header" else cursor_row
+        self.top = max(0, min(self.top, anchor, len(entries) - 1))
+        while self.top < anchor and sum(heights[self.top:cursor_row + 1]) > content.h:
+            self.top += 1
+        y, visible = content.y, 0
+        for idx in range(self.top, len(entries)):
+            if y + heights[idx] > content.bottom and visible:
                 break
             row = entries[idx][0]
             if idx == cursor_row and row.kind == "action":
                 row = HelpRow(row.kind, row.label, row.keys, row.customized, True)
-            p.skin.paint_help_row(p, pygame.Rect(content.x, content.y + i * row_h, content.w, row_h), row)
+            p.skin.paint_help_row(p, pygame.Rect(content.x, y, content.w, heights[idx]), row)
+            y += heights[idx]
+            visible += 1
         p.skin.paint_scrollbar(p, content, self.top, visible, len(entries))

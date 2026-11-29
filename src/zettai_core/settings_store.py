@@ -82,6 +82,7 @@ class SettingsStore:
             if data is not None:
                 self.problems.append(tr("{path}: not a JSON object; defaults used", path=self.path))
             return
+        values, migrated = self._migrated(values)
         for key, raw in values.items():
             s = self.registry.settings.get(key)
             if s is None or s.kind == "action":
@@ -94,3 +95,20 @@ class SettingsStore:
                 continue
             if value != s.default:
                 self._values[key] = value
+        if migrated and self.path:
+            try:
+                self.save()          # write the new keys now, so the old ones do not linger in the file
+            except OSError as exc:
+                self.problems.append(tr("Could not save the settings: {error}", error=exc))
+
+    def _migrated(self, values: dict) -> tuple[dict, bool]:
+        """Move values stored under keys that were renamed (or split) to their new keys. A value already stored under the
+        new key wins: it was chosen after the reorganisation."""
+        out, moved = dict(values), False
+        for old, targets in self.registry.renames.items():
+            if old in out:
+                raw = out.pop(old)
+                for target in targets:
+                    out.setdefault(target, raw)
+                moved = True
+        return out, moved

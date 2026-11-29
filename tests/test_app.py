@@ -113,7 +113,7 @@ class AppRoutingTests(unittest.TestCase):
     def test_default_keys_flag_ignores_and_never_overwrites_the_file(self):
         self.cfg.mkdir(exist_ok=True)
         (self.cfg / "keymap.json").write_text('{"version": 1, "bindings": {"select.all": ["f9"]}}')
-        app = App(self.screen, start_dir=str(self.home), cfg_dir=self.cfg, ppi=295, use_default_keys=True)
+        app = App(self.screen, start_dir=str(self.home), cfg_dir=self.cfg, shared_dir=self.cfg / "shared", ppi=295, use_default_keys=True)
         app.on_chord("f9")
         self.assertEqual(len(app.browser.selected), 0)
         app.on_chord("ctrl+k")

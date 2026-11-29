@@ -29,13 +29,13 @@ class ComicViewerLayer(ImageViewerLayer):
     def __init__(self, book: CbzSource, settings: Callable[[str], object], progress: ReadingProgress | None,
                  put: Callable[[str, object], object] | None = None):
         self.book, self.progress, self.put, self.key = book, progress, put, str(book.path)
-        self.layout = settings("viewer.comic_layout")
-        self.rtl = settings("viewer.comic_direction") == "rtl"
-        self.cover = bool(settings("viewer.comic_cover"))
+        self.layout = settings("comics.layout")
+        self.rtl = settings("comics.direction") == "rtl"
+        self.cover = bool(settings("comics.cover"))
         self.strip: Strip | None = None
         self._pages: dict[int, pygame.Surface] = {}          # strip: decoded pages as Surfaces
         self._noted = 0
-        start = progress.page_for(self.key, book.count) if progress and settings("viewer.comic_resume") else 0
+        start = progress.page_for(self.key, book.count) if progress and settings("comics.resume") else 0
         source, index, loader = self._make(start, settings)
         super().__init__(source, index, settings, loader=loader)
 
@@ -45,14 +45,14 @@ class ComicViewerLayer(ImageViewerLayer):
         get = settings or self.get
         if self.layout == "double":
             source = SpreadSource(self.book, self.cover, self.rtl)
-            n = 2 * int(get("viewer.preload")) + 1
+            n = 2 * int(get("comics.preload")) + 1
             return source, source.index_of_page(page), PageLoader(source, capacity=n)
         if self.layout in ("scroll", "strip"):
             self.strip = Strip(self.book.count, vertical=self.layout == "scroll", reverse=self.rtl and self.layout == "strip")
             self.strip.go_to(page)
             return self.book, page, PageLoader(self.book, max_side=STRIP_MAX_SIDE, capacity=STRIP_CAPACITY)
         self.strip = None
-        return self.book, page, PageLoader(self.book, capacity=2 * int(get("viewer.preload")) + 1)
+        return self.book, page, PageLoader(self.book, capacity=2 * int(get("comics.preload")) + 1)
 
     @property
     def in_strip(self) -> bool:
@@ -173,24 +173,24 @@ class ComicViewerLayer(ImageViewerLayer):
         if src.w <= 0 or src.h <= 0:
             return
         piece = surf.subsurface(src)
-        smooth = self.get("viewer.smooth") and (sx != 1 or sy != 1)
+        smooth = self.get("pictures.smooth") and (sx != 1 or sy != 1)
         p.surface.blit(pygame.transform.smoothscale(piece, visible.size) if smooth else pygame.transform.scale(piece, visible.size), visible.topleft)
 
     # --- actions
     def handle(self, action: str) -> str | None:
         if action == "comic.layout":
             self.layout = LAYOUTS[(LAYOUTS.index(self.layout) + 1) % len(LAYOUTS)]
-            self._remember("viewer.comic_layout", self.layout)
+            self._remember("comics.layout", self.layout)
             self._rebuild()
         elif action == "comic.direction":
             self.rtl = not self.rtl
-            self._remember("viewer.comic_direction", "rtl" if self.rtl else "ltr")
+            self._remember("comics.direction", "rtl" if self.rtl else "ltr")
             if self.layout != "single":
                 self._rebuild()
         elif action == "comic.pairing":
             if self.layout == "double":
                 self.cover = not self.cover
-                self._remember("viewer.comic_cover", self.cover)
+                self._remember("comics.cover", self.cover)
                 self._rebuild()
         elif self.strip is not None and self._strip_action(action):
             pass
@@ -200,7 +200,7 @@ class ComicViewerLayer(ImageViewerLayer):
 
     def _step_base(self, g: Strip, vw: int, vh: int) -> float:
         """What the step settings are a share of: the window, the first page on screen, or the page in the middle."""
-        base = self.get("viewer.comic_step_base")
+        base = self.get("comics.step_base")
         if base == "first" and (shown := [v for v in g.visible(vw, vh) if v[1] + v[2] > SLIVER]):   # a sliver of the previous page does not count
             return shown[0][2]
         if base in ("first", "page"):
@@ -214,14 +214,14 @@ class ComicViewerLayer(ImageViewerLayer):
             "viewer.pan_right": -1 if g.reverse else 1, "viewer.pan_left": 1 if g.reverse else -1}
         across = {"viewer.pan_left": 1, "viewer.pan_right": -1} if g.vertical else {"viewer.pan_up": 1, "viewer.pan_down": -1}
         if action in along:
-            g.scroll(along[action] * main * int(self.get("viewer.comic_step")) / 100, vw, vh)
+            g.scroll(along[action] * main * int(self.get("comics.step")) / 100, vw, vh)
         elif action in across:
             if g.zoom > 1:
-                g.pan_cross(across[action] * (vw if g.vertical else vh) * int(self.get("viewer.comic_step")) / 100, vw, vh)
+                g.pan_cross(across[action] * (vw if g.vertical else vh) * int(self.get("comics.step")) / 100, vw, vh)
             elif g.vertical:                                          # sideways in a vertical strip: page by page
                 g.jump(-1 if (action == "viewer.pan_left") != self.rtl else 1)
         elif action in ("viewer.next", "viewer.prev"):
-            g.scroll((1 if action == "viewer.next" else -1) * main * int(self.get("viewer.comic_screen")) / 100, vw, vh)
+            g.scroll((1 if action == "viewer.next" else -1) * main * int(self.get("comics.screen")) / 100, vw, vh)
         elif action in ("viewer.zoom_in", "viewer.zoom_out"):
             g.zoom_by(ZOOM_STEP if action == "viewer.zoom_in" else 1 / ZOOM_STEP, vw, vh)
         elif action in ("viewer.zoom_fit", "viewer.zoom_width", "viewer.zoom_actual"):
