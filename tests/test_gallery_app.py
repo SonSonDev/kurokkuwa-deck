@@ -18,9 +18,12 @@ from zettai_ui.skin import skin_class, skin_keys
 class GalleryCase(LayoutCase):
     def setUp(self):
         super().setUp()
-        for d in ("alpha", "beta"):
+        for n, d in enumerate(("alpha", "beta")):
             for i in range(3):
                 Image.new("RGB", (120 + 10 * i, 80), (40 * i, 100, 200)).save(self.home / d / f"{d}{i}.png")
+                # fixed dates, one second apart: "now" would make the order depend on the second the files were made in
+                t = time.mktime((2026, 11, 20, 12, 0, 10 * n + i, 0, 0, -1))
+                os.utime(self.home / d / f"{d}{i}.png", (t, t))
         for i, (name, day) in enumerate((("old.png", 1), ("new.png", 9))):
             Image.new("RGB", (60, 60), (9, 9, 9)).save(self.home / name)
             t = time.mktime((2026, 3, day, 12, 0, 0, 0, 0, -1))
@@ -72,8 +75,9 @@ class GalleryTests(GalleryCase):
         g = self.open_gallery()
         self.press("g")                                                   # by month: 2 sections
         self.settle(g)
+        start = (g.cursor, [x.title for x in g.layout.sections], len(g.layout))
         self.press("right", "right")
-        self.assertEqual(g.cursor, 2)
+        self.assertEqual(g.cursor, 2, f"started from {start}, thumbnails pending: {self.app.thumb_worker().pending()}")
         self.press("]")
         self.assertEqual(g.layout.section_of(g.cursor), 1)
         self.press("[")
@@ -189,6 +193,56 @@ class GalleryTests(GalleryCase):
                         self.app._apply_appearance()
                         self.press("end", "home", "pagedown", "pageup", "down", "up")
                         self.press("ctrl+a", "escape")
+
+
+class _Entry:
+    def __init__(self, name, mtime):
+        self.path, self.name, self.mtime = f"/pics/{name}", name, mtime
+
+
+class _GrowingSource:
+    """A folder scan that delivers its pictures in waves."""
+    def __init__(self):
+        self.entries = []
+        self.running = True
+
+    def snapshot(self):
+        return list(self.entries)
+
+
+class CursorWhilePicturesArriveTests(unittest.TestCase):
+    def layer(self, grouping="day"):
+        from types import SimpleNamespace
+        self.source = _GrowingSource()
+        sv = SimpleNamespace(settings=lambda key: grouping if key == "gallery.grouping" else None)
+        return GalleryLayer("t", self.source, sv, "/pics")
+
+    def test_a_cursor_on_the_first_picture_stays_first_when_newer_ones_arrive(self):
+        g = self.layer()
+        self.source.entries = [_Entry("a", 100), _Entry("b", 90), _Entry("c", 80)]
+        g._refresh(3)
+        self.assertEqual(g.cursor, 0)
+        self.source.entries += [_Entry("d", 300), _Entry("e", 200)]          # newer: they come in front
+        g._refresh(3)
+        self.assertEqual((g.cursor, g.layout.flat[0].name), (0, "d"))
+
+    def test_a_cursor_the_user_moved_keeps_its_picture(self):
+        g = self.layer()
+        self.source.entries = [_Entry("a", 100), _Entry("b", 90), _Entry("c", 80)]
+        g._refresh(3)
+        g.cursor = 2                                                        # on "c"
+        self.source.entries += [_Entry("d", 300)]
+        g._refresh(3)
+        self.assertEqual(g.layout.flat[g.cursor].name, "c")
+
+    def test_changing_the_grouping_keeps_the_same_picture(self):
+        g = self.layer("folder")
+        self.source.entries = [_Entry("a", 100), _Entry("b", 90)]
+        g._refresh(3)
+        self.assertEqual(g.layout.flat[g.cursor].name, "a")
+        g.sv.settings = lambda key: "day"
+        g._refresh(3)
+        self.assertEqual(g.layout.flat[g.cursor].name, "a")
 
 
 if __name__ == "__main__":

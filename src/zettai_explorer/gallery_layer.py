@@ -71,10 +71,18 @@ class GalleryLayer:
         if len(snap) == self._count and grouping == self._grouping_seen and columns == self._columns and self.layout.flat:
             return
         keep = self.layout.flat[self.cursor].path if self.layout.flat and self.cursor < len(self.layout.flat) else None
+        # Pictures still arriving while the folder is scanned: a cursor on the first one stays on the first, even when newer
+        # ones come in front of it (it would otherwise stay on a picture from the middle). A change of grouping or of
+        # columns keeps the same picture instead.
+        only_more_arrived = grouping == self._grouping_seen and columns == self._columns
+        at_start = self.cursor == 0 and bool(self.layout.flat) and only_more_arrived
         self._count, self._grouping_seen, self._columns = len(snap), grouping, columns
         self.layout = model.Layout(model.group(model.to_items(snap), grouping), columns)
         paths = [i.path for i in self.layout.flat]
-        self.cursor = paths.index(keep) if keep in paths else min(self.cursor, max(0, len(paths) - 1))
+        if at_start:
+            self.cursor = 0
+        else:
+            self.cursor = paths.index(keep) if keep in paths else min(self.cursor, max(0, len(paths) - 1))
 
     def _targets(self) -> list[str]:
         if self.selected:
