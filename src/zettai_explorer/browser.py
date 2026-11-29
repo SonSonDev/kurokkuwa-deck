@@ -5,7 +5,7 @@ import os
 import threading
 from dataclasses import dataclass, replace
 
-from .filekinds import kind_of
+from zettai_media.filekinds import kind_of
 from .listing import Entry, Listing, ListingError, SortKey, SortSpec, list_dir, sort_entries
 from .search import matcher
 from zettai_core.i18n import N_, tr, tr_var

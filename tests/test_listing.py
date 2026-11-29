@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from zettai_explorer.filekinds import kind_of
+from zettai_media.filekinds import kind_of
 from zettai_explorer.listing import Listing, ListingError, SortKey, SortSpec, list_dir, natural_key
 
 

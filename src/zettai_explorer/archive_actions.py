@@ -14,7 +14,7 @@ from . import archives
 from .archives import Archive, ArchiveError, Limits
 from .browser import BrowserState
 from .fileops import OpResult, Progress
-from .filekinds import kind_of
+from zettai_media.filekinds import kind_of
 from .jobs import JobContext
 from .listing import Entry
 

@@ -13,7 +13,7 @@ from zettai_core.i18n import tr, tr_var
 from zettai_ui.layers import CLOSE
 from zettai_ui.painter import Painter
 
-from .viewing import Loaded, PageLoader, PageSource, ViewState
+from zettai_media.viewing import Loaded, PageLoader, PageSource, ViewState
 
 PAN_FRACTION = 0.12     # of the screen, per key press or ball step
 ZOOM_STEP = 1.25

@@ -20,7 +20,7 @@ from zettai_core.jsonstore import read_json, write_json
 from zettai_core.paths import shared_config_dir
 
 from .listing import natural_key
-from .viewing import Loaded, PageSource, load_picture
+from zettai_media.viewing import Loaded, PageSource, load_picture
 
 COMIC_EXTENSIONS = (".cbz", ".cbr", ".cb7")
 PAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tif", ".tiff")

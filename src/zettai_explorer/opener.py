@@ -8,7 +8,7 @@ import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from .filekinds import kind_of
+from zettai_media.filekinds import kind_of
 
 APP_DIRS = ("/usr/share/applications", os.path.expanduser("~/.local/share/applications"))
 

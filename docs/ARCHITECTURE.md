@@ -36,15 +36,17 @@ src/
     pad.py pad_editor.py          gamepad profiles and the state machine of their editor                           (pure)
     screens.py actions.py paths.py   recents / hidden / gamepad lists as toolkit layers; actions; every file path
     app.py                        window, loop, signals (USR1), polling every 0.5 s, routing chord -> action -> layer or grid
+  zettai_media/           what the media apps share (modules move in step by step, docs/MEDIA-APPS.md section 8)
+    filekinds.py viewing.py thumbs.py   file kinds by extension, page sources and loader, thumbnail cache and worker   (pure)
   zettai_explorer/        the file explorer
     actions.py            explorer actions and contexts, on top of the common ones
-    listing.py filekinds.py browser.py settings.py        pure logic and state
+    listing.py browser.py settings.py        pure logic and state
     fileops.py trash.py jobs.py   copy/move/rename/create/delete (conflicts asked, temp-name writes, verified), freedesktop trash, worker-thread jobs (pure)
     imageedit.py image_editor.py videoedit.py video_editor.py   picture and video editing: the model (pure), the layers
     archives.py archive_actions.py   safe reading and extraction of zip/tar/7z, and the explorer actions around it
-    thumbs.py gallery.py gallery_layer.py   thumbnail cache and worker, the wall's grouping and layout (pure), the wall
+    gallery.py gallery_layer.py   the wall's grouping and layout (pure), the wall
     library.py organisation.py duplicates.py   favourites/tags/exclusions in SQLite with migrations, their actions, duplicate finder
-    viewing.py image_viewer.py text_viewer.py text_editor.py reading.py viewers.py   page sources and loader, picture/PDF viewer, text reader and editor
+    image_viewer.py text_viewer.py text_editor.py reading.py viewers.py   picture/PDF viewer, text reader and editor
     trash_screen.py batch_rename.py undo.py archive_write.py   the trash list, renaming several, the undo journal, zip writing
     navigation.py places.py search.py opener.py   go to / search / filter / places / type views, drives, the scanner, opening with applications
     preview.py explorer_view.py   the preview worker (text, pictures, folders) and the pane geometry + drawing of the explorer

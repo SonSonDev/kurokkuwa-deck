@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 from enum import Enum
 
-from .filekinds import kind_of
+from zettai_media.filekinds import kind_of
 
 
 class SortKey(Enum):

@@ -17,8 +17,8 @@ from zettai_ui.painter import Painter
 
 from . import gallery as model
 from .image_viewer import ImageViewerLayer
-from .thumbs import ThumbWorker, bucket_for
-from .viewing import FolderSource
+from zettai_media.thumbs import ThumbWorker, bucket_for
+from zettai_media.viewing import FolderSource
 
 _SIZES = ("small", "medium", "large")
 _GROUP_NAMES = {"day": N_("by day"), "month": N_("by month"), "folder": N_("by folder"), "none": N_("no sections")}

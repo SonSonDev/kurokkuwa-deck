@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from zettai_explorer.thumbs import BUCKETS, ThumbCache, ThumbWorker, bucket_for
+from zettai_media.thumbs import BUCKETS, ThumbCache, ThumbWorker, bucket_for
 
 
 class Tmp(unittest.TestCase):

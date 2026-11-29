@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from zettai_explorer import viewing as v
+from zettai_media import viewing as v
 from zettai_explorer.listing import Entry
 
 VW, VH = 1280, 640

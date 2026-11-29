@@ -43,10 +43,10 @@ from .image_editor import EditorServices
 from .video_editor import VideoServices
 from .navigation import NavController
 from .navigation import complete_path
-from .thumbs import ThumbCache, ThumbWorker
+from zettai_media.thumbs import ThumbCache, ThumbWorker
 from .organisation import OrganisationController, tag_note
 from .preview import PreviewLimits, PreviewManager
-from .filekinds import kind_of
+from zettai_media.filekinds import kind_of
 from .listing import Entry, SortKey, SortSpec
 from .trash import Trash
 from .settings import load_settings

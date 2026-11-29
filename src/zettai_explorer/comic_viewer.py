@@ -15,7 +15,7 @@ from zettai_ui.painter import Painter
 from .comic_strip import Strip
 from .comics import CbzSource, ReadingProgress, SpreadSource
 from .image_viewer import ZOOM_STEP, ImageViewerLayer
-from .viewing import Loaded, PageLoader
+from zettai_media.viewing import Loaded, PageLoader
 
 LAYOUTS = ("single", "double", "scroll", "strip")
 STRIP_CAPACITY = 8              # pages kept decoded in a strip

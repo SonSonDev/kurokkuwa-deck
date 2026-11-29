@@ -14,11 +14,11 @@ ALLOWED = {
     "zettai_silentfill": {"zettai_core", "zettai_ui", "zettai_silentfill", "pygame"},
 }
 # modules of the app that must stay free of Pygame (pure logic: unit-tested without a display)
-PURE_APP_MODULES = {"browser.py", "listing.py", "filekinds.py", "settings.py", "actions.py", "fileops.py", "trash.py", "jobs.py", "preview.py"}
+PURE_APP_MODULES = {"browser.py", "listing.py", "settings.py", "actions.py", "fileops.py", "trash.py", "jobs.py", "preview.py"}
 PURE_LAUNCHER_MODULES = {"desktop.py", "state.py", "home.py", "pad.py", "pad_editor.py", "running.py", "windows.py",
                          "actions.py", "paths.py"}
 PURE_SILENTFILL_MODULES = {"client.py", "connection.py", "state.py", "rows.py", "system.py", "worker.py", "actions.py", "localfiles.py", "transfer.py"}
-PURE_MEDIA_MODULES: set[str] = set()   # filled as the pure media modules move into zettai_media
+PURE_MEDIA_MODULES = {"filekinds.py", "viewing.py", "thumbs.py"}   # grows as the pure media modules move into zettai_media
 PURE_UI_MODULES = {"metrics.py", "views.py"}  # no Pygame either, apps' pure logic imports them
 
 

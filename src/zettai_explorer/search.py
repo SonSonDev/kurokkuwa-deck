@@ -12,7 +12,7 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 
-from .filekinds import kind_of
+from zettai_media.filekinds import kind_of
 from .listing import Entry, entry_of
 
 _PSEUDO = {"/proc", "/sys", "/dev", "/run", "/snap"}  # never worth walking when the root is "/"
