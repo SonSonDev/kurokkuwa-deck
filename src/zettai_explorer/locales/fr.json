@@ -3,7 +3,6 @@
  "A name cannot contain “/” and cannot be “.” or “..”": "Un nom ne peut pas contenir « / » ni être « . » ou « .. »",
  "A name is already used by another item": "Ce nom est déjà utilisé par un autre élément",
  "A pattern such as Holiday-{n:03}; the extension is kept.": "Un modèle comme Vacances-{n:03} ; l’extension est conservée.",
- "Actions": "Actions",
  "Add tags to {n} item": {
   "one": "Ajouter des étiquettes à {n} élément",
   "other": "Ajouter des étiquettes à {n} éléments"

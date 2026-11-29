@@ -230,31 +230,98 @@ class Skin:
             text = {"empty": tr("Nothing selected"), "loading": tr("Loading…"), "error": v.note or tr("No preview")}[v.kind]
             self.paint_message(p, rect, text, v.title if v.kind == "error" else "")
             return
-        y = inner.y
-        y = p.text(v.title, "body", pal.text, (inner.x, y), bold=True, max_w=inner.w, mode="middle").bottom + m.px(2)
+        y = self._preview_title(p, inner, v)
         if v.subtitle:
-            y = p.text(v.subtitle, "small", pal.dim, (inner.x, y), max_w=inner.w).bottom + m.px(6)
+            for line in p.wrap(v.subtitle, "small", inner.w, max(1, v.subtitle_lines)) or [""]:
+                y = p.text(line, "small", pal.dim, (inner.x, y)).bottom
+            y += m.px(6)
+        if v.fill:
+            self._preview_filled(p, inner, y, v)
+            return
         bottom = inner.bottom
         if v.image is not None:
             room = pygame.Rect(inner.x, y, inner.w, max(1, min(inner.h * 62 // 100, bottom - y)))
             p.image(v.image, room)
             y = room.bottom + m.px(6)
+        y = self._preview_facts(p, inner, y, bottom, v.info)
+        if v.info and v.text:
+            y += m.px(4)
+        y = self._preview_text(p, inner, y, bottom, v)
+        if v.note and y + p.line_h("cell") + m.px(2) <= bottom:
+            p.text(v.note, "small", pal.dim, (inner.x, bottom - p.line_h("small")), max_w=inner.w)
+
+    def _preview_title(self, p: "Painter", inner: pygame.Rect, v: PreviewView) -> int:
+        """The title, on one line shortened in the middle or on up to `title_lines` lines; returns the y below it."""
+        pal, m = self.palette, p.m
+        if v.title_lines <= 1:
+            return p.text(v.title, "body", pal.text, (inner.x, inner.y), bold=True, max_w=inner.w, mode="middle").bottom + m.px(2)
+        y = inner.y
+        for line in p.wrap(v.title, "body", inner.w, v.title_lines, bold=True):
+            y = p.text(line, "body", pal.text, (inner.x, y), bold=True).bottom
+        return y + m.px(2)
+
+    def _preview_facts(self, p: "Painter", inner: pygame.Rect, y: int, bottom: int, info) -> int:
+        """Label on the left, value on the right, one fact per line, while there is room."""
+        pal, m = self.palette, p.m
         line_h = p.line_h("cell") + m.px(2)
-        for label, value in v.info:
+        for label, value in info:
             if y + line_h > bottom:
                 break
             lab = p.text(label, "cell", pal.dim, (inner.x, y), max_w=inner.w // 2)
             p.text(value, "cell", pal.text, (inner.right, y), anchor="topright", max_w=inner.w - lab.w - m.px(8), mode="middle")
             y += line_h
-        if v.info and v.text:
-            y += m.px(4)
+        return y
+
+    def _preview_text_lines(self, p: "Painter", inner: pygame.Rect, v: PreviewView) -> list[str]:
+        lines: list[str] = []
         for line in v.text:
+            lines.extend(p.wrap(line, "cell", inner.w, v.text_lines) if v.text_lines > 1 else [line])
+        return lines
+
+    def _preview_text(self, p: "Painter", inner: pygame.Rect, y: int, bottom: int, v: PreviewView) -> int:
+        pal = self.palette
+        line_h = p.line_h("cell") + p.m.px(2)
+        lines = self._preview_text_lines(p, inner, v)
+        if v.text_all and (lines and y + len(lines) * line_h > bottom or not lines and v.text_hint):
+            if v.text_hint and y + line_h <= bottom:
+                p.text(v.text_hint, "small", pal.dim, (inner.x, y), max_w=inner.w)
+                y += line_h
+            return y
+        for line in lines:
             if y + line_h > bottom:
                 break
             p.text(line, "cell", pal.text, (inner.x, y), max_w=inner.w)
             y += line_h
-        if v.note and y + line_h <= bottom:
-            p.text(v.note, "small", pal.dim, (inner.x, bottom - p.line_h("small")), max_w=inner.w)
+        return y
+
+    def _preview_filled(self, p: "Painter", inner: pygame.Rect, y: int, v: PreviewView) -> None:
+        """Title on top; facts and text packed against the bottom of the pane; the picture takes all the room between (its
+        aspect kept). When the pane is short, lines are dropped (text first) so the picture keeps almost half of the height."""
+        pal, m = self.palette, p.m
+        line_h = p.line_h("cell") + m.px(2)
+        gap = m.px(6)
+        room_lines = max(0, (inner.bottom - y - max(m.px(40), inner.h * 45 // 100)) // line_h)
+        facts = list(v.info)[:room_lines]
+        every = self._preview_text_lines(p, inner, v)
+        allowed = max(0, room_lines - len(facts) - (1 if v.info else 0))
+        hidden = v.text_all and (len(every) > allowed or (not every and bool(v.text_hint)))
+        text = ([v.text_hint] if v.text_hint and allowed >= 1 else []) if hidden else every[:allowed]
+        block_h = (len(facts) + len(text)) * line_h + (m.px(4) if facts and text else 0)
+        top = inner.bottom - block_h
+        room = pygame.Rect(inner.x, y, inner.w, max(1, top - y - (gap if block_h else 0)))
+        if v.image is not None:
+            p.image(v.image, room, fill=True)
+        elif v.note:
+            p.text(v.note, "small", pal.dim, room.center, anchor="center", max_w=inner.w)
+        yy = self._preview_facts(p, inner, top, inner.bottom, facts)
+        if facts and text:
+            yy += m.px(4)
+        for line in text:
+            if hidden:
+                p.text(line, "small", pal.dim, (inner.x, yy), max_w=inner.w)
+            else:
+                p.text(line, "cell", pal.text, (inner.x, yy), max_w=inner.w)
+            yy += line_h
 
     # --- home screen (launcher): a grid of applications
     def home_layout(self, m: Metrics) -> HomeLayout:

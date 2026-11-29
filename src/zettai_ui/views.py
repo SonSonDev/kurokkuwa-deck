@@ -147,3 +147,9 @@ class PreviewView:
     text: tuple = ()                # lines of text, or the names inside a folder
     image: object | None = None     # a Surface (any size, the skin scales it)
     note: str = ""                  # "Showing the first 60 lines", an error message…
+    title_lines: int = 1            # the title may use this many lines (1: one line, shortened in the middle)
+    text_lines: int = 1             # each line of `text` may use this many lines (tags, a description)
+    subtitle_lines: int = 1         # the subtitle may use this many lines
+    text_all: bool = False          # `text` is shown whole or not at all (when it does not fit, `text_hint` stands in)
+    text_hint: str = ""             # a short line shown instead of `text` when it is hidden ("12 tags · press T")
+    fill: bool = False              # the picture takes the free room; facts and text sit at the bottom of the pane

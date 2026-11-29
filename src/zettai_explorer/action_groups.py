@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from zettai_core.i18n import tr
+from zettai_ui.actionmenu import place_in_groups
 
 # (key, English title, action ids in display order). Titles go through tr() where they are shown.
 GROUPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
@@ -36,15 +37,4 @@ def group_title(key: str, english: str) -> str:
 
 def grouped(available: Iterable[str]) -> list[tuple[str, str, list[str]]]:
     """[(key, English title, [action ids])] for the sections that have at least one available action, in menu order."""
-    have = list(available)
-    placed: set[str] = set()
-    sections = []
-    for key, title, ids in GROUPS:
-        found = [a for a in ids if a in have]
-        placed.update(found)
-        if found:
-            sections.append((key, title, found))
-    rest = [a for a in have if a not in placed]
-    if rest:
-        sections.append(("more", "More", rest))
-    return sections
+    return place_in_groups(GROUPS, available)

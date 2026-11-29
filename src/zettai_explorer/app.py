@@ -25,6 +25,7 @@ from zettai_ui.input import chord_from_event, held_modifiers, wheel_chord
 from zettai_ui.layers import CLOSE, HelpLayer, KeymapLayer, MenuItem, MenuLayer
 from zettai_ui.settings_layer import SettingsLayer
 from zettai_ui.trackball_input import TrackballInput, route_ball_steps, trackball_test_layer
+from zettai_ui.actionmenu import actions_menu
 from zettai_ui.metrics import Viewport, make_metrics
 from zettai_ui.painter import Painter
 from zettai_ui.views import PreviewView
@@ -537,22 +538,11 @@ class App:
 
     def _actions_menu(self, cursor: int = 0) -> MenuLayer:
         """Sections first (a short list), then the actions of the chosen section; Esc in a section goes back to the sections."""
-        items = []
-        for i, (key, english, ids) in enumerate(grouped(self._available_actions())):
-            title = group_title(key, english)
-            items.append(MenuItem(title, "›", run=lambda k=i, t=title, ids=ids: self.layers.append(self._section_menu(k, t, ids))))
-        items.append(MenuItem(tr("Settings…"), run=lambda: self.run_action("app.settings")))
-        items.append(MenuItem(tr("Appearance…"), run=lambda: self.run_action("app.look")))
-        items.append(MenuItem(tr("Customize shortcuts…"), run=lambda: self.run_action("app.keymap")))
-        return MenuLayer(tr("Actions"), items, cursor=min(cursor, len(items) - 1), key="actions")
-
-    def _section_menu(self, index: int, title: str, ids: list[str]) -> MenuLayer:
-        items = []
-        for action_id in ids:
-            action = self.keymap.actions[action_id]
-            keys = self.keymap.keys_for(action_id)
-            items.append(MenuItem(action.title, format_chord(keys[0]) if keys else "", run=lambda a=action_id: self.run_action(a)))
-        return MenuLayer(title, items, key="actions." + str(index), back=lambda: self.layers.append(self._actions_menu(index)))
+        sections = [(group_title(key, english), ids) for key, english, ids in grouped(self._available_actions())]
+        extras = [MenuItem(tr("Settings…"), run=lambda: self.run_action("app.settings")),
+                  MenuItem(tr("Appearance…"), run=lambda: self.run_action("app.look")),
+                  MenuItem(tr("Customize shortcuts…"), run=lambda: self.run_action("app.keymap"))]
+        return actions_menu(sections, self.keymap, self.run_action, self.layers.append, extras, cursor=cursor)
 
     def _look_menu(self) -> MenuLayer:
         items, current = [], 0

@@ -56,6 +56,33 @@ class Painter:
     def fit(self, text: str, role: str, max_w: int, *, bold: bool | None = None, mode: str = "end") -> str:
         return _fit(self.font(role, bold), text, max(0, max_w), mode)
 
+    def wrap(self, text: str, role: str, max_w: int, max_lines: int = 0, *, bold: bool | None = None) -> list[str]:
+        """`text` in lines no wider than `max_w`, broken at spaces (a word wider than the line, or text without spaces such as
+        Japanese, is cut where it overflows). With `max_lines`, what does not fit ends the last line with an ellipsis."""
+        font = self.font(role, bold)
+        lines: list[str] = []
+        line = ""
+        for word in text.split():
+            trial = f"{line} {word}" if line else word
+            if text_width(font, trial) <= max_w:
+                line = trial
+                continue
+            if line:
+                lines.append(line)
+                line = ""
+            while len(word) > 1 and text_width(font, word) > max_w:
+                cut = len(word)
+                while cut > 1 and text_width(font, word[:cut]) > max_w:
+                    cut -= 1
+                lines.append(word[:cut])
+                word = word[cut:]
+            line = word
+        if line:
+            lines.append(line)
+        if max_lines and len(lines) > max_lines:
+            lines = lines[:max_lines - 1] + [_fit(font, " ".join(lines[max_lines - 1:]), max(0, max_w), "end")]
+        return lines
+
     def text(self, text: str, role: str, color: Color, pos, *, anchor: str = "topleft", bold: bool | None = None,
              max_w: int | None = None, mode: str = "end") -> pygame.Rect:
         """Draw text; returns its rectangle. `max_w` shortens it with an ellipsis (`mode`: "end" or "middle")."""
@@ -106,11 +133,12 @@ class Painter:
         shade.fill((*color, alpha))
         self.surface.blit(shade, (0, 0))
 
-    def image(self, img: pygame.Surface, rect) -> None:
-        """Draw an icon centred in `rect`, scaled to fit (aspect kept)."""
-        from .icons import scaled
+    def image(self, img: pygame.Surface, rect, *, fill: bool = False) -> None:
+        """Draw a picture centred in `rect`, aspect kept. By default it fits a square of the smaller side (an icon); with
+        `fill` it takes the whole rectangle as far as its aspect allows (a cover in a tall room)."""
+        from .icons import fitted, scaled
         rect = pygame.Rect(rect)
-        s = scaled(img, max(1, min(rect.w, rect.h)))
+        s = fitted(img, max(1, rect.w), max(1, rect.h)) if fill else scaled(img, max(1, min(rect.w, rect.h)))
         self.surface.blit(s, s.get_rect(center=rect.center))
 
     def spinner(self, center, radius: int, color: Color, angle: float) -> None:
