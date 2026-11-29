@@ -79,6 +79,7 @@ class NavController:
         self.editor_services: Callable[[], EditorServices] | None = None
         self.archives = None                    # the archive controller (the application sets it)
         self.gallery_services: Callable[[], GalleryServices] | None = None   # the application builds what the picture wall needs
+        self.progress_store: Callable[[], object] | None = None              # where books and films remember their place
         self.run_other: Callable[[str], bool] = lambda action: False   # the application sets it: lets a place run an action of another controller
         self.excluder: Callable[[], Callable[[str], bool]] = lambda: (lambda path: False)   # a snapshot test, safe in a worker thread
         self.tag_results: Callable[[str], None] | None = None           # (tag) -> shows what carries it
@@ -230,7 +231,8 @@ class NavController:
             self.archives.open_archive(effect.entry.path)
             return
         if self.store is not None:
-            layer = viewer_for(effect.entry, self.browser.entries if entries is None else entries, self.store.get, self._edit, self.edit_image, self.store.set)
+            layer = viewer_for(effect.entry, self.browser.entries if entries is None else entries, self.store.get, self._edit, self.edit_image, self.store.set,
+                               progress=self.progress_store() if self.progress_store else None)
             if layer is not None:
                 self.host.push(layer)
                 return

@@ -211,7 +211,7 @@ class LayerTests(unittest.TestCase):
                     "playback.resume": True}.get
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.progress_file = Path(tmp.name) / "progress.json"
+        self.progress_file = Path(tmp.name) / "media.db"
         self.duration = [60.0]                                   # a test may make the files longer than the 2 minutes of the resume rule
         self.files = []
         for name in ("a.mp4", "b.mp3", "c.mp4"):
@@ -228,6 +228,14 @@ class LayerTests(unittest.TestCase):
         self.addCleanup(patcher.stop)
         self.screen = pygame.display.set_mode((640, 360))
 
+    def store(self):
+        """A progress store on this test's own index file (a second call is like another run of the player)."""
+        from zettai_media.index import MediaIndex
+        from zettai_media.progress import ProgressStore
+        index = MediaIndex(self.progress_file)
+        self.addCleanup(index.close)
+        return ProgressStore(index)
+
     def layer(self, index=0, progress=None, settings=None):
         layer = PlayerLayer(self.files, index, settings or self.settings, sink_factory=lambda: self.sink, popen=FakeProc,
                             now=lambda: self.now[0], progress=progress)
@@ -241,7 +249,7 @@ class LayerTests(unittest.TestCase):
     def test_a_long_file_resumes_a_few_seconds_before_where_it_was_left(self):
         from zettai_media.playback_progress import PlaybackProgress
         self.duration[0] = 600.0
-        progress = PlaybackProgress(self.progress_file)
+        progress = PlaybackProgress(self.store())
         progress.record(self.files[0], 125.0, 600.0)
         layer = self.layer(0, progress)
         self.assertAlmostEqual(layer.position(), 122.0, delta=1.0)
@@ -250,18 +258,18 @@ class LayerTests(unittest.TestCase):
     def test_closing_remembers_the_place(self):
         from zettai_media.playback_progress import PlaybackProgress
         self.duration[0] = 600.0
-        progress = PlaybackProgress(self.progress_file)
+        progress = PlaybackProgress(self.store())
         layer = self.layer(0, progress)
         layer._seek_to(300.0)
         self.now[0] += 1.0                                          # the keys paused: the seek is applied at the next draw
         self.draw(layer)
         layer.close()
-        again = PlaybackProgress(self.progress_file)
+        again = PlaybackProgress(self.store())
         self.assertAlmostEqual(again.resume_at(self.files[0], 600.0), 297.0, delta=1.5)
 
     def test_a_short_file_or_the_setting_off_starts_at_zero(self):
         from zettai_media.playback_progress import PlaybackProgress
-        progress = PlaybackProgress(self.progress_file)
+        progress = PlaybackProgress(self.store())
         progress.record(self.files[0], 125.0, 600.0)
         self.assertAlmostEqual(self.layer(0, progress).position(), 0.0, delta=1.0)   # the file is 60 s here: too short
         self.duration[0] = 600.0

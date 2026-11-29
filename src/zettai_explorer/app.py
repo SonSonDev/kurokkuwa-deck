@@ -16,7 +16,7 @@ from zettai_core.i18n import tr, tr_var, trn, use_language
 from zettai_core.keymap import Keymap, format_chord, load_keymap
 from zettai_core.keymap_editor import KeymapEditor
 from zettai_core.formatting import format_date, format_size
-from zettai_core.paths import app_config_dir, migrate_config, shared_cache_dir, shared_config_dir
+from zettai_core.paths import app_config_dir, migrate_config, shared_cache_dir, shared_config_dir, shared_data_dir
 from zettai_ui.display import detect_ppi, hide_pointer
 from zettai_core.settings_store import SettingsStore
 from zettai_ui.input import chord_from_event, held_modifiers, wheel_chord
@@ -39,6 +39,7 @@ from . import archive_actions, navigation, organisation
 from .library import Library, LibraryTooNew
 from .archive_actions import ArchiveController
 from zettai_media.gallery_layer import GalleryServices
+from zettai_media.progress import ProgressStore, close_stores, store_for
 from .image_editor import EditorServices
 from .video_editor import VideoServices
 from .navigation import NavController
@@ -59,13 +60,14 @@ SCALE_STEP = 0.1
 class App:
     def __init__(self, screen: pygame.Surface, *, start_dir: str, cfg_dir: Path | None = None,
                  shared_dir: Path | None = None, ppi: float | None = None, use_default_keys: bool = False,
-                 trash: Trash | None = None, cache_dir: Path | None = None):
+                 trash: Trash | None = None, cache_dir: Path | None = None, data_dir: Path | None = None):
         self.screen = screen
         if cfg_dir is None:
             migrate_config("zettai-explorer-pi", APP_NAME)  # the app used to carry the name of the repository
         self.cfg_dir = cfg_dir or app_config_dir(APP_NAME)
         self.shared_dir = shared_dir or shared_config_dir()
         self.cache_dir = cache_dir or (shared_dir / "cache" if shared_dir else shared_cache_dir())
+        self.data_dir = data_dir or (shared_dir / "data" if shared_dir else shared_data_dir())   # the media index (places of books and films)
         self.ppi = ppi if ppi else detect_ppi()
         self.appearance: Appearance = load_appearance(self.shared_dir / "appearance.json")
         use_language("", self.appearance.language)       # until the settings are read
@@ -102,6 +104,7 @@ class App:
         self._thumb_cache: ThumbCache | None = None
         self._thumb_worker: ThumbWorker | None = None
         self.nav.gallery_services = self._gallery_services
+        self.nav.progress_store = self.progress_store
         self.nav.editor_services = self._editor_services
         self.nav.video_services = self._video_services
         self.arch = ArchiveController(lambda: self.browser, self.files, self.settings_store, self, self.toast, self.cache_dir,
@@ -234,6 +237,10 @@ class App:
                 self.browser.focus_name(path.name)
 
         return VideoServices(self.toast, self.files.run_job, saved, self.settings_store.get)
+
+    def progress_store(self) -> ProgressStore:
+        """Where books and films remember their place (opened when first needed)."""
+        return store_for(self.data_dir, self.shared_dir)
 
     def _gallery_services(self) -> GalleryServices:
         return GalleryServices(self.settings_store.get, self.settings_store.set, self.toast, self, self.thumb_worker(),
@@ -602,6 +609,7 @@ class App:
             self._loop(clock)
         finally:
             self._stop_background()
+            close_stores()                                   # the places of books and films, written for good
             self.ball.stop()
             self.preview.stop()
             if self._thumb_worker:

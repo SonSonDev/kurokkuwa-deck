@@ -10,24 +10,20 @@ import io
 import re
 import subprocess
 import threading
-import time
 import zipfile
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 
 from zettai_core.i18n import N_
-from zettai_core.jsonstore import read_json, write_json
-from zettai_core.paths import shared_config_dir
 from zettai_core.sorting import natural_key
 
+from .progress import ProgressStore, default_store
 from .viewing import Loaded, PageSource, load_picture
 
 COMIC_EXTENSIONS = (".cbz", ".cbr", ".cb7")
 PAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tif", ".tiff")
 MAX_PAGE_BYTES = 80 * 1024 * 1024
 MAX_PAGES = 5000
-PROGRESS_KEEP = 400            # books remembered
-FLUSH_SECONDS = 10.0           # at most one write of the progress file per this time while reading
 _INFO_TAGS = (N_("Series"), N_("Number"), N_("Title"), N_("Writer"), N_("Year"))   # also the names of the XML elements
 _Run = Callable[..., "subprocess.CompletedProcess"]
 
@@ -204,41 +200,20 @@ class SpreadSource(PageSource):
 
 
 class ReadingProgress:
-    """Where each book was left: {path: {"page", "count", "at"}} in one small JSON file; unreadable or odd content is ignored."""
+    """Where each book was left, in the shared progress store: the page and the page count at that time."""
 
-    def __init__(self, path: Path | None = None, clock: Callable[[], float] = time.time):
-        self.path = path or shared_config_dir() / "reading-progress.json"
-        self._clock = clock
-        self._data: dict = {}
-        self._dirty, self._last_flush = False, 0.0
-        try:
-            raw = read_json(self.path)
-            if isinstance(raw, dict):
-                self._data = {k: v for k, v in raw.items() if isinstance(v, dict) and isinstance(v.get("page"), int)}
-        except (OSError, ValueError):
-            pass
+    def __init__(self, store: ProgressStore | None = None):
+        self.store = store or default_store()
 
     def page_for(self, book: str, count: int) -> int:
         """Where to open: the saved page, or the first one for a new book, a finished one or a book that changed."""
-        e = self._data.get(book)
-        if not e or e.get("count") != count or not 0 <= e["page"] < count - 1:
+        e = self.store.get(book)
+        if not e or int(e.total) != count or not 0 <= e.position < count - 1:
             return 0
-        return e["page"]
+        return int(e.position)
 
     def record(self, book: str, page: int, count: int) -> None:
-        self._data[book] = {"page": page, "count": count, "at": self._clock()}
-        self._dirty = True
-        if self._clock() - self._last_flush >= FLUSH_SECONDS:
-            self.flush()
+        self.store.put(book, page, count, finished=page >= count - 1)
 
     def flush(self) -> None:
-        if not self._dirty:
-            return
-        if len(self._data) > PROGRESS_KEEP:
-            newest = sorted(self._data.items(), key=lambda kv: kv[1].get("at", 0), reverse=True)[:PROGRESS_KEEP]
-            self._data = dict(newest)
-        try:
-            write_json(self.path, self._data)
-            self._dirty, self._last_flush = False, self._clock()
-        except OSError:
-            pass                                        # reading goes on; the place is simply not remembered this time
+        self.store.flush()

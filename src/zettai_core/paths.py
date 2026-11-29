@@ -15,6 +15,12 @@ def shared_cache_dir() -> Path:
     return Path(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")) / "zettai"
 
 
+def shared_data_dir() -> Path:
+    """Data kept by the Zettai apps (the media index): `$ZETTAI_DATA_ROOT/zettai`, else `$XDG_DATA_HOME/zettai` or `~/.local/share/zettai`."""
+    root = os.environ.get("ZETTAI_DATA_ROOT") or os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    return Path(root) / "zettai"
+
+
 def app_config_dir(app_name: str) -> Path:
     """Settings of one app: `~/.config/<app_name>`."""
     return _root() / app_name

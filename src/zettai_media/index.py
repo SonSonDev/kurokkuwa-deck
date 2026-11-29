@@ -31,6 +31,10 @@ MIGRATIONS: tuple[str, ...] = (
     CREATE TABLE progress (path TEXT PRIMARY KEY, position REAL NOT NULL, total REAL NOT NULL,
                            finished INTEGER NOT NULL DEFAULT 0, updated REAL NOT NULL);
     """,
+    # 2: small facts about the file itself (for example that the old JSON progress files were imported)
+    """
+    CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    """,
 )
 
 
@@ -210,13 +214,23 @@ class MediaIndex:
                 self.db.execute(f"UPDATE {table} SET path = ? || substr(path, ?) WHERE path = ? OR path LIKE ? ESCAPE '\\'",
                                 (new, len(old) + 1, old, pattern))
 
+    # --- meta
+    def meta_get(self, key: str) -> str | None:
+        row = self.db.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+        return row[0] if row else None
+
+    def meta_set(self, key: str, value: str) -> None:
+        with self.db:
+            self.db.execute("INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                            (key, value))
+
     # --- progress (where each file was left)
-    def set_progress(self, path: str, position: float, total: float, finished: bool = False) -> None:
+    def set_progress(self, path: str, position: float, total: float, finished: bool = False, updated: float | None = None) -> None:
         with self.db:
             self.db.execute("INSERT INTO progress(path, position, total, finished, updated) VALUES (?,?,?,?,?) "
                             "ON CONFLICT(path) DO UPDATE SET position=excluded.position, total=excluded.total, "
                             "finished=excluded.finished, updated=excluded.updated",
-                            (path, position, total, int(finished), self._clock()))
+                            (path, position, total, int(finished), self._clock() if updated is None else updated))
 
     def progress(self, path: str) -> Progress | None:
         row = self.db.execute("SELECT path, position, total, finished, updated FROM progress WHERE path = ?", (path,)).fetchone()

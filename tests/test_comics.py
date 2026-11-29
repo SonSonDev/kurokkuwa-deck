@@ -1,4 +1,3 @@
-import json
 import tempfile
 import unittest
 import zipfile
@@ -8,6 +7,8 @@ from pathlib import Path
 from PIL import Image
 
 from zettai_media import comics as c
+from zettai_media.index import MediaIndex
+from zettai_media.progress import ProgressStore
 
 
 def png(color=(200, 30, 30), size=(60, 90)) -> bytes:
@@ -21,6 +22,12 @@ class Tmp(unittest.TestCase):
         self._t = tempfile.TemporaryDirectory()
         self.r = Path(self._t.name)
         self.addCleanup(self._t.cleanup)
+
+    def store(self, clock=None):
+        """A progress store on this test's own index file (a second call is like another run of the app)."""
+        index = MediaIndex(self.r / "media.db")
+        self.addCleanup(index.close)
+        return ProgressStore(index, clock) if clock else ProgressStore(index)
 
     def cbz(self, name="book.cbz", pages=("p1.png", "p2.png", "p10.png"), extra=()) -> Path:
         path = self.r / name
@@ -143,7 +150,7 @@ class LayerTests(Tmp):
         from zettai_media.comic_viewer import ComicViewerLayer
         values = {**self.SETTINGS, **over}
         self.saved = {}
-        prog = c.ReadingProgress(self.r / "p.json")
+        prog = c.ReadingProgress(self.store())
         self.progress = prog
         layer = ComicViewerLayer(c.CbzSource(self.cbz(pages=[f"{i:02d}.png" for i in range(1, 9)])), values.get, prog,
                                  lambda k, v: self.saved.update({k: v}))
@@ -168,7 +175,7 @@ class LayerTests(Tmp):
         L.go(1)
         self.assertEqual((L.index, L._count_text()), (2, "4–5 / 8"))
         L.close()
-        self.assertEqual(c.ReadingProgress(self.r / "p.json").page_for(str(self.r / "book.cbz"), 8), 3)
+        self.assertEqual(c.ReadingProgress(self.store()).page_for(str(self.r / "book.cbz"), 8), 3)
 
     def test_direction_key_flips_arrows_and_is_saved(self):
         L = self.layer()
@@ -236,7 +243,7 @@ class LayerTests(Tmp):
         L.handle("viewer.pan_down")
         L.strip.go_to(5)
         L.close()
-        self.assertEqual(c.ReadingProgress(self.r / "p.json").page_for(str(self.r / "book.cbz"), 8), 5)
+        self.assertEqual(c.ReadingProgress(self.store()).page_for(str(self.r / "book.cbz"), 8), 5)
 
 
 class PreviewTests(Tmp):
@@ -259,7 +266,7 @@ class PreviewTests(Tmp):
 class ProgressTests(Tmp):
     def test_resume_and_restart_rules(self):
         now = [1000.0]
-        prog = c.ReadingProgress(self.r / "p.json", clock=lambda: now[0])
+        prog = c.ReadingProgress(self.store(clock=lambda: now[0]))
         self.assertEqual(prog.page_for("/b.cbz", 10), 0)
         prog.record("/b.cbz", 4, 10)
         self.assertEqual(prog.page_for("/b.cbz", 10), 4)
@@ -269,23 +276,16 @@ class ProgressTests(Tmp):
 
     def test_writes_are_spaced_and_survive_a_restart(self):
         now = [1000.0]
-        prog = c.ReadingProgress(self.r / "p.json", clock=lambda: now[0])
+        store = self.store(clock=lambda: now[0])
+        prog = c.ReadingProgress(store)
         prog.record("/b", 1, 5)
-        self.assertTrue((self.r / "p.json").exists())              # first one is written
+        self.assertEqual(store.index.progress("/b").position, 1)    # the first one is written
         now[0] += 1
         prog.record("/b", 2, 5)
-        self.assertEqual(json.loads((self.r / "p.json").read_text())["/b"]["page"], 1)   # too soon
+        self.assertEqual(store.index.progress("/b").position, 1)    # too soon: only in memory
+        self.assertEqual(prog.page_for("/b", 5), 2)                 # but this reader already uses it
         prog.flush()
-        self.assertEqual(c.ReadingProgress(self.r / "p.json").page_for("/b", 5), 2)
-
-    def test_a_damaged_file_is_ignored_and_the_list_is_capped(self):
-        (self.r / "p.json").write_text("{oops")
-        prog = c.ReadingProgress(self.r / "p.json")
-        self.assertEqual(prog.page_for("/x", 3), 0)
-        for i in range(c.PROGRESS_KEEP + 20):
-            prog.record(f"/b{i}", 1, 5)
-        prog.flush()
-        self.assertLessEqual(len(json.loads((self.r / "p.json").read_text())), c.PROGRESS_KEEP)
+        self.assertEqual(c.ReadingProgress(self.store()).page_for("/b", 5), 2)
 
 
 if __name__ == "__main__":

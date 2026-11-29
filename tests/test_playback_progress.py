@@ -1,10 +1,11 @@
 """Resuming a sound or video: the rule (2 min or more, not barely started, not finished), the 3 s rewind, the file."""
-import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from zettai_media.playback_progress import KEEP, MIN_LENGTH, PlaybackProgress
+from zettai_media.index import MediaIndex
+from zettai_media.playback_progress import MIN_LENGTH, PlaybackProgress
+from zettai_media.progress import ProgressStore
 
 
 class Clock:
@@ -19,9 +20,15 @@ class RuleTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.file = Path(tmp.name) / "p.json"
+        self.file = Path(tmp.name) / "media.db"
         self.clock = Clock()
-        self.p = PlaybackProgress(self.file, self.clock)
+        self.index = self.open()
+        self.p = PlaybackProgress(ProgressStore(self.index, self.clock))
+
+    def open(self):
+        index = MediaIndex(self.file)
+        self.addCleanup(index.close)
+        return index
 
     def test_a_new_file_starts_at_zero(self):
         self.assertEqual(self.p.resume_at("/a.mp4", 600), 0.0)
@@ -50,35 +57,25 @@ class RuleTests(unittest.TestCase):
     def test_the_place_survives_a_restart(self):
         self.p.record("/a.mp4", 300.0, 900)
         self.p.flush()
-        again = PlaybackProgress(self.file, self.clock)
+        again = PlaybackProgress(ProgressStore(self.open(), self.clock))
         self.assertEqual(again.resume_at("/a.mp4", 900), 297.0)
 
     def test_writes_are_spaced_while_playing_but_the_last_one_is_flushed(self):
         self.p.record("/a.mp4", 300.0, 900)                     # first write at once
-        first = self.file.read_text()
+        self.assertEqual(self.index.progress("/a.mp4").position, 300.0)
         self.clock.now += 2
-        self.p.record("/a.mp4", 302.0, 900)                     # too soon: not written
-        self.assertEqual(self.file.read_text(), first)
+        self.p.record("/a.mp4", 302.0, 900)                     # too soon: only in memory
+        self.assertEqual(self.index.progress("/a.mp4").position, 300.0)
+        self.assertEqual(self.p.resume_at("/a.mp4", 900), 299.0)   # but this app already uses it
         self.p.flush()
-        self.assertEqual(json.loads(self.file.read_text())["/a.mp4"]["at"], 302.0)
+        self.assertEqual(self.index.progress("/a.mp4").position, 302.0)
 
-    def test_only_the_last_files_are_kept(self):
-        for i in range(KEEP + 5):
-            self.clock.now += 1
-            self.p.record(f"/f{i}.mp4", 300.0, 900)
+    def test_forgetting_reaches_the_index(self):
+        self.p.record("/a.mp4", 300.0, 900)
         self.p.flush()
-        saved = json.loads(self.file.read_text())
-        self.assertEqual(len(saved), KEEP)
-        self.assertNotIn("/f0.mp4", saved)
-        self.assertIn(f"/f{KEEP + 4}.mp4", saved)
-
-    def test_odd_content_is_ignored(self):
-        self.file.write_text(json.dumps({"/a": {"at": "x"}, "/b": 3, "/c": {"at": 50, "duration": 600}}))
-        p = PlaybackProgress(self.file, self.clock)
-        self.assertEqual(p.resume_at("/a", 600), 0.0)
-        self.assertEqual(p.resume_at("/c", 600), 47.0)
-        self.file.write_text("not json")
-        self.assertEqual(PlaybackProgress(self.file, self.clock).resume_at("/c", 600), 0.0)
+        self.p.record("/a.mp4", 3.0, 900)                       # rewound to the start
+        self.p.flush()
+        self.assertIsNone(self.index.progress("/a.mp4"))
 
 
 if __name__ == "__main__":
