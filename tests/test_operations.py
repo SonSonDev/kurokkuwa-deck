@@ -229,7 +229,7 @@ class ExplorerOps(unittest.TestCase):
         self.press("ctrl+c")
         self.enter("b-folder")
         self.press("ctrl+v")                                 # blocks on the conflict question
-        self.assertTrue(self.wait_for(lambda: self.app.files.busy))
+        self.assertTrue(self.wait_for(lambda: self.app.layers and self.app.layers[-1].context == "dialog"))   # the question is up
         self.app.files.handle("file.paste")                  # (the question is modal on screen: call the action directly)
         self.assertIn("Another operation", self.app._toast)
         self.press("escape")
