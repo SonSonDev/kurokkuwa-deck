@@ -6,7 +6,8 @@
 - Where each book was left is kept in `~/.config/zettai/reading-progress.json` (400 books, written at most every 10 s and on closing; a finished or changed book restarts at page 1).
 - Safety: a page over 80 MB (declared or really read) is refused, at most 5000 pages, encrypted archives are reported as empty; `ComicInfo.xml` is read with patterns, not an XML parser, so hostile entities are never expanded.
 - Found on the way: `settings_schema` limits a choice hint to 70 characters.
-- Not done: cover thumbnails in the explorer's list/gallery, two-page spreads, passwords, other readers (`unrar`).
+- The preview pane shows the first page (`preview._comic`, same limits and the same previews-off switch as pictures).
+- Not done: cover thumbnails in the gallery wall, two-page spreads, passwords, other readers (`unrar`).
 - Revert: `git revert` the commit; the progress file can be deleted.
 
 ## 2026-11-28 — Silent Fill uploads: own thread, the server's chunks, resume by asking the server
