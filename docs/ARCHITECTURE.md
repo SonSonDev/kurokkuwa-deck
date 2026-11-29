@@ -42,6 +42,7 @@ src/
     comics.py comic_strip.py   CBZ/CBR/CB7 books (page list, spreads, reading progress), strips for vertical/horizontal reading   (pure)
     image_viewer.py comic_viewer.py   the picture/PDF viewer layer and the comic reader layer over it
     gallery.py gallery_layer.py   the wall's grouping and layout (pure), the wall layer and its `GalleryServices`
+    enrich.py             facts read from the files, trickled in the background: comic page counts, durations and tags (ffprobe); newest and on-screen items first   (pure)
     scanner.py            background walk of the chosen folders: `describe()` (title, series, number, album, artist from names and folders), incremental, forgets what vanished, keeps an unplugged drive's items   (pure)
     index.py progress.py  the shared media index (SQLite, WAL, numbered migrations): roots, items, where each file was left; the store that buffers places (written at most every 10 s) and imports the old JSON files once   (pure)
     media_preview.py player_engine.py player_audio.py player_layer.py playback_progress.py   ffprobe facts and previews, decoding and pacing of one sound or video, the sound sink, the player layer, where long files were left (resume)

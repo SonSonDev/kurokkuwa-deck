@@ -192,6 +192,34 @@ class MediaIndex:
             args.append(limit)
         return [_item(r) for r in self.db.execute(sql, args)]
 
+    def unprobed(self, kind: str, limit: int = 20, first: Iterable[str] = ()) -> list[Item]:
+        """Items whose facts were not read yet (nor given up on), the paths in `first` before the others, then the newest."""
+        wanted = list(first)
+        rows = []
+        if wanted:
+            marks = ",".join("?" * len(wanted))
+            rows = [_item(r) for r in self.db.execute(
+                f"SELECT {_COLUMNS} FROM items WHERE kind = ? AND meta NOT LIKE '%\"probed\"%' AND path IN ({marks}) LIMIT ?",
+                [kind, *wanted, limit])]
+        if len(rows) < limit:
+            have = {r.path for r in rows}
+            rest = self.db.execute(f"SELECT {_COLUMNS} FROM items WHERE kind = ? AND meta NOT LIKE '%\"probed\"%' "
+                                   "ORDER BY mtime DESC, path LIMIT ?", (kind, limit + len(have)))
+            rows += [it for it in map(_item, rest) if it.path not in have][:limit - len(rows)]
+        return rows
+
+    def set_facts(self, path: str, facts: dict) -> None:
+        """Merge what was read from the file into its item: `title`, `series`, `number`, `duration`, `width`, `height`
+        replace the guesses made from the name; `meta` entries are added to the item's own."""
+        it = self.item(path)
+        if it is None:
+            return                                              # forgotten while it was being read
+        for key in ("title", "series", "number", "duration", "width", "height"):
+            if facts.get(key) not in (None, ""):
+                setattr(it, key, facts[key])
+        it.meta.update(facts.get("meta") or {})
+        self.upsert([it])
+
     def known(self, kind: str, root: str) -> dict[str, tuple[int, float]]:
         """{path: (size, mtime)} of what is indexed below a root: the scanner re-reads only what differs."""
         return {p: (s, m) for p, s, m in self.db.execute("SELECT path, size, mtime FROM items WHERE kind = ? AND root = ?", (kind, root))}
