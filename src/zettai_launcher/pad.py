@@ -6,6 +6,8 @@ writing `/run/gamepad-keys.map` as the focus changes. This module only holds, ed
 from __future__ import annotations
 
 import copy
+import json
+import sys
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -138,7 +140,11 @@ class PadStore:
 
 def write_map(path: str | Path, profile: dict | None) -> None:
     """Tell the gamepad-keys service which mapping applies now (`None`: it falls back to its own config)."""
+    path = Path(path)
+    text = json.dumps(profile or {}, indent=1, ensure_ascii=False) + "\n"
     try:
-        write_json(Path(path), profile or {})
-    except OSError:
-        pass
+        # In place, not write_json's temporary file + rename: the file lives in /run, a folder this user cannot add files to
+        # (the service created it world-writable), so the rename always failed and no profile ever reached the service.
+        path.write_text(text, encoding="utf-8") if path.exists() else write_json(path, profile or {})
+    except OSError as exc:
+        print(f"launcher: cannot write the gamepad mapping {path}: {exc}", file=sys.stderr, flush=True)

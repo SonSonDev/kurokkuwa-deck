@@ -294,6 +294,22 @@ class FakeWindows(Windows):
         return None if self.wins is None else list(self.wins)
 
 
+class PadMapFileTests(TmpCase):
+    def test_the_map_is_written_in_place_when_the_folder_is_read_only(self):
+        """/run is not writable by the user: only the world-writable file the service created can be changed."""
+        folder = self.root / "run"
+        folder.mkdir()
+        target = folder / "map.json"
+        target.write_text("{}")
+        target.chmod(0o666)
+        folder.chmod(0o555)
+        self.addCleanup(folder.chmod, 0o755)
+        write_map(target, DEFAULT_PAD["launcher"])
+        self.assertEqual(json.loads(target.read_text()), DEFAULT_PAD["launcher"])
+        write_map(target, None)
+        self.assertEqual(json.loads(target.read_text()), {})
+
+
 class RunningTests(TmpCase):
     def setUp(self):
         super().setUp()
