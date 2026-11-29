@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from zettai_explorer.playback_progress import KEEP, MIN_LENGTH, PlaybackProgress
+from zettai_media.playback_progress import KEEP, MIN_LENGTH, PlaybackProgress
 
 
 class Clock:

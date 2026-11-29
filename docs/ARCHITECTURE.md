@@ -42,6 +42,7 @@ src/
     comics.py comic_strip.py   CBZ/CBR/CB7 books (page list, spreads, reading progress), strips for vertical/horizontal reading   (pure)
     image_viewer.py comic_viewer.py   the picture/PDF viewer layer and the comic reader layer over it
     gallery.py gallery_layer.py   the wall's grouping and layout (pure), the wall layer and its `GalleryServices`
+    media_preview.py player_engine.py player_audio.py player_layer.py playback_progress.py   ffprobe facts and previews, decoding and pacing of one sound or video, the sound sink, the player layer, where long files were left (resume)
   zettai_explorer/        the file explorer
     actions.py            explorer actions and contexts, on top of the common ones
     listing.py browser.py settings.py        pure logic and state

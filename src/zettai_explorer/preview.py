@@ -16,7 +16,7 @@ from pathlib import Path
 from zettai_core.formatting import format_date, format_size
 from zettai_core.i18n import N_, tr, tr_var, trn
 
-from . import media_preview
+from zettai_media import media_preview
 from zettai_media.filekinds import kind_of
 from zettai_core.sorting import natural_key
 
