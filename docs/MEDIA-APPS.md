@@ -182,7 +182,8 @@ Status is updated in the commit that finishes each step.
 | A3 | Move the pure comics modules: `comics`, `comic_strip` (and `natural_key` to `zettai_core.sorting`) | done |
 | A4 | Move the layers: `image_viewer`, `comic_viewer`, `gallery`, `gallery_layer` (`comic_viewer` needs `image_viewer`) | done |
 | A5 | Move player: `media_preview`, `player_engine`, `player_audio`, `player_layer`, `playback_progress` | done |
-| B1 | Shared index (SQLite WAL): roots, items, progress; migration of the progress files | next |
+| B1a | Shared index module `zettai_media.index` (SQLite WAL, migrations, roots, items, progress, two apps at once) | done |
+| B1b | Reading and playing progress stored in the index (API unchanged), one-time migration of the JSON files | next |
 | B2 | Scanner (background, incremental) | |
 | B3 | Pick protocol: `zettai-explorer --pick` / `--select`; "Open with" | |
 | C | **Comics** app (shelf, continue reading) and its launcher entry | |
