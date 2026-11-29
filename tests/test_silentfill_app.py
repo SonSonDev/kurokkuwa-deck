@@ -105,6 +105,14 @@ class AppTests(unittest.TestCase):
             time.sleep(0.01)
         self.app.tick()
 
+    def wait_until(self, condition):
+        for _ in range(300):
+            self.app.tick()
+            if condition():
+                return
+            time.sleep(0.01)
+        self.fail("timed out")
+
     def press(self, *chords):
         for c in chords:
             self.app.on_chord(c)
@@ -165,6 +173,7 @@ class AppTests(unittest.TestCase):
         self.press("enter")
         self.assertEqual(copied, ["body 1"])
         self.press("down", "down", "enter")
+        self.wait_until(lambda: self.app.transfer is None)      # the download runs in its own thread
         self.assertEqual((self.root / "dl" / "a.txt").read_text(), "data")
 
     def test_delete_asks_first_and_removes_the_item(self):
@@ -228,14 +237,6 @@ class UploadAppTests(AppTests):
         self.app.layers[-1].field.set(str(path))
         self.app.on_chord("enter")
         return path
-
-    def wait_until(self, condition):
-        for _ in range(300):
-            self.app.tick()
-            if condition():
-                return
-            time.sleep(0.01)
-        self.fail("timed out")
 
     def test_upload_sends_the_file_with_the_default_lifetime_and_refreshes(self):
         self.start()
