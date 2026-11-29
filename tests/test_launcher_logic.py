@@ -140,7 +140,7 @@ class PadTests(TmpCase):
                             "pagedown": "KEY_PAGEDOWN", "5": "KEY_5", "ctrl+,": None, "f13": None, "ctrl+alt": None}.items():
             self.assertEqual(chord_to_binding(chord), want, chord)
         self.assertEqual(binding_label("KEY_LEFTCTRL+KEY_C"), "Ctrl+C")
-        self.assertIn("Home", binding_label("KEY_LEFTCTRL+KEY_O"))
+        self.assertIn("Home", binding_label("KEY_LEFTCTRL+KEY_LEFTALT+KEY_H"))
         self.assertEqual(binding_label(""), "—")
 
     def test_defaults_and_files(self):

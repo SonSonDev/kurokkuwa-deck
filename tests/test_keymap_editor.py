@@ -63,7 +63,7 @@ class EditorTests(unittest.TestCase):
     def test_reserved_chord_message(self):
         self.select("file.copy")
         self.ed.begin_capture()
-        self.ed.raw_chord("ctrl+o")
+        self.ed.raw_chord("ctrl+alt+h")
         self.assertEqual(self.ed.mode, "browse")
         self.assertIn("reserved", self.ed.message)
 

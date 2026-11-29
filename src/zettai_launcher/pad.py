@@ -19,9 +19,9 @@ BUTTONS = ["A", "B", "X", "Y", "L", "R"]  # L/R are the mouse buttons: their cli
 BINDING_RE = re.compile(r"^KEY_[A-Z0-9_]+(\+KEY_[A-Z0-9_]+)*$")
 DEFAULT_PAD = {
     "launcher": {"layer": None, "layer_map": {},
-                 "base": {"A": "KEY_ENTER", "B": "KEY_ESC", "X": "KEY_LEFTCTRL+KEY_O", "Y": "KEY_TAB",
+                 "base": {"A": "KEY_ENTER", "B": "KEY_ESC", "X": "KEY_LEFTCTRL+KEY_LEFTALT+KEY_H", "Y": "KEY_TAB",
                           "L": "KEY_LEFTALT+KEY_LEFT", "R": "KEY_LEFTALT+KEY_RIGHT"}},
-    "default": {"layer": "X", "base": {"A": "KEY_ENTER", "B": "KEY_ESC", "X": "KEY_LEFTCTRL+KEY_O", "Y": "KEY_TAB"},
+    "default": {"layer": "X", "base": {"A": "KEY_ENTER", "B": "KEY_ESC", "X": "KEY_LEFTCTRL+KEY_LEFTALT+KEY_H", "Y": "KEY_TAB"},
                 "layer_map": {"A": "KEY_LEFTCTRL+KEY_C", "Y": "KEY_LEFTCTRL+KEY_V"}},
 }
 KEY_LABELS = {"LEFTCTRL": "Ctrl", "RIGHTCTRL": "Ctrl", "LEFTALT": "Alt", "RIGHTALT": "AltGr", "LEFTSHIFT": "Shift",
@@ -36,7 +36,7 @@ PRESETS = [(N_("None"), ""), (N_("Capture a key…"), "@capture"), (N_("Enter"),
            (N_("Ctrl+T"), "KEY_LEFTCTRL+KEY_T"), (N_("Ctrl+F"), "KEY_LEFTCTRL+KEY_F"), (N_("Alt+←"), "KEY_LEFTALT+KEY_LEFT"),
            (N_("Alt+→"), "KEY_LEFTALT+KEY_RIGHT"), (N_("Alt+Tab"), "KEY_LEFTALT+KEY_TAB"), (N_("Page ↑"), "KEY_PAGEUP"),
            (N_("Page ↓"), "KEY_PAGEDOWN"), (N_("Home"), "KEY_HOME"), (N_("End"), "KEY_END"), (N_("F5"), "KEY_F5"),
-           (N_("Launcher home (Ctrl+O)"), "KEY_LEFTCTRL+KEY_O")]
+           (N_("Launcher home (Ctrl+Alt+H)"), "KEY_LEFTCTRL+KEY_LEFTALT+KEY_H")]
 
 _MOD_KEYS = {"ctrl": "KEY_LEFTCTRL", "alt": "KEY_LEFTALT", "shift": "KEY_LEFTSHIFT", "super": "KEY_LEFTMETA"}
 _SPECIAL = {"enter": "ENTER", "escape": "ESC", "tab": "TAB", "space": "SPACE", "backspace": "BACKSPACE",
@@ -48,7 +48,7 @@ def binding_label(b: str) -> str:
     if not b:
         return "—"
     txt = "+".join(KEY_LABELS.get(p[4:], p[4:]) for p in b.split("+"))
-    return txt + (" " + tr("(Home)") if b == "KEY_LEFTCTRL+KEY_O" else "")
+    return txt + (" " + tr("(Home)") if b == "KEY_LEFTCTRL+KEY_LEFTALT+KEY_H" else "")
 
 
 def chord_to_binding(chord: str) -> str | None:

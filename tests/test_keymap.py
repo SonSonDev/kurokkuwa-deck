@@ -83,7 +83,7 @@ class OverrideTests(unittest.TestCase):
         self.assertIsNone(km.resolve("browser", "ctrl+c"))
 
     def test_invalid_override_is_reported_and_ignored(self):
-        km = Keymap(A, C, {"b.copy": ["ctrl+"], "b.open": ["ctrl+o"]})
+        km = Keymap(A, C, {"b.copy": ["ctrl+"], "b.open": ["ctrl+alt+h"]})
         self.assertEqual(km.keys_for("b.copy"), ("ctrl+c",))
         self.assertEqual(km.keys_for("b.open"), ("enter",))  # reserved chord refused
         self.assertEqual(len(km.problems), 2)
@@ -115,7 +115,7 @@ class OverrideTests(unittest.TestCase):
     def test_reserved_chord_refused(self):
         km = Keymap(A, C)
         with self.assertRaises(ReservedChordError):
-            km.set_keys("b.copy", ["Ctrl+O"])
+            km.set_keys("b.copy", ["Ctrl+Alt+H"])
 
     def test_unknown_action(self):
         with self.assertRaises(KeyError):

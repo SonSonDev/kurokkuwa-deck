@@ -21,7 +21,7 @@ _KEY_ALIASES = {"return": "enter", "kp_enter": "enter", "esc": "escape", "del": 
                 "comma": ",", "slash": "/"}
 
 # Chords already taken by the launcher's labwc config (~/.config/labwc-launcher/rc.xml): an app never sees them.
-RESERVED_CHORDS = frozenset({"ctrl+o", "alt+f4", "ctrl+alt+q"} | {f"ctrl+alt+f{n}" for n in range(1, 7)})
+RESERVED_CHORDS = frozenset({"ctrl+alt+h", "alt+f4", "ctrl+alt+q"} | {f"ctrl+alt+f{n}" for n in range(1, 7)})
 
 FILE_VERSION = 1
 
