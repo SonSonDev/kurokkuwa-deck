@@ -204,6 +204,27 @@ class LayerTests(Tmp):
         L.handle("viewer.next")
         self.assertEqual(L.strip.position(1000, 600), 2500)            # a whole page more
 
+    def test_horizontal_arrows_move_by_the_first_page_shown(self):
+        L = self.layer(**{"viewer.comic_layout": "strip", "viewer.comic_step": 100, "viewer.comic_step_base": "first"})
+        L.viewport.size = (1000, 600)
+        for i, ratio in enumerate((2, 1, 2, 1, 1, 1, 1, 1)):
+            L.strip.set_size(i, 100, 100 * ratio)                      # at a height of 600: widths 300, 600, 300, 600…
+        L.handle("viewer.pan_right")
+        self.assertEqual(L.strip.position(1000, 600), 300)             # the width of page 1
+        L.handle("viewer.pan_right")
+        self.assertEqual(L.strip.position(1000, 600), 900)             # then of page 2 (now the first one shown)
+        L.handle("viewer.pan_left")
+        self.assertEqual(L.strip.position(1000, 600), 600)             # back by the width of the page that starts the view
+
+    def test_a_sliver_of_the_previous_page_is_not_the_first_page_shown(self):
+        L = self.layer(**{"viewer.comic_layout": "strip", "viewer.comic_step": 100, "viewer.comic_step_base": "first"})
+        L.viewport.size = (1000, 600)
+        for i in range(8):
+            L.strip.set_size(i, 100, 200 if i == 0 else 100)           # page 0 is 300 wide, the others 600
+        L.strip.scroll(299, 1000, 600)                                  # 1 px of page 0 still shows
+        L.handle("viewer.pan_right")
+        self.assertEqual(L.strip.position(1000, 600), 299 + 600)       # by the width of page 1, the one really on screen
+
     def test_strip_keys_scroll_and_the_place_is_remembered(self):
         L = self.layer(**{"viewer.comic_layout": "scroll"})
         self.assertTrue(L.in_strip)

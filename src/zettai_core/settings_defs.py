@@ -92,9 +92,10 @@ REGISTRY.add(S(_V + "comic_layout", "choice", N_("Comic page layout"),
                    C("scroll", N_("Scroll down"), N_("All the pages in one long strip, from top to bottom.")),
                    C("strip", N_("Scroll sideways"), N_("All the pages in one strip, side by side.")))))
 REGISTRY.add(S(_V + "comic_step_base", "choice", N_("Strip step based on"),
-               N_("What the two steps below are a share of: the window, or the length of the page being read."), "window", (
-                   C("window", N_("The window"), N_("The same distance on screen whatever the page.")),
-                   C("page", N_("The page"), N_("100 % is exactly one page, whatever its size.")))))
+               N_("What the steps below are a share of: the window, or the length of a page along the strip."), "window", (
+                   C("window", N_("The window"), N_("The same distance on screen whatever the pages.")),
+                   C("first", N_("First page shown"), N_("100 % is that page exactly: each press moves by one page.")),
+                   C("page", N_("Middle page"), N_("The page in the middle of the window.")))))
 REGISTRY.add(S(_V + "comic_cover", "toggle", N_("First page alone"),
                N_("In two-page layout the first page is shown alone, as a cover; the C key changes it while reading."), True))
 REGISTRY.add(S(_V + "comic_direction", "choice", N_("Comic reading direction"),

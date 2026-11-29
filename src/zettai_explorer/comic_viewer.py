@@ -19,6 +19,7 @@ from .viewing import Loaded, PageLoader
 
 LAYOUTS = ("single", "double", "scroll", "strip")
 STRIP_CAPACITY = 8              # pages kept decoded in a strip
+SLIVER = 3                      # pixels: less of a page than this on screen is rounding, not a page
 STRIP_MAX_SIDE = 2048           # a strip page is never shown larger than the window
 
 
@@ -198,8 +199,11 @@ class ComicViewerLayer(ImageViewerLayer):
         return None
 
     def _step_base(self, g: Strip, vw: int, vh: int) -> float:
-        """What the step settings are a share of: the window, or the length of the page being read."""
-        if self.get("viewer.comic_step_base") == "page":
+        """What the step settings are a share of: the window, the first page on screen, or the page in the middle."""
+        base = self.get("viewer.comic_step_base")
+        if base == "first" and (shown := [v for v in g.visible(vw, vh) if v[1] + v[2] > SLIVER]):   # a sliver of the previous page does not count
+            return shown[0][2]
+        if base in ("first", "page"):
             return g.lengths(vw, vh)[g.current(vw, vh)]
         return g.main(vw, vh)
 
