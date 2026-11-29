@@ -5,6 +5,7 @@ import pygame
 
 from zettai_core.i18n import N_, tr
 
+from ..flags import FlagStyle
 from ..painter import Painter
 from ..skin import Color, Palette, Skin, TypeStyle, mix, register
 from ..views import AppView, Columns, FooterView, HeaderView, HomeHeaderView, RowView
@@ -20,6 +21,8 @@ def _pal(fg: Color) -> Palette:
 
 @register
 class Phosphor(Skin):
+    # a monochrome terminal: flags take the phosphor colour, softly, square and faded unless under the cursor
+    flag_style = FlagStyle(share=0.34, saturation=0.7, tint=0.4, radius=0, fade=0.1, edge=0.7)
     key = "phosphor"
     label = "Phosphor"
     variants = {"green": _pal((166, 255, 192)), "amber": _pal((255, 194, 77)), "cyan": _pal((143, 233, 255))}

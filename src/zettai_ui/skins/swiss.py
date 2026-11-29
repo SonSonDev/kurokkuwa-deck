@@ -5,6 +5,7 @@ import pygame
 
 from zettai_core.i18n import N_, tr
 
+from ..flags import FlagStyle
 from ..painter import Painter
 from ..skin import Palette, Skin, TypeStyle, register
 from ..views import AppView, Columns, FooterView, HeaderView, HomeHeaderView, HomeLayout, RowView
@@ -13,6 +14,8 @@ from ._kit import data_columns, split_columns
 
 @register
 class Swiss(Skin):
+    # editorial and flat: true but softened colours, slightly rounded, a hairline edge
+    flag_style = FlagStyle(share=0.34, saturation=0.8, tint=0.0, radius=1, fade=0.15, edge=0.5)
     key = "swiss"
     label = "Swiss"
     variants = {

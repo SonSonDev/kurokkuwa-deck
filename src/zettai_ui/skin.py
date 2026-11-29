@@ -17,6 +17,7 @@ import pygame
 
 from zettai_core.i18n import tr, tr_var
 
+from .flags import FlagStyle
 from .metrics import Metrics
 from .views import (AppView, ChartView, Columns, FooterView, HeaderView, HelpRow, HomeHeaderView, HomeLayout, MenuRow, PreviewView,
                     RowView, StatView)
@@ -104,6 +105,7 @@ class Skin:
     variants: dict[str, Palette] = {}
     default_variant = ""
     variant_labels: dict[str, str] = {}  # variant -> English label (mark with N_), shown in the Appearance menu
+    flag_style = FlagStyle()             # how flags on list rows look in this skin (see zettai_ui.flags)
     fonts: dict[str, str] = {"ui": "plex-sans", "mono": "plex-mono", "display": "plex-sans"}
     type: dict[str, TypeStyle] = {
         "small": TypeStyle("ui", 11.5), "label": TypeStyle("ui", 10), "body": TypeStyle("ui", 15),

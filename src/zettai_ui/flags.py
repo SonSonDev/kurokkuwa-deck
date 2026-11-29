@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
+from dataclasses import dataclass
 from functools import lru_cache
 
 import pygame
@@ -157,16 +158,97 @@ def has_flag(code: str) -> bool:
 
 
 @lru_cache(maxsize=256)
-def flag_surface(code: str, width: int, height: int) -> pygame.Surface | None:
-    """The flag of `code` at this size, with a thin dark edge so a white flag shows on a light row; None if unknown."""
+def raw_flag(code: str, width: int, height: int) -> pygame.Surface | None:
+    """The flag at this size, in its own colours, with no edge; None if the code has no flag."""
     draw = FLAGS.get(code.lower())
     if draw is None or width < 4 or height < 3:
         return None
     big = pygame.Surface((width * SUPERSAMPLE, height * SUPERSAMPLE))
     draw(big)
-    out = pygame.transform.smoothscale(big, (width, height))
+    return pygame.transform.smoothscale(big, (width, height))
+
+
+@lru_cache(maxsize=256)
+def flag_surface(code: str, width: int, height: int) -> pygame.Surface | None:
+    """The flag of `code` at this size, with a thin dark edge so a white flag shows on a light row; None if unknown."""
+    raw = raw_flag(code, width, height)
+    if raw is None:
+        return None
+    out = raw.copy()
     pygame.draw.rect(out, (60, 60, 60), out.get_rect(), 1)
     return out
+
+
+@dataclass(frozen=True)
+class FlagStyle:
+    """How a skin wants flags to look, so they belong to its design instead of sitting on it like stickers."""
+    share: float = 0.36        # height of the flag as a share of the row's
+    saturation: float = 0.85   # 1: true colours, 0: grey
+    tint: float = 0.0          # 0..1: how far the flag takes the skin's ink colour (monochrome flags for a monochrome skin)
+    radius: int = 1            # corner rounding in pixels (0: square)
+    fade: float = 0.0          # rows not under the cursor melt this much into the background, so the list stays calm
+    edge: float = 0.6          # strength of the outline, in the skin's line colour
+
+
+def _mix(a, b, t: float):
+    return tuple(round(x * (1 - t) + y * t) for x, y in zip(a[:3], b[:3]))
+
+
+@lru_cache(maxsize=512)
+def styled_flag(code: str, width: int, height: int, style: FlagStyle, ink: tuple, background: tuple, line: tuple,
+                focused: bool) -> pygame.Surface | None:
+    """The flag in the skin's manner: colours softened, tinted with the ink, faded into the background unless the row is
+    focused, corners rounded, outlined with the line colour. None when the code has no flag."""
+    raw = raw_flag(code, width, height)
+    if raw is None:
+        return None
+    return _style(raw, style, ink, background, line, focused)
+
+
+def _style(raw: pygame.Surface, style: FlagStyle, ink, background, line, focused: bool) -> pygame.Surface:
+    width, height = raw.get_size()
+    out = pygame.Surface((width, height), pygame.SRCALPHA)
+    fade = 0.0 if focused else style.fade
+    tint = 0.0 if focused else style.tint            # under the cursor a flag shows in its own colours: the row's colour is its ground
+    for y in range(height):
+        for x in range(width):
+            c = raw.get_at((x, y))[:3]
+            gray = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
+            c = tuple(gray + (v - gray) * style.saturation for v in c)
+            if tint:
+                mono = tuple(gray * i / 255 for i in ink[:3])
+                c = tuple(v * (1 - tint) + m * tint for v, m in zip(c, mono))
+            c = _mix(c, background, fade)
+            out.set_at((x, y), (*c, 255))
+    _round(out, style.radius)
+    if style.edge:
+        pygame.draw.rect(out, (*_mix(background, line, style.edge), 255), out.get_rect(), 1, border_radius=style.radius)
+    return out
+
+
+def _round(surface: pygame.Surface, r: int) -> None:
+    """Make the four corners transparent: a quarter circle of radius `r` pixels."""
+    if r <= 0:
+        return
+    w, h = surface.get_size()
+    for dy in range(r):
+        for dx in range(r):
+            if (r - dx - 0.5) ** 2 + (r - dy - 0.5) ** 2 > r * r:
+                for x, y in ((dx, dy), (w - 1 - dx, dy), (dx, h - 1 - dy), (w - 1 - dx, h - 1 - dy)):
+                    surface.set_at((x, y), (0, 0, 0, 0))
+
+
+@lru_cache(maxsize=256)
+def styled_badge(text: str, width: int, height: int, style: FlagStyle, ink: tuple, background: tuple, line: tuple,
+                 focused: bool) -> pygame.Surface:
+    """The label for what has no flag, in the same manner: a muted plate with the letters in the skin's ink."""
+    plate = pygame.Surface((width, height))
+    plate.fill(_mix(background, ink, 0.22))
+    size = max(6, round(height * 0.66))
+    label = pygame.font.Font(None, size).render(text[:3].upper(), True, _mix(ink, background, 0.15))
+    plate.blit(label, label.get_rect(center=plate.get_rect().center))
+    style = FlagStyle(style.share, 1.0, 0.0, style.radius, style.fade, style.edge)        # the plate is already in the skin's colours
+    return _style(plate, style, ink, background, line, focused)
 
 
 @lru_cache(maxsize=256)
