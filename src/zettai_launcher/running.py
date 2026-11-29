@@ -26,6 +26,11 @@ CLOSE_KILL_AFTER = 2.5  # polite close, then the process group is killed
 CLOSE_FORGET_AFTER = 6
 
 
+# The launcher names its own window through these variables; an app that inherited them would show up as "launcher-ui", which
+# launcher-home does not minimise and the window matching ignores (so it could not stay in the background).
+OWN_WINDOW_CLASS = ("SDL_VIDEO_WAYLAND_WMCLASS", "SDL_VIDEO_X11_WMCLASS")
+
+
 @dataclass
 class RunningApp:
     name: str
@@ -87,7 +92,7 @@ class Running:
         import shlex
         try:
             argv = ["lxterminal", "-t", "launcher:" + app.name, "-e", app.command] if app.terminal else shlex.split(app.command)
-            env = dict(os.environ)
+            env = {k: v for k, v in os.environ.items() if k not in OWN_WINDOW_CLASS}   # an app names its own window
             if app.terminal:  # lxterminal is single-instance (socket named after $DISPLAY): a fake one per app
                 env["DISPLAY"] = ":%d" % (100 + zlib.crc32(app.name.encode()) % 800)
             snap = set(self.windows.list() or [])

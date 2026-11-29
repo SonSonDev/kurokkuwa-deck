@@ -3,6 +3,7 @@ import os
 import signal
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 from zettai_launcher.desktop import AppEntry, command_missing, load_apps, load_conf, read_desktop
@@ -313,6 +314,13 @@ class RunningTests(TmpCase):
         self.assertTrue(self.r.refresh())
         self.assertEqual((e.by, e.key, e.visible), ("app_id", "firefox", True))
         self.assertEqual(json.loads((self.root / "reg.json").read_text()), [{"name": "Firefox", "pid": e.pid, "args": ["app_id:firefox"]}])
+
+    def test_an_app_does_not_inherit_the_launchers_window_class(self):
+        with unittest.mock.patch.dict(os.environ, {"SDL_VIDEO_WAYLAND_WMCLASS": "launcher-ui", "SDL_VIDEO_X11_WMCLASS": "launcher-ui"}):
+            self.r.start(AppEntry("Zettai", "zettai"), 4)
+        env = self.r.entries[0].proc.kw["env"]
+        self.assertNotIn("SDL_VIDEO_WAYLAND_WMCLASS", env)       # else the app's window is "launcher-ui" and cannot stay behind
+        self.assertNotIn("SDL_VIDEO_X11_WMCLASS", env)
 
     def test_the_launcher_own_window_is_never_claimed(self):
         self.r.start(AppEntry("A", "a"), 4)
