@@ -63,7 +63,7 @@ REGISTRY.add(S(_T + "idle_reset", "number", N_("End of a roll"),
                N_("A pause this long ends a roll: the dead zone and the direction lock start again."), 250, minimum=100,
                maximum=1000, step=50, unit=N_("ms"), advanced=True))
 
-REGISTRY.group(Group("viewer", N_("Viewer"), N_("How pictures, PDF files, text, sounds and videos open inside the explorer."), order=17))
+REGISTRY.group(Group("viewer", N_("Viewer"), N_("How pictures, PDF files, comics, text, sounds and videos open inside the explorer."), order=17))
 
 _V = "viewer."
 REGISTRY.add(S(_V + "builtin", "toggle", N_("Use the built-in viewers"),
@@ -81,6 +81,16 @@ REGISTRY.add(S(_V + "ball", "choice", N_("Arrows and ball at full size"),
                N_("What they do when the whole picture is already on screen and there is nothing to move."), "auto", (
                    C("auto", N_("Flip pictures"), N_("Right or down shows the next picture, left or up the previous one.")),
                    C("pan", N_("Nothing"), N_("They never change picture; use Page Down and Page Up for that.")))))
+REGISTRY.add(S(_V + "comic_zoom", "choice", N_("Comic page size"),
+               N_("How a comic page is shown when it opens; the arrows and the ball scroll down the page, then go to the next one."), "width", (
+                   C("width", N_("Fit the width"), N_("As wide as the screen, read from top to bottom like a PDF.")),
+                   C("fit", N_("Whole page"), N_("The whole page on screen; zoom in to read the text.")))))
+REGISTRY.add(S(_V + "comic_direction", "choice", N_("Comic reading direction"),
+               N_("Which arrow turns to the next page when the whole page is on screen."), "ltr", (
+                   C("ltr", N_("Left to right"), N_("Right shows the next page, like a western comic.")),
+                   C("rtl", N_("Right to left"), N_("Left shows the next page, like a manga.")))))
+REGISTRY.add(S(_V + "comic_resume", "toggle", N_("Resume comics"),
+               N_("A comic opens on the page where you stopped; off always starts on the first page."), True))
 REGISTRY.add(S(_V + "wrap", "toggle", N_("Wrap long lines"),
                N_("Text lines wider than the screen continue on the next line instead of being cut."), True))
 REGISTRY.add(S(_V + "player", "toggle", N_("Play audio and video here"),

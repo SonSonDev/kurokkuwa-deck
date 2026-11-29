@@ -10,7 +10,8 @@ from .app import App, open_window
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="zettai-explorer", description="File manager and gallery for the uConsole")
-    ap.add_argument("folder", nargs="?", default=os.path.expanduser("~"), help="folder to open (default: home)")
+    ap.add_argument("folder", nargs="?", default=os.path.expanduser("~"),
+                    help="folder to open (default: home), or a file to open in its viewer over its folder")
     ap.add_argument("--default-keys", action="store_true",
                     help="ignore the saved shortcuts for this run (recovery if the keymap became unusable)")
     ap.add_argument("--size", metavar="WxH", help="initial window size (default 1280x720)")
@@ -22,10 +23,15 @@ def main(argv: list[str] | None = None) -> int:
             size = (int(w), int(h))
         except ValueError:
             ap.error("--size must look like 1280x720")
-    if not os.path.isdir(args.folder):
-        ap.error(f"not a folder: {args.folder}")
+    target = os.path.abspath(args.folder)
+    opened = os.path.isfile(target)
+    if not opened and not os.path.isdir(target):
+        ap.error(f"not a folder or a file: {args.folder}")
     screen = open_window(size)
-    App(screen, start_dir=args.folder, use_default_keys=args.default_keys).run()
+    app = App(screen, start_dir=os.path.dirname(target) if opened else args.folder, use_default_keys=args.default_keys)
+    if opened:
+        app.open_path(target)
+    app.run()
     pygame.quit()
     return 0
 

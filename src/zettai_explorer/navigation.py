@@ -201,7 +201,7 @@ class NavController:
         self.host.push(TextEditorLayer(path, self.host, self.notify, self.on_change))
 
     # --- type shortcuts
-    _KINDS = (("image", N_("Pictures")), ("video", N_("Videos")), ("audio", N_("Music and sounds")), ("pdf", N_("PDF documents")),
+    _KINDS = (("image", N_("Pictures")), ("video", N_("Videos")), ("audio", N_("Music and sounds")), ("pdf", N_("PDF documents")), ("comic", N_("Comic books")),
               ("archive", N_("Archives")), ("text", N_("Text and code")), ("markdown", N_("Markdown notes")))
 
     def _show_kind(self) -> None:

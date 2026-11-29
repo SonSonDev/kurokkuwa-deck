@@ -21,7 +21,7 @@ from .filekinds import kind_of
 from .listing import natural_key
 
 TEXT_KINDS = {"text", "markdown", "html"}
-_KIND_NAMES = {"image": N_("Picture"), "video": N_("Video"), "audio": N_("Audio"), "pdf": N_("PDF document"),
+_KIND_NAMES = {"image": N_("Picture"), "video": N_("Video"), "audio": N_("Audio"), "pdf": N_("PDF document"), "comic": N_("Comic book"),
                "archive": N_("Archive"), "markdown": N_("Markdown text"), "html": N_("Web page"), "text": N_("Text"),
                "other": N_("File")}
 

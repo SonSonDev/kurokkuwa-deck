@@ -4,6 +4,7 @@ _EXT = {
     "video": {"mp4", "mkv", "webm", "avi", "mov", "m4v", "mpg", "mpeg", "3gp", "flv", "ogv"},
     "audio": {"mp3", "flac", "ogg", "oga", "opus", "wav", "m4a", "aac", "wma", "mid", "midi"},
     "pdf": {"pdf"},
+    "comic": {"cbz", "cbr", "cb7"},
     "archive": {"zip", "7z", "tar", "gz", "tgz", "bz2", "tbz2", "xz", "txz", "rar", "deb", "iso"},
     "markdown": {"md", "markdown"},
     "html": {"html", "htm"},
@@ -16,7 +17,7 @@ KINDS = tuple(_EXT) + ("other",)
 
 
 def kind_of(name: str) -> str:
-    """'image', 'video', 'audio', 'pdf', 'archive', 'markdown', 'html', 'text' or 'other' (folders are not classified here)."""
+    """'image', 'video', 'audio', 'pdf', 'comic', 'archive', 'markdown', 'html', 'text' or 'other' (folders are not classified here)."""
     low = name.lower()
     if low.endswith(_DOUBLE):
         return "archive"

@@ -113,6 +113,7 @@ class PageSource:
     count = 0
     default_mode = "fit"
     pages_of_one_file = False
+    comic = False               # a comic book: the reading-direction setting applies
 
     def name(self, i: int) -> str: ...
     def load(self, i: int, max_side: int) -> Loaded: ...
@@ -147,7 +148,7 @@ def pictures_of(folder_entries, current_path: str) -> tuple[list[Path], int]:
     return paths, names.index(current_path) if current_path in names else 0
 
 
-def load_picture(path: Path, max_side: int = 4096, max_frames: int = 80) -> Loaded:
+def load_picture(path: "Path | io.BytesIO", max_side: int = 4096, max_frames: int = 80) -> Loaded:
     try:
         with Image.open(path) as im:
             fmt = (im.format or "").upper()

@@ -111,7 +111,8 @@ class ImageViewerLayer:
         movable = self.state.limits(iw, ih, vw, vh, enlarge)[0 if axis == "x" else 1] > 0.5
         if not movable:
             if self.get("viewer.ball") == "auto":
-                self.go(direction)
+                rtl = axis == "x" and self.source.comic and self.get("viewer.comic_direction") == "rtl"
+                self.go(-direction if rtl else direction)
             return
         step = (vw if axis == "x" else vh) * PAN_FRACTION
         if self.state.at_edge(axis, direction, iw, ih, vw, vh, enlarge) and self.source.pages_of_one_file and axis == "y":

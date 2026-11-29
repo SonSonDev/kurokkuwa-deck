@@ -1,5 +1,14 @@
 # Decisions (newest first)
 
+## 2026-11-29 — Comic books (CBZ, CBR, CB7) in the page viewer
+- Choice: a comic is a `PageSource` (`comics.CbzSource`) read by the existing picture viewer, so zoom, pan, preloading and the bars come for free; no new app. Pages are read from the archive into memory and decoded, never extracted to disk. CBZ is read with `zipfile`; CBR and CB7 go through the `7z` program (already used for 7z archives) because Python has no RAR reader.
+- Pages open fitted to the width and flow like a PDF (down the page, then the next one): the 5-inch landscape screen shows a portrait page too small otherwise. Page size, reading direction (manga) and resuming are settings (`viewer.comic_zoom`, `viewer.comic_direction`, `viewer.comic_resume`) because I cannot try them on the device.
+- Where each book was left is kept in `~/.config/zettai/reading-progress.json` (400 books, written at most every 10 s and on closing; a finished or changed book restarts at page 1).
+- Safety: a page over 80 MB (declared or really read) is refused, at most 5000 pages, encrypted archives are reported as empty; `ComicInfo.xml` is read with patterns, not an XML parser, so hostile entities are never expanded.
+- Found on the way: `settings_schema` limits a choice hint to 70 characters.
+- Not done: cover thumbnails in the explorer's list/gallery, two-page spreads, passwords, other readers (`unrar`).
+- Revert: `git revert` the commit; the progress file can be deleted.
+
 ## 2026-11-28 — Silent Fill uploads: own thread, the server's chunks, resume by asking the server
 - Choice: a file is sent with the server's protocol (create, then full-size chunks with `Upload-Offset`, the last one shorter; the server refuses other sizes). The request body is read piece by piece, so progress and cancel work inside a 20 MiB chunk. A failed chunk (cut connection, 400/409) is retried up to 6 times with a growing wait, each time from the offset the server reports (`GET /uploads/<id>`), as the web app does. Cancel or final failure deletes the partial upload on the server.
 - The upload runs on its own worker thread so the list, previews and deletes stay usable during a 2 GiB transfer; only one upload at a time (a queue can come later). Progress is two integers written by that thread and read by the UI (no lock).

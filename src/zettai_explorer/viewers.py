@@ -5,6 +5,8 @@ from pathlib import Path
 
 from .filekinds import kind_of
 from . import media_preview
+from .comic_viewer import ComicViewerLayer
+from .comics import CbzSource, ReadingProgress
 from .image_viewer import ImageViewerLayer
 from .player_layer import PlayerLayer
 from .text_viewer import TextViewerLayer
@@ -31,4 +33,9 @@ def viewer_for(entry, entries, settings, on_edit=None, on_edit_image=None):
         src = PdfSource(Path(entry.path))
         if src.count:
             return ImageViewerLayer(src, 0, settings)
+    if kind == "comic":
+        comic = CbzSource(Path(entry.path))
+        if comic.count:
+            comic.default_mode = settings("viewer.comic_zoom")
+            return ComicViewerLayer(comic, settings, ReadingProgress())
     return None

@@ -46,7 +46,8 @@ from .navigation import complete_path
 from .thumbs import ThumbCache, ThumbWorker
 from .organisation import OrganisationController, tag_note
 from .preview import PreviewLimits, PreviewManager
-from .listing import SortKey, SortSpec
+from .filekinds import kind_of
+from .listing import Entry, SortKey, SortSpec
 from .trash import Trash
 from .settings import load_settings
 
@@ -574,6 +575,17 @@ class App:
         self.dirty = False
 
     # --- loop
+    def open_path(self, path: str) -> None:
+        """Open a file in its viewer right away (`zettai-explorer FILE`); closing the viewer leaves the folder's list."""
+        try:
+            st = os.stat(path)
+        except OSError as exc:
+            self.toast(exc.strerror or str(exc))
+            return
+        name = os.path.basename(path)
+        self.nav.open_file(OpenFile(Entry(name, path, False, False, st.st_size, st.st_mtime, kind_of(name))))
+        self.dirty = True
+
     def run(self) -> None:
         clock = pygame.time.Clock()
         pygame.key.set_repeat(350, 45)
