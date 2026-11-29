@@ -207,16 +207,19 @@ class LayerTests(unittest.TestCase):
         FakeProc.commands = []
         self.now = [100.0]
         self.sink = FakeSink()
-        self.settings = {"playback.seek_step": "10", "playback.video_size": "64", "playback.video_fps": "10", "playback.autoplay_next": True}.get
+        self.settings = {"playback.seek_step": "10", "playback.video_size": "64", "playback.video_fps": "10", "playback.autoplay_next": True,
+                    "playback.resume": True}.get
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
+        self.progress_file = Path(tmp.name) / "progress.json"
+        self.duration = [60.0]                                   # a test may make the files longer than the 2 minutes of the resume rule
         self.files = []
         for name in ("a.mp4", "b.mp3", "c.mp4"):
             p = Path(tmp.name) / name
             p.write_bytes(b"x")
             self.files.append(str(p))
         import zettai_explorer.player_layer as pl
-        info = lambda path: MediaInfo(60.0, 64, 48, 25.0, has_audio=True, has_video=not str(path).endswith(".mp3"))
+        info = lambda path: MediaInfo(self.duration[0], 64, 48, 25.0, has_audio=True, has_video=not str(path).endswith(".mp3"))
         patcher = unittest.mock.patch.object(pl, "probe_media", info)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -225,14 +228,46 @@ class LayerTests(unittest.TestCase):
         self.addCleanup(patcher.stop)
         self.screen = pygame.display.set_mode((640, 360))
 
-    def layer(self, index=0):
-        layer = PlayerLayer(self.files, index, self.settings, sink_factory=lambda: self.sink, popen=FakeProc, now=lambda: self.now[0])
+    def layer(self, index=0, progress=None, settings=None):
+        layer = PlayerLayer(self.files, index, settings or self.settings, sink_factory=lambda: self.sink, popen=FakeProc,
+                            now=lambda: self.now[0], progress=progress)
         self.addCleanup(layer.close)
         return layer
 
     def draw(self, layer):
         skin = make_skin("silkscreen", "")
         layer.draw(Painter(self.screen, skin, make_metrics(640, 360, 160, 1.0)))
+
+    def test_a_long_file_resumes_a_few_seconds_before_where_it_was_left(self):
+        from zettai_explorer.playback_progress import PlaybackProgress
+        self.duration[0] = 600.0
+        progress = PlaybackProgress(self.progress_file)
+        progress.record(self.files[0], 125.0, 600.0)
+        layer = self.layer(0, progress)
+        self.assertAlmostEqual(layer.position(), 122.0, delta=1.0)
+        self.assertIn("2:02", layer._overlay[0])                    # "Resumed at 2:02"
+
+    def test_closing_remembers_the_place(self):
+        from zettai_explorer.playback_progress import PlaybackProgress
+        self.duration[0] = 600.0
+        progress = PlaybackProgress(self.progress_file)
+        layer = self.layer(0, progress)
+        layer._seek_to(300.0)
+        self.now[0] += 1.0                                          # the keys paused: the seek is applied at the next draw
+        self.draw(layer)
+        layer.close()
+        again = PlaybackProgress(self.progress_file)
+        self.assertAlmostEqual(again.resume_at(self.files[0], 600.0), 297.0, delta=1.5)
+
+    def test_a_short_file_or_the_setting_off_starts_at_zero(self):
+        from zettai_explorer.playback_progress import PlaybackProgress
+        progress = PlaybackProgress(self.progress_file)
+        progress.record(self.files[0], 125.0, 600.0)
+        self.assertAlmostEqual(self.layer(0, progress).position(), 0.0, delta=1.0)   # the file is 60 s here: too short
+        self.duration[0] = 600.0
+        off = {**{k: self.settings(k) for k in ("playback.seek_step", "playback.video_size", "playback.video_fps")},
+               "playback.resume": False}.get
+        self.assertAlmostEqual(self.layer(0, progress, off).position(), 0.0, delta=1.0)
 
     def test_it_starts_playing_and_draws(self):
         layer = self.layer()

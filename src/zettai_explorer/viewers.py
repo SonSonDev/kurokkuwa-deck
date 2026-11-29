@@ -7,6 +7,7 @@ from .filekinds import kind_of
 from . import media_preview
 from .comic_viewer import ComicViewerLayer
 from .comics import CbzSource, ReadingProgress
+from .playback_progress import PlaybackProgress
 from .image_viewer import ImageViewerLayer
 from .player_layer import PlayerLayer
 from .text_viewer import TextViewerLayer
@@ -28,7 +29,7 @@ def viewer_for(entry, entries, settings, on_edit=None, on_edit_image=None, put=N
     if kind in ("audio", "video") and settings("playback.enabled") and media_preview.tools_for(kind):
         playlist = [e.path for e in entries if not e.is_dir and kind_of(e.name) in ("audio", "video")]
         if entry.path in playlist:
-            return PlayerLayer(playlist, playlist.index(entry.path), settings)
+            return PlayerLayer(playlist, playlist.index(entry.path), settings, progress=PlaybackProgress())
     if kind == "pdf":
         src = PdfSource(Path(entry.path))
         if src.count:

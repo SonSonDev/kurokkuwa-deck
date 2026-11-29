@@ -19,6 +19,7 @@ from zettai_ui.painter import Painter
 
 from .media_preview import audio_preview, format_duration
 from .player_engine import MediaInfo, PlayerEngine, probe_media
+from .playback_progress import FLUSH_SECONDS, PlaybackProgress
 
 SEEK_SETTLE = 0.25        # seconds without a seek key before the decoders restart at the target
 VOLUME_STEP = 0.1
@@ -31,8 +32,11 @@ class PlayerLayer:
     wants_raw_keys = False
 
     def __init__(self, playlist: list[str], index: int, settings: Callable[[str], object], *, sink_factory: Callable | None = None,
-                 popen: Callable = subprocess.Popen, now: Callable[[], float] = time.monotonic):
+                 popen: Callable = subprocess.Popen, now: Callable[[], float] = time.monotonic,
+                 progress: PlaybackProgress | None = None):
         self.playlist, self.index, self.get = list(playlist), index, settings
+        self.progress = progress                # where files were left (None: nothing remembered)
+        self._saved_at = now()
         self._sink_factory, self._popen, self._now = sink_factory, popen, now
         self.engine: PlayerEngine | None = None
         self.info: MediaInfo | None = None
@@ -84,7 +88,10 @@ class PlayerLayer:
         self.engine = PlayerEngine(self.path, info, sink, max_size=(width, width), fps=float(self.get("playback.video_fps")),
                                    popen=self._popen)
         self.engine.set_volume(0.0 if self._muted else self.volume)
-        self.engine.start(0.0)
+        resume = self._resume_point(info)
+        self.engine.start(resume)
+        if resume:
+            self._show(tr("Resumed at {time}", time=format_duration(resume)))
         self._load_details(info, self._token)
 
     def _load_details(self, info: MediaInfo, token: int) -> None:
@@ -103,8 +110,21 @@ class PlayerLayer:
         self.rows = rows
         threading.Thread(target=work, daemon=True, name="player-details").start()
 
+    def _resume_point(self, info: MediaInfo) -> float:
+        if self.progress is None or not self.get("playback.resume"):
+            return 0.0
+        return self.progress.resume_at(str(self.path), info.duration)
+
+    def _remember(self) -> None:
+        """Write down where this file is (forgotten when short, barely started or finished)."""
+        if self.progress is not None and self.engine is not None and self.info is not None and self.get("playback.resume"):
+            self.progress.record(str(self.path), self.position(), self.info.duration)
+
     def _release(self) -> None:
         if self.engine is not None:
+            self._remember()
+            if self.progress is not None:
+                self.progress.flush()
             self.engine.close()
             self.engine = None
 
@@ -220,6 +240,9 @@ class PlayerLayer:
             self._overlay = None
         if e is None:
             return
+        if now - self._saved_at >= FLUSH_SECONDS and e.playing:      # the device may lose power: keep the place fresh
+            self._saved_at = now
+            self._remember()
         if self._seek_target is not None and now >= self._seek_at:
             target, self._seek_target = self._seek_target, None
             e.seek(target)

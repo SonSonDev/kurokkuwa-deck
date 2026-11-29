@@ -257,6 +257,9 @@ REGISTRY.add(S(_Playback + "seek_step", "choice", N_("Jump of the arrows"),
                    C("30", N_("30 seconds"), N_("Long steps, for long recordings."))), section=N_("Playing")))
 REGISTRY.add(S(_Playback + "autoplay_next", "toggle", N_("Play the next file"),
                N_("When a sound or video ends, the next one of the folder starts."), True, section=N_("Playing")))
+REGISTRY.add(S(_Playback + "resume", "toggle", N_("Resume where you stopped"),
+               N_("A sound or video of 2 minutes or more starts again a few seconds before where you left it."), True,
+               section=N_("Playing")))
 REGISTRY.add(S(_Playback + "bars", "choice", N_("Player bars"),
                N_("The title and progress bars of the player; the bars key hides or shows them at any time."), "auto", (
                    C("auto", N_("When needed"), N_("Shown after a key and while paused, hidden otherwise.")),
