@@ -214,5 +214,34 @@ class CommandLine(unittest.TestCase):
         self.assertIn("not a folder", r.stderr)
 
 
+class WindowIdentity(unittest.TestCase):
+    """Each entry of the launcher that starts the explorer gets its own window class and title: the launcher follows apps by
+    class, and an explorer kept in the background must not be taken for the Gallery."""
+    def args(self, *argv):
+        import argparse
+        ns = argparse.Namespace(gallery=False, pick=False, wm_class=None, title=None)
+        for a in argv:
+            if a.startswith("--") and "=" not in a:
+                setattr(ns, a[2:].replace("-", "_"), True)
+        for a in argv:
+            if a.startswith("--wm-class="):
+                ns.wm_class = a.split("=", 1)[1]
+            if a.startswith("--title="):
+                ns.title = a.split("=", 1)[1]
+        return ns
+
+    def test_each_purpose_has_its_own_class(self):
+        from zettai_explorer.__main__ import window_identity
+        classes = {window_identity(self.args())[0], window_identity(self.args("--gallery"))[0], window_identity(self.args("--pick"))[0]}
+        self.assertEqual(len(classes), 3)
+        self.assertEqual(window_identity(self.args())[0], "zettai-explorer")                 # the explorer keeps its own
+        self.assertEqual(window_identity(self.args("--gallery")), ("zettai-gallery", "Zettai Gallery"))
+
+    def test_an_explicit_class_and_title_win(self):
+        from zettai_explorer.__main__ import window_identity
+        self.assertEqual(window_identity(self.args("--gallery", "--wm-class=zettai-comics", "--title=Zettai Comics")),
+                         ("zettai-comics", "Zettai Comics"))
+
+
 if __name__ == "__main__":
     unittest.main()

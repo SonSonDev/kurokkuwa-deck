@@ -663,12 +663,14 @@ class App:
             clock.tick(30)
 
 
-def open_window(size: tuple[int, int] | None) -> pygame.Surface:
+def open_window(size: tuple[int, int] | None, wm_class: str = APP_NAME, caption: str = "Zettai Explorer") -> pygame.Surface:
+    """`wm_class` is the window's app_id: the launcher follows each app by it, so an entry that starts this program for
+    another purpose (the Gallery, Comics, a picker) must not share the explorer's, or it would be taken for the explorer."""
     os.environ.setdefault("SDL_VIDEODRIVER", "wayland,x11")
-    os.environ.setdefault("SDL_VIDEO_WAYLAND_WMCLASS", APP_NAME)
-    os.environ.setdefault("SDL_VIDEO_X11_WMCLASS", APP_NAME)
+    os.environ.setdefault("SDL_VIDEO_WAYLAND_WMCLASS", wm_class)
+    os.environ.setdefault("SDL_VIDEO_X11_WMCLASS", wm_class)
     pygame.display.init()
     pygame.font.init()
-    pygame.display.set_caption("Zettai Explorer")
+    pygame.display.set_caption(caption)
     hide_pointer()
     return pygame.display.set_mode(size or (1280, 720), pygame.RESIZABLE)

@@ -8,7 +8,19 @@ import pygame
 
 from zettai_media.pick import PickRequest
 
-from .app import App, open_window
+from .app import APP_NAME, App, open_window
+
+
+def window_identity(args) -> tuple[str, str]:
+    """The window class and title: its own for the Gallery and for a picker, so that the launcher never takes them for
+    the explorer kept in the background (it follows apps by window class)."""
+    if args.gallery:
+        default = ("zettai-gallery", "Zettai Gallery")
+    elif args.pick:
+        default = ("zettai-picker", "Zettai · Choose")
+    else:
+        default = (APP_NAME, "Zettai Explorer")
+    return args.wm_class or default[0], args.title or default[1]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -28,6 +40,8 @@ def main(argv: list[str] | None = None) -> int:
     pick.add_argument("--dirs", action="store_true", help="with --pick: choose folders")
     pick.add_argument("--start", metavar="FOLDER", help="with --pick: the folder to open on")
     ap.add_argument("--select", metavar="PATH", help="open on the folder of PATH with that file under the cursor")
+    ap.add_argument("--wm-class", metavar="NAME", help="window class (app_id) when an entry of the launcher starts the explorer for another purpose")
+    ap.add_argument("--title", metavar="TEXT", help="window title for that entry")
     args = ap.parse_args(argv)
     request = None
     if args.pick:
@@ -53,7 +67,7 @@ def main(argv: list[str] | None = None) -> int:
     opened = os.path.isfile(target)
     if not opened and not os.path.isdir(target):
         ap.error(f"not a folder or a file: {args.folder}")
-    screen = open_window(size)
+    screen = open_window(size, *window_identity(args))
     app = App(screen, start_dir=os.path.dirname(target) if opened else args.folder, use_default_keys=args.default_keys,
               pick=request, pick_result=Path(args.result) if request else None)
     if args.select and opened:
