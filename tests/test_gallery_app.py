@@ -64,6 +64,7 @@ class GalleryRedrawTests(GalleryCase):
 class StandaloneGalleryTests(GalleryCase):
     """The launcher's Gallery entry: `zettai-explorer --gallery FOLDER` shows the wall and quits when it closes."""
     def test_the_wall_opens_at_once_and_closing_it_quits(self):
+        self.app.library_folders("pictures").add(str(self.home))        # the folders the user chose: the fixture's
         self.app.open_gallery(standalone=True)
         g = self.app.layers[-1]
         self.assertIsInstance(g, GalleryLayer)
@@ -298,6 +299,107 @@ class CursorWhilePicturesArriveTests(unittest.TestCase):
         g.sv.settings = lambda key: "day"
         g._refresh(3)
         self.assertEqual(g.layout.flat[g.cursor].name, "a")
+
+
+class ChosenFoldersTests(GalleryCase):
+    """The Gallery entry shows the folders the user chose, and the menu button (Y, Tab) is where they are changed."""
+    def setUp(self):
+        super().setUp()
+        self.library = self.root / "library"
+        for d, n in (("Pictures", 2), ("Downloads", 3), ("Elsewhere", 4)):
+            (self.library / d).mkdir(parents=True)
+            for i in range(n):
+                Image.new("RGB", (40, 40), (i * 20, 50, 90)).save(self.library / d / f"{d}{i}.png")
+        self.app.library_home = str(self.library)
+
+    def wall(self):
+        self.app.open_gallery(standalone=True)
+        g = self.app.layers[-1]
+        self.assertIsInstance(g, GalleryLayer)
+        g.source.wait()
+        self.settle(g)
+        return g
+
+    def test_the_wall_shows_the_default_folder_and_nothing_else(self):
+        g = self.wall()
+        self.assertEqual({os.path.basename(os.path.dirname(i.path)) for i in g.layout.flat}, {"Pictures"})
+        self.assertEqual(len(g.layout), 2)
+
+    def test_the_menu_button_opens_the_folder_list_and_checking_a_folder_adds_its_pictures(self):
+        g = self.wall()
+        self.press("tab")                                                  # the Y button
+        layer = self.app.layers[-1]
+        self.assertEqual(layer.context, "folders")
+        self.assertEqual([(r.label.split("/")[-1], r.checked) for r in layer._rows()[:-1]],
+                         [("Pictures", True), ("Downloads", False)])
+        self.press("down", "enter")                                        # Downloads
+        self.press("escape")                                               # B: close the list, the wall scans again
+        self.assertIs(self.app.layers[-1], g)
+        g.source.wait()
+        self.settle(g)
+        self.assertEqual(len(g.layout), 5)                                 # 2 + 3
+        self.assertTrue(self.app.running)
+
+    def test_unchecking_every_folder_says_how_to_choose_one(self):
+        g = self.wall()
+        self.press("tab", "enter", "escape")                               # uncheck Pictures
+        g.source.wait()
+        self.settle(g)
+        self.assertEqual(len(g.layout), 0)
+        self.assertEqual(g.source.roots, [])
+        self.assertIsNotNone(g.own_menu)                                   # and the menu button still opens the list
+        self.press("tab")
+        self.assertEqual(self.app.layers[-1].context, "folders")
+
+    def test_the_choice_is_kept_for_the_next_run(self):
+        self.wall()
+        self.press("tab", "down", "enter", "escape")
+        self.press("escape")
+        again = self.app.library_folders("pictures")
+        self.assertEqual([os.path.basename(p) for p in again.chosen()], ["Pictures", "Downloads"])
+
+    def test_adding_a_folder_waits_for_the_picker_and_takes_its_answer(self):
+        from zettai_media.pick import write_result
+        started = []
+
+        class Child:
+            code = None
+
+            def poll(self):
+                return self.code
+
+            def terminate(self):
+                pass
+        child = Child()
+        self.app._popen = lambda cmd, **kw: started.append(cmd) or child
+        g = self.wall()
+        self.press("tab", "down", "down", "enter")                         # the last row: Add a folder…
+        waiting = self.app.layers[-1]
+        self.assertEqual(type(waiting).__name__, "PickWaitLayer")
+        self.assertIn("--pick", started[0])
+        self.assertIn("--dirs", started[0])
+        write_result(waiting.process.result, [str(self.library / "Elsewhere")])
+        child.code = 0
+        self.app.draw()                                                    # the layer polls while it is drawn
+        self.app._reap_layers()
+        layer = self.app.layers[-1]
+        self.assertEqual(layer.context, "folders")
+        self.assertIn(str(self.library / "Elsewhere"), self.app.library_folders("pictures").chosen())
+        self.press("escape")
+        g.source.wait()
+        self.settle(g)
+        self.assertEqual(len(g.layout), 6)                                 # 2 + 4
+
+    def test_in_the_explorer_the_wall_is_unchanged_and_the_menu_button_keeps_its_old_job(self):
+        self.press("ctrl+g")
+        g = self.app.layers[-1]
+        self.assertIsNone(g.own_menu)
+        g.source.wait()
+        self.settle(g)
+        self.press("tab")
+        self.assertNotEqual(self.app.layers[-1].context, "folders")
+        self.press("escape", "escape")
+        self.assertEqual(self.app.layers, [])
 
 
 if __name__ == "__main__":

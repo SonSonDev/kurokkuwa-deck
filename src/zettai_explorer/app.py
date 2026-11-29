@@ -6,7 +6,9 @@ context maps it to, and the action goes to the open layer or to the browser. Dra
 from __future__ import annotations
 
 import os
+import subprocess
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pygame
@@ -34,12 +36,16 @@ from .actions import ACTIONS, CONTEXTS
 from . import operations
 from .browser import HANDLED_ACTIONS, BrowserState, OpenFile
 from .picking import Picker
+from .search import ScanSource, kind_predicate
 from .browser_screen import SORT_NAMES
 from .explorer_view import ParentColumn, PaneGeometry, compute_panes, draw_explorer
 from . import archive_actions, navigation, organisation
 from .library import Library, LibraryTooNew
 from .archive_actions import ArchiveController
-from zettai_media.gallery_layer import GalleryServices
+from zettai_media.folders import LibraryFolders
+from zettai_media.folders_layer import folders_layer
+from zettai_media.gallery_layer import GalleryLayer, GalleryServices
+from zettai_media.pick_layer import PickWaitLayer
 from zettai_media.pick import PickRequest
 from zettai_media.progress import ProgressStore, close_stores, store_for
 from .image_editor import EditorServices
@@ -71,6 +77,8 @@ class App:
         self.shared_dir = shared_dir or shared_config_dir()
         self.cache_dir = cache_dir or (shared_dir / "cache" if shared_dir else shared_cache_dir())
         self.picker = Picker(pick, pick_result or Path(shared_dir or ".") / "pick-result.json", start_dir) if pick else None   # asked to choose media
+        self.library_home = os.path.expanduser("~")           # where the default media folders are (a test may move it)
+        self._popen = subprocess.Popen                       # how the folder picker is started (a test replaces it)
         self.data_dir = data_dir or (shared_dir / "data" if shared_dir else shared_data_dir())   # the media index (places of books and films)
         self.ppi = ppi if ppi else detect_ppi()
         self.appearance: Appearance = load_appearance(self.shared_dir / "appearance.json")
@@ -397,7 +405,8 @@ class App:
             else:
                 self.layers.append(HelpLayer(self.keymap, self.context))
         elif action == "app.menu":
-            self._toggle_actions_menu()
+            own = getattr(top, "own_menu", None)             # a layer may have its own use for the menu button
+            own() if own else self._toggle_actions_menu()
         elif action == "app.look":
             if not (isinstance(top, MenuLayer) and top.key == "look"):
                 self.layers.append(self._look_menu())
@@ -606,9 +615,41 @@ class App:
     def open_gallery(self, standalone: bool = False) -> None:
         """Show the picture wall of the current folder at once. `standalone`: closing the wall quits the application
         (the launcher's Gallery entry), instead of leaving the folder list behind it."""
-        self.nav._gallery()
-        if standalone and self.layers:
-            self.layers[-1].after_close = lambda: setattr(self, "running", False)
+        if standalone:
+            self._configured_gallery()
+            if self.layers:
+                self.layers[-1].after_close = lambda: setattr(self, "running", False)
+        else:
+            self.nav._gallery()
+        self.dirty = True
+
+    def library_folders(self, kind: str) -> LibraryFolders:
+        """The folders chosen for a medium (the roots of the media index)."""
+        return LibraryFolders(self.progress_store().index, kind, self.library_home)
+
+    def _configured_gallery(self) -> None:
+        """The Gallery entry: the wall over the folders the user chose, with a screen to change them."""
+        folders = self.library_folders("pictures")
+
+        def make_source():
+            return ScanSource(folders.usable(), kind_predicate({"image"}), include_hidden=self.nav.include_hidden(),
+                              is_excluded=self.nav.excluder(), max_results=20000).start()
+
+        def configure(on_changed):
+            def closed():
+                if folders.changed:
+                    folders.changed = False
+                    on_changed()
+            return folders_layer(folders, tr("Gallery folders"), self._add_folder, closed)
+
+        self.layers.append(GalleryLayer(tr("Gallery"), make_source(), self._gallery_services(), self.library_home,
+                                        make_source=make_source, configure=configure))
+
+    def _add_folder(self, done: Callable[[str], None]) -> None:
+        """Let the user pick a folder in the explorer (a second window, see zettai_media.pick), then `done(path)`."""
+        start = self.library_home if os.path.isdir(self.library_home) else "/"
+        self.layers.append(PickWaitLayer.start(PickRequest(dirs=True, start=start), lambda paths: [done(p) for p in paths],
+                                               popen=self._popen))
         self.dirty = True
 
     def open_path(self, path: str) -> None:

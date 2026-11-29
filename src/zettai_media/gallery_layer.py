@@ -44,8 +44,12 @@ class GalleryLayer:
     context = "gallery"
     wants_raw_keys = False
 
-    def __init__(self, title: str, source, services: GalleryServices, start_dir: str):
+    def __init__(self, title: str, source, services: GalleryServices, start_dir: str, *,
+                 make_source: Callable[[], object] | None = None, configure: Callable[[Callable[[], None]], object] | None = None):
+        """`make_source()` starts a new scan of the folders now chosen; `configure(on_changed)` builds the screen where the
+        user chooses them (`on_changed` runs when they changed). Without both, the wall shows one fixed place."""
         self.title, self.source, self.sv, self.start_dir = title, source, services, start_dir
+        self.make_source, self.configure = make_source, configure
         self.closed = False
         self.after_close = None
         self.cursor = 0
@@ -60,6 +64,25 @@ class GalleryLayer:
         self._surfaces: dict[str, pygame.Surface] = {}
 
     # --- data
+    @property
+    def own_menu(self) -> Callable[[], None] | None:
+        """What the menu button (Tab) does here: choose the folders, when they can be chosen (the app asks before its own menu)."""
+        return self.choose_folders if self.configure and self.make_source else None
+
+    def choose_folders(self) -> None:
+        self.sv.host.push(self.configure(self.reload))
+
+    def reload(self) -> None:
+        """The chosen folders changed: scan them again from scratch."""
+        self.source.cancel()
+        self.source = self.make_source()
+        self.layout = model.Layout([], 1)
+        self.cursor = self.top = 0
+        self.selected.clear()
+        self._removed.clear()
+        self._count = -1
+        self._drew_incomplete = True
+
     @property
     def live(self) -> bool:
         # also while the last frame drawn was incomplete: the thumbnails may have arrived since, and without one more frame
@@ -113,6 +136,9 @@ class GalleryLayer:
                 return None
             self.source.cancel()
             return CLOSE
+        if action == "gallery.folders" and self.own_menu:
+            self.choose_folders()
+            return None
         if not lay.flat:
             return None
         step = {"nav.left": "left", "nav.right": "right", "nav.up": "up", "nav.down": "down"}.get(action)
@@ -266,7 +292,12 @@ class GalleryLayer:
             skin.paint_gallery_rail(p, pygame.Rect(p.rect.w - rail_w, area.y, rail_w, area.h), [s.title for s in lay.sections],
                                     lay.section_of(min(self.cursor, len(lay) - 1)))
         if not lay.flat:
-            skin.paint_message(p, area, tr("Looking for pictures…") if self.source.running else tr("No pictures found"), "")
+            if self.source.running:
+                skin.paint_message(p, area, tr("Looking for pictures…"), "")
+            elif self.own_menu and not getattr(self.source, "roots", True):
+                skin.paint_message(p, area, tr("No folder to scan"), tr("Press the menu button (Y) to choose the folders"))
+            else:
+                skin.paint_message(p, area, tr("No pictures found"), "")
         self._bars(p, bar_h)
 
     def _surface(self, path: str, thumb) -> pygame.Surface | None:
@@ -293,4 +324,5 @@ class GalleryLayer:
             skin.paint_load_line(p, pygame.Rect(0, bar_h, p.rect.w, max(2, p.m.px(2))), load[1], time.monotonic())
         cur = self.layout.flat[self.cursor].name if self.layout.flat and self.cursor < len(self.layout.flat) else ""
         skin.paint_viewer_bar(p, pygame.Rect(0, p.rect.h - bar_h, p.rect.w, bar_h),
-                              cur or tr("Enter opens · Space selects · G groups · +/- size · F5 copies · F6 moves · Esc closes"), "", top=False)
+                              cur or (tr("Enter opens · Space selects · G groups · +/- size · Y folders · Esc closes") if self.own_menu
+                                      else tr("Enter opens · Space selects · G groups · +/- size · F5 copies · F6 moves · Esc closes")), "", top=False)

@@ -84,6 +84,8 @@ class PickProcess:
 
     def __init__(self, request: PickRequest, result: str | Path | None = None, *, executable: list[str] | None = None,
                  popen: Callable = subprocess.Popen, env: dict | None = None):
+        # an app sets its window class in its own environment: the child explorer must choose its own, not inherit that one
+        env = env if env is not None else {k: v for k, v in os.environ.items() if not k.endswith("_WMCLASS")}
         self.request = request
         self._owned = result is None
         self.result = Path(result) if result else Path(tempfile.mkdtemp(prefix="zettai-pick-")) / "result.json"

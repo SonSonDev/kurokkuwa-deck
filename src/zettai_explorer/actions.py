@@ -63,6 +63,7 @@ EXPLORER_ACTIONS: tuple[Action, ...] = (
     _a("dupes.keep_newest", "Keep the newest copy", "dupes", "n"),
     _a("browser.gallery", "Picture wall", "browser", "ctrl+g"),
     _a("gallery.open", "Open the picture", "gallery", "enter"),
+    _a("gallery.folders", "Choose the folders to scan", "gallery", "f"),
     _a("gallery.select", "Select", "gallery", "space"),
     _a("gallery.select_all", "Select all", "gallery", "ctrl+a"),
     _a("gallery.group", "Change the grouping", "gallery", "g"),
