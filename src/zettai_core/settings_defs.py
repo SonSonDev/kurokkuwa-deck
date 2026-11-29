@@ -85,8 +85,16 @@ REGISTRY.add(S(_V + "comic_zoom", "choice", N_("Comic page size"),
                N_("How a comic page is shown when it opens; the arrows and the ball scroll down the page, then go to the next one."), "width", (
                    C("width", N_("Fit the width"), N_("As wide as the screen, read from top to bottom like a PDF.")),
                    C("fit", N_("Whole page"), N_("The whole page on screen; zoom in to read the text.")))))
+REGISTRY.add(S(_V + "comic_layout", "choice", N_("Comic page layout"),
+               N_("How the pages of a comic are laid out; the L key changes it while reading."), "single", (
+                   C("single", N_("One page"), N_("One page at a time, with the size chosen above.")),
+                   C("double", N_("Two pages"), N_("Two pages side by side, as in an open book.")),
+                   C("scroll", N_("Scroll down"), N_("All the pages in one long strip, from top to bottom.")),
+                   C("strip", N_("Scroll sideways"), N_("All the pages in one strip, side by side.")))))
+REGISTRY.add(S(_V + "comic_cover", "toggle", N_("First page alone"),
+               N_("In two-page layout the first page is shown alone, as a cover; the C key changes it while reading."), True))
 REGISTRY.add(S(_V + "comic_direction", "choice", N_("Comic reading direction"),
-               N_("Which arrow turns to the next page when the whole page is on screen."), "ltr", (
+               N_("Which side comes next: arrows, pair order and strips; the D key changes it."), "ltr", (
                    C("ltr", N_("Left to right"), N_("Right shows the next page, like a western comic.")),
                    C("rtl", N_("Right to left"), N_("Left shows the next page, like a manga.")))))
 REGISTRY.add(S(_V + "comic_resume", "toggle", N_("Resume comics"),

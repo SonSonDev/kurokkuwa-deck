@@ -111,8 +111,7 @@ class ImageViewerLayer:
         movable = self.state.limits(iw, ih, vw, vh, enlarge)[0 if axis == "x" else 1] > 0.5
         if not movable:
             if self.get("viewer.ball") == "auto":
-                rtl = axis == "x" and self.source.comic and self.get("viewer.comic_direction") == "rtl"
-                self.go(-direction if rtl else direction)
+                self.go(-direction if axis == "x" and self._flip_x() else direction)
             return
         step = (vw if axis == "x" else vh) * PAN_FRACTION
         if self.state.at_edge(axis, direction, iw, ih, vw, vh, enlarge) and self.source.pages_of_one_file and axis == "y":
@@ -166,8 +165,22 @@ class ImageViewerLayer:
         bar_h = skin.viewer_bar_h(m)
         view = pygame.Rect(0, 0, p.rect.w, p.rect.h)
         self.viewport = view
+        right = self._paint(p, view)
+        if self.bars:
+            skin.paint_viewer_bar(p, pygame.Rect(0, 0, p.rect.w, bar_h), self.source.name(self.index), self._count_text() + (f"   ·   {right}" if right else ""))
+            skin.paint_viewer_bar(p, pygame.Rect(0, p.rect.h - bar_h, p.rect.w, bar_h), self._hint(), "", top=False)
+        page = self._info_page()
+        if self.show_info and page is not None:
+            width = min(p.rect.w // 3, m.px(150))
+            top = bar_h if self.bars else 0
+            skin.paint_viewer_info(p, pygame.Rect(p.rect.w - width, top, width, p.rect.h - top - (bar_h if self.bars else 0)),
+                                   tuple((tr_var(k), v) for k, v in page.info))
+
+    # --- hooks (a subclass shows something other than one page: see comic_viewer)
+    def _paint(self, p: Painter, view: pygame.Rect) -> str:
+        """Draw the content of the viewport; returns the text for the right of the top bar (the zoom)."""
+        skin = p.skin
         page = self._page()
-        right = ""
         if page is None:
             skin.paint_message(p, view, tr("Loading…"), "")
         elif page.error or not page.frames:
@@ -175,16 +188,18 @@ class ImageViewerLayer:
         else:
             self._draw_page(p, page, view)
             iw, ih, vw, vh, enlarge = self._geometry()
-            right = f"{round(self.state.effective(iw, ih, vw, vh, enlarge) * 100)} %"
-        if self.bars:
-            count = f"{self.index + 1} / {self.source.count}"
-            skin.paint_viewer_bar(p, pygame.Rect(0, 0, p.rect.w, bar_h), self.source.name(self.index), count + (f"   ·   {right}" if right else ""))
-            skin.paint_viewer_bar(p, pygame.Rect(0, p.rect.h - bar_h, p.rect.w, bar_h), self._hint(), "", top=False)
-        if self.show_info and page is not None:
-            width = min(p.rect.w // 3, m.px(150))
-            top = bar_h if self.bars else 0
-            skin.paint_viewer_info(p, pygame.Rect(p.rect.w - width, top, width, p.rect.h - top - (bar_h if self.bars else 0)),
-                                   tuple((tr_var(k), v) for k, v in page.info))
+            return f"{round(self.state.effective(iw, ih, vw, vh, enlarge) * 100)} %"
+        return ""
+
+    def _count_text(self) -> str:
+        return f"{self.index + 1} / {self.source.count}"
+
+    def _info_page(self) -> Loaded | None:
+        return self._page()
+
+    def _flip_x(self) -> bool:
+        """True when Left means "next page" (right-to-left reading)."""
+        return False
 
     def _hint(self) -> str:
         return tr("? shortcuts")

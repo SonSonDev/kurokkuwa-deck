@@ -11,6 +11,7 @@ CONTEXTS: dict[str, Context] = {
     **COMMON_CONTEXTS,
     "browser": Context("list", "Files and folders"),
     "viewer": Context("global", "Viewer"),
+    "comic": Context("viewer", "Comic book"),
     "player": Context("global", "Player"),
     "reader": Context("list", "Text viewer"),
     "places": Context("list", "Places"),
@@ -111,6 +112,9 @@ EXPLORER_ACTIONS: tuple[Action, ...] = (
     _a("viewer.info", "Details", "viewer", "i"),
     _a("viewer.fullscreen", "Hide the bars", "viewer", "f"),
     _a("viewer.edit", "Edit this picture", "viewer", "e"),
+    _a("comic.layout", "Next page layout", "comic", "l"),
+    _a("comic.direction", "Switch the reading direction", "comic", "d"),
+    _a("comic.pairing", "Pair the pages differently", "comic", "c"),
     # --- player
     _a("player.toggle", "Play or pause", "player", "space", "enter"),
     _a("player.back", "Seek back", "player", "left", "ball+left"),

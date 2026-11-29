@@ -96,6 +96,109 @@ class CbzSourceTests(Tmp):
         self.assertEqual(calls[-1][-1], "1.png")
 
 
+class SpreadTests(Tmp):
+    def book(self, n=5, colors=None):
+        path = self.r / "s.cbz"
+        with zipfile.ZipFile(path, "w") as z:
+            for i in range(n):
+                z.writestr(f"{i + 1:02d}.png", png(color=(colors or [(255, 0, 0), (0, 255, 0), (0, 0, 255), (9, 9, 9), (99, 99, 99)])[i % 5],
+                                                    size=(40, 60 + (20 if i == 2 else 0))))
+        return c.CbzSource(path)
+
+    def test_pairing_with_and_without_a_cover(self):
+        b = self.book(5)
+        self.assertEqual(c.SpreadSource(b, cover_alone=True).spreads, [(0,), (1, 2), (3, 4)])
+        self.assertEqual(c.SpreadSource(b, cover_alone=False).spreads, [(0, 1), (2, 3), (4,)])
+        sp = c.SpreadSource(b, True)
+        self.assertEqual((sp.count, sp.index_of_page(4), sp.index_of_page(0), sp.pages_of(1)), (3, 2, 0, (1, 2)))
+        self.assertEqual(c.SpreadSource(self.book(0)).count, 0)
+
+    def test_a_spread_is_the_two_pages_side_by_side_and_rtl_swaps_them(self):
+        b = self.book(5)
+        ltr = c.SpreadSource(b, True, rtl=False).load(2, 4096)         # pages 4 and 5: 40x60 each
+        self.assertEqual((ltr.error, ltr.size), ("", (80, 60)))
+        self.assertEqual(ltr.info[0], ("Page", "4–5 / 5"))
+        left = lambda l: l.frames[0][:3]                                # first pixel of the first row
+        rtl = c.SpreadSource(b, True, rtl=True).load(2, 4096)
+        self.assertEqual(left(ltr), bytes((9, 9, 9)))
+        self.assertEqual(left(rtl), bytes((99, 99, 99)))
+
+    def test_pages_of_different_heights_are_matched(self):
+        out = c.SpreadSource(self.book(5), True).load(1, 4096)          # pages 2 and 3: 60 and 80 high
+        self.assertEqual(out.size[1], 80)
+
+    def test_a_broken_page_makes_an_error_spread_and_keys_differ_by_option(self):
+        b = c.CbzSource(self.cbz("x.cbz", pages=(), extra=[("1.png", png()), ("2.png", b"junk")]))
+        self.assertNotEqual(c.SpreadSource(b, False).load(0, 100).error, "")
+        k = lambda *a: c.SpreadSource(self.book(5), *a).key(1)
+        self.assertEqual(len({k(True, False), k(False, False), k(True, True)}), 3)
+
+
+class LayerTests(Tmp):
+    SETTINGS = {"viewer.comic_layout": "single", "viewer.comic_direction": "ltr", "viewer.comic_cover": True,
+                "viewer.comic_resume": True, "viewer.preload": 1, "viewer.smooth": False, "viewer.ball": "auto",
+                "viewer.zoom": "fit", "viewer.enlarge": True}
+
+    def layer(self, saved=None, **over):
+        from zettai_explorer.comic_viewer import ComicViewerLayer
+        values = {**self.SETTINGS, **over}
+        self.saved = {}
+        prog = c.ReadingProgress(self.r / "p.json")
+        self.progress = prog
+        layer = ComicViewerLayer(c.CbzSource(self.cbz(pages=[f"{i:02d}.png" for i in range(1, 9)])), values.get, prog,
+                                 lambda k, v: self.saved.update({k: v}))
+        self.addCleanup(layer.loader.stop)
+        return layer
+
+    def test_layouts_cycle_and_keep_the_page(self):
+        L = self.layer()
+        L.index = 4
+        seen = []
+        for _ in range(4):
+            L.handle("comic.layout")
+            seen.append((L.layout, L.strip.page if L.in_strip else L._current_page()))
+        self.assertEqual([s[0] for s in seen], ["double", "scroll", "strip", "single"])
+        self.assertEqual([page for _, page in seen], [3, 3, 3, 3])      # page 5 sits in the pair (4, 5): the pair is kept after
+        self.assertEqual(self.saved["viewer.comic_layout"], "single")
+
+    def test_double_page_goes_by_spreads_and_remembers_its_first_page(self):
+        L = self.layer(**{"viewer.comic_layout": "double"})
+        self.assertEqual((L.source.count, L._count_text()), (5, "1 / 8"))
+        L.go(1)
+        L.go(1)
+        self.assertEqual((L.index, L._count_text()), (2, "4–5 / 8"))
+        L.close()
+        self.assertEqual(c.ReadingProgress(self.r / "p.json").page_for(str(self.r / "book.cbz"), 8), 3)
+
+    def test_direction_key_flips_arrows_and_is_saved(self):
+        L = self.layer()
+        self.assertFalse(L._flip_x())
+        L.handle("comic.direction")
+        self.assertTrue(L._flip_x())
+        self.assertEqual(self.saved["viewer.comic_direction"], "rtl")
+
+    def test_pairing_key_only_works_in_two_page_layout(self):
+        L = self.layer()
+        L.handle("comic.pairing")
+        self.assertNotIn("viewer.comic_cover", self.saved)
+        L = self.layer(**{"viewer.comic_layout": "double"})
+        L.handle("comic.pairing")
+        self.assertEqual((self.saved["viewer.comic_cover"], L.source.spreads[0]), (False, (0, 1)))
+
+    def test_strip_keys_scroll_and_the_place_is_remembered(self):
+        L = self.layer(**{"viewer.comic_layout": "scroll"})
+        self.assertTrue(L.in_strip)
+        L.viewport.size = (1000, 600)
+        for i in range(8):
+            L.strip.set_size(i, 100, 200)
+        L.handle("viewer.next")
+        self.assertGreater(L.strip.position(1000, 600), 0)
+        L.handle("viewer.pan_down")
+        L.strip.go_to(5)
+        L.close()
+        self.assertEqual(c.ReadingProgress(self.r / "p.json").page_for(str(self.r / "book.cbz"), 8), 5)
+
+
 class PreviewTests(Tmp):
     def test_the_first_page_is_the_preview(self):
         from zettai_explorer.preview import PreviewLimits, build_preview

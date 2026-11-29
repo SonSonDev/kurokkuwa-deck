@@ -1,5 +1,13 @@
 # Decisions (newest first)
 
+## 2026-11-29 — Comic layouts: two pages, vertical and horizontal strips
+- Choice: four layouts (`viewer.comic_layout`: single, double, scroll, strip), the reading direction applying to all of them, each changeable while reading (`L`, `D`, `C` in the new `comic` context, child of `viewer`) and saved as a setting so the next book opens the same way.
+- Two pages: `SpreadSource` glues the pair into one picture in the loader, so zoom, pan, preloading and the bars are the viewer's own. Pairing is by position (cover alone, or not), never by looking at the pictures; wide double-page images are not detected (`C` shifts the pairing by hand).
+- Strips: `comic_strip.Strip` (pure, tested) keeps the reading place as (page, fraction) because pages not yet decoded have only a guessed length (median of the known ones); the place does not jump when real sizes arrive. At most 8 pages stay decoded, each at most 2048 px on its long side. The layer draws the visible pages itself, only the visible part of each, scaled.
+- Layout changes keep the page (the first page of a pair, the page at the start of a strip).
+- Not done: detection of wide pages, a strip with gaps/margins setting, smooth (animated) scrolling.
+- Revert: `git revert` the commit; `viewer.comic_layout` back to "single".
+
 ## 2026-11-29 — Comic books (CBZ, CBR, CB7) in the page viewer
 - Choice: a comic is a `PageSource` (`comics.CbzSource`) read by the existing picture viewer, so zoom, pan, preloading and the bars come for free; no new app. Pages are read from the archive into memory and decoded, never extracted to disk. CBZ is read with `zipfile`; CBR and CB7 go through the `7z` program (already used for 7z archives) because Python has no RAR reader.
 - Pages open fitted to the width and flow like a PDF (down the page, then the next one): the 5-inch landscape screen shows a portrait page too small otherwise. Page size, reading direction (manga) and resuming are settings (`viewer.comic_zoom`, `viewer.comic_direction`, `viewer.comic_resume`) because I cannot try them on the device.

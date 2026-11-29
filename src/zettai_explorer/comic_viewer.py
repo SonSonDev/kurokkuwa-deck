@@ -1,24 +1,227 @@
-"""The comic reader: the picture viewer over a `CbzSource`, plus remembering the page where the book was left."""
+"""The comic reader: the picture viewer over a book, in four layouts (one page, two pages, a vertical strip, a horizontal
+strip), with the reading direction and the place where the book was left remembered.
+
+One page and two pages use the viewer's own zoom, pan and drawing (two pages are a `SpreadSource`: the pair is glued into one
+picture by the loader). The strips are drawn here from `comic_strip.Strip`, which knows where every page is."""
 from __future__ import annotations
 
 from collections.abc import Callable
 
-from .comics import CbzSource, ReadingProgress
-from .image_viewer import ImageViewerLayer
+import pygame
+
+from zettai_core.i18n import tr
+from zettai_ui.painter import Painter
+
+from .comic_strip import Strip
+from .comics import CbzSource, ReadingProgress, SpreadSource
+from .image_viewer import ZOOM_STEP, ImageViewerLayer
+from .viewing import Loaded, PageLoader
+
+LAYOUTS = ("single", "double", "scroll", "strip")
+STRIP_CAPACITY = 8              # pages kept decoded in a strip
+STRIP_MAX_SIDE = 2048           # a strip page is never shown larger than the window
+STEP = 0.2                      # of the window, per arrow press in a strip
+SCREEN = 0.9                    # of the window, per Page Down in a strip
 
 
 class ComicViewerLayer(ImageViewerLayer):
-    def __init__(self, source: CbzSource, settings: Callable[[str], object], progress: ReadingProgress | None):
-        self.progress, self.book = progress, str(source.path)
-        start = progress.page_for(self.book, source.count) if progress and settings("viewer.comic_resume") else 0
-        super().__init__(source, start, settings)
+    context = "comic"
 
+    def __init__(self, book: CbzSource, settings: Callable[[str], object], progress: ReadingProgress | None,
+                 put: Callable[[str, object], object] | None = None):
+        self.book, self.progress, self.put, self.key = book, progress, put, str(book.path)
+        self.layout = settings("viewer.comic_layout")
+        self.rtl = settings("viewer.comic_direction") == "rtl"
+        self.cover = bool(settings("viewer.comic_cover"))
+        self.strip: Strip | None = None
+        self._pages: dict[int, pygame.Surface] = {}          # strip: decoded pages as Surfaces
+        self._noted = 0
+        start = progress.page_for(self.key, book.count) if progress and settings("viewer.comic_resume") else 0
+        source, index, loader = self._make(start, settings)
+        super().__init__(source, index, settings, loader=loader)
+
+    # --- layouts
+    def _make(self, page: int, settings=None):
+        """The source, the index in it and the loader for the current layout, showing `page`."""
+        get = settings or self.get
+        if self.layout == "double":
+            source = SpreadSource(self.book, self.cover, self.rtl)
+            n = 2 * int(get("viewer.preload")) + 1
+            return source, source.index_of_page(page), PageLoader(source, capacity=n)
+        if self.layout in ("scroll", "strip"):
+            self.strip = Strip(self.book.count, vertical=self.layout == "scroll", reverse=self.rtl and self.layout == "strip")
+            self.strip.go_to(page)
+            return self.book, page, PageLoader(self.book, max_side=STRIP_MAX_SIDE, capacity=STRIP_CAPACITY)
+        self.strip = None
+        return self.book, page, PageLoader(self.book, capacity=2 * int(get("viewer.preload")) + 1)
+
+    @property
+    def in_strip(self) -> bool:
+        return self.strip is not None
+
+    def _current_page(self) -> int:
+        if self.strip is not None:
+            return self.strip.current(self.viewport.w, self.viewport.h)
+        if isinstance(self.source, SpreadSource):
+            return self.source.pages_of(self.index)[0]
+        return self.index
+
+    def _rebuild(self) -> None:
+        """Start again in the chosen layout, on the page being read."""
+        page = self.strip.page if self.strip is not None else self._current_page()   # a strip: the page at its start, so layouts do not drift
+        self.loader.stop()
+        self.source, self.index, self.loader = self._make(page)
+        self._pages, self._surfaces, self._scaled = {}, {}, None
+        self.state.rotation = 0
+        self._apply_default_mode()
+        self._want()
+
+    def _remember(self, key: str, value) -> None:
+        if self.put is not None:
+            self.put(key, value)
+
+    def _flip_x(self) -> bool:
+        return self.rtl
+
+    # --- remembering the place
     def _want(self) -> None:                       # called at opening and at every page change
+        if self.strip is not None:
+            self._want_strip()
+            return
         super()._want()
+        self._note(self._current_page())
+
+    def _note(self, page: int) -> None:
+        self._noted = page
         if self.progress:
-            self.progress.record(self.book, self.index, self.source.count)
+            self.progress.record(self.key, page, self.book.count)
 
     def close(self) -> None:
         super().close()
         if self.progress:
+            if self.strip is not None:
+                self.progress.record(self.key, self._current_page(), self.book.count)
             self.progress.flush()
+
+    # --- showing
+    def _count_text(self) -> str:
+        n = self.book.count
+        if self.strip is not None:
+            return f"{self._current_page() + 1} / {n}"
+        if isinstance(self.source, SpreadSource):
+            return f"{'–'.join(str(x + 1) for x in self.source.pages_of(self.index))} / {n}"
+        return super()._count_text()
+
+    def _info_page(self) -> Loaded | None:
+        return self.loader.get(self._current_page()) if self.strip is not None else super()._info_page()
+
+    @property
+    def live(self) -> bool:
+        if self.strip is not None:
+            return self.loader.busy() or any(self.loader.get(i) is None for i, *_ in self._visible())
+        return super().live
+
+    def _visible(self):
+        return self.strip.visible(self.viewport.w, self.viewport.h)
+
+    def _want_strip(self) -> None:
+        shown = [i for i, *_ in self._visible()][: STRIP_CAPACITY - 2]
+        if not shown:
+            return
+        ahead, behind = shown[-1] + 1, shown[0] - 1
+        self.loader.want(shown + [ahead, behind])
+
+    def _surface_of(self, i: int, page: Loaded) -> pygame.Surface:
+        if i not in self._pages:
+            self._pages[i] = pygame.image.frombuffer(page.frames[0], page.size, "RGB").convert()
+        return self._pages[i]
+
+    def _paint(self, p: Painter, view: pygame.Rect) -> str:
+        if self.strip is None:
+            return super()._paint(p, view)
+        g, pal = self.strip, p.skin.palette
+        self.viewport = view
+        for i in range(max(0, g.page - STRIP_CAPACITY), min(g.count, g.page + STRIP_CAPACITY + 1)):
+            page = self.loader.get(i)                                     # real proportions replace the guesses
+            if page is not None and page.frames and i not in g.ratios:
+                g.set_size(i, *page.size)
+        shown = self._visible()
+        self._want_strip()
+        self._pages = {i: s for i, s in self._pages.items() if self.loader.get(i) is not None}
+        cross = g.cross_size(view.w, view.h)
+        for i, start, length in shown:
+            if g.vertical:
+                rect = pygame.Rect(round(view.centerx - cross / 2 + g.cross), round(start), round(cross), max(1, round(length)))
+            else:
+                x = view.w - start - length if g.reverse else start
+                rect = pygame.Rect(round(x), round(view.centery - cross / 2 + g.cross), max(1, round(length)), round(cross))
+            page = self.loader.get(i)
+            if page is None or not page.frames:
+                p.fill(rect.clip(view), pal.surface)
+                if page is not None:                                      # decoded with an error
+                    p.skin.paint_message(p, rect.clip(view), tr("This file cannot be shown"), page.error)
+                continue
+            self._blit_page(p, self._surface_of(i, page), rect, view)
+        return f"{round(g.zoom * 100)} %"
+
+    def _blit_page(self, p: Painter, surf: pygame.Surface, rect: pygame.Rect, view: pygame.Rect) -> None:
+        visible = rect.clip(view)
+        if visible.w <= 0 or visible.h <= 0:
+            return
+        sx, sy = surf.get_width() / rect.w, surf.get_height() / rect.h
+        src = pygame.Rect(round((visible.x - rect.x) * sx), round((visible.y - rect.y) * sy),
+                          max(1, round(visible.w * sx)), max(1, round(visible.h * sy))).clip(surf.get_rect())
+        if src.w <= 0 or src.h <= 0:
+            return
+        piece = surf.subsurface(src)
+        smooth = self.get("viewer.smooth") and (sx != 1 or sy != 1)
+        p.surface.blit(pygame.transform.smoothscale(piece, visible.size) if smooth else pygame.transform.scale(piece, visible.size), visible.topleft)
+
+    # --- actions
+    def handle(self, action: str) -> str | None:
+        if action == "comic.layout":
+            self.layout = LAYOUTS[(LAYOUTS.index(self.layout) + 1) % len(LAYOUTS)]
+            self._remember("viewer.comic_layout", self.layout)
+            self._rebuild()
+        elif action == "comic.direction":
+            self.rtl = not self.rtl
+            self._remember("viewer.comic_direction", "rtl" if self.rtl else "ltr")
+            if self.layout != "single":
+                self._rebuild()
+        elif action == "comic.pairing":
+            if self.layout == "double":
+                self.cover = not self.cover
+                self._remember("viewer.comic_cover", self.cover)
+                self._rebuild()
+        elif self.strip is not None and self._strip_action(action):
+            pass
+        else:
+            return super().handle(action)
+        return None
+
+    def _strip_action(self, action: str) -> bool:
+        g, vw, vh = self.strip, self.viewport.w, self.viewport.h
+        main = g.main(vw, vh)
+        along = {"viewer.pan_down": 1, "viewer.pan_up": -1} if g.vertical else {
+            "viewer.pan_right": -1 if g.reverse else 1, "viewer.pan_left": 1 if g.reverse else -1}
+        across = {"viewer.pan_left": 1, "viewer.pan_right": -1} if g.vertical else {"viewer.pan_up": 1, "viewer.pan_down": -1}
+        if action in along:
+            g.scroll(along[action] * main * STEP, vw, vh)
+        elif action in across:
+            if g.zoom > 1:
+                g.pan_cross(across[action] * (vw if g.vertical else vh) * STEP, vw, vh)
+            elif g.vertical:                                          # sideways in a vertical strip: page by page
+                g.jump(-1 if (action == "viewer.pan_left") != self.rtl else 1)
+        elif action in ("viewer.next", "viewer.prev"):
+            g.scroll((1 if action == "viewer.next" else -1) * main * SCREEN, vw, vh)
+        elif action in ("viewer.zoom_in", "viewer.zoom_out"):
+            g.zoom_by(ZOOM_STEP if action == "viewer.zoom_in" else 1 / ZOOM_STEP, vw, vh)
+        elif action in ("viewer.zoom_fit", "viewer.zoom_width", "viewer.zoom_actual"):
+            g.reset_zoom()
+        elif action in ("viewer.rotate", "viewer.edit"):
+            pass
+        else:
+            return False
+        self._want_strip()
+        self._note(self._current_page())
+        return True

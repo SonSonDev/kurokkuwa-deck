@@ -230,7 +230,7 @@ class NavController:
             self.archives.open_archive(effect.entry.path)
             return
         if self.store is not None:
-            layer = viewer_for(effect.entry, self.browser.entries if entries is None else entries, self.store.get, self._edit, self.edit_image)
+            layer = viewer_for(effect.entry, self.browser.entries if entries is None else entries, self.store.get, self._edit, self.edit_image, self.store.set)
             if layer is not None:
                 self.host.push(layer)
                 return

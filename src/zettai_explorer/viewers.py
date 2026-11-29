@@ -13,8 +13,8 @@ from .text_viewer import TextViewerLayer
 from .viewing import FolderSource, PdfSource, pictures_of
 
 
-def viewer_for(entry, entries, settings, on_edit=None, on_edit_image=None):
-    """A layer for `entry` (an Entry) or None. `entries` is what the list shows (the pictures around it become the slideshow)."""
+def viewer_for(entry, entries, settings, on_edit=None, on_edit_image=None, put=None):
+    """A layer for `entry` (an Entry) or None (`put` saves a setting changed from the viewer's own keys). `entries` is what the list shows (the pictures around it become the slideshow)."""
     if not settings("viewer.builtin"):
         return None
     kind = kind_of(entry.name)
@@ -37,5 +37,5 @@ def viewer_for(entry, entries, settings, on_edit=None, on_edit_image=None):
         comic = CbzSource(Path(entry.path))
         if comic.count:
             comic.default_mode = settings("viewer.comic_zoom")
-            return ComicViewerLayer(comic, settings, ReadingProgress())
+            return ComicViewerLayer(comic, settings, ReadingProgress(), put)
     return None
