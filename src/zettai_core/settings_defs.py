@@ -91,6 +91,10 @@ REGISTRY.add(S(_V + "comic_layout", "choice", N_("Comic page layout"),
                    C("double", N_("Two pages"), N_("Two pages side by side, as in an open book.")),
                    C("scroll", N_("Scroll down"), N_("All the pages in one long strip, from top to bottom.")),
                    C("strip", N_("Scroll sideways"), N_("All the pages in one strip, side by side.")))))
+REGISTRY.add(S(_V + "comic_step_base", "choice", N_("Strip step based on"),
+               N_("What the two steps below are a share of: the window, or the length of the page being read."), "window", (
+                   C("window", N_("The window"), N_("The same distance on screen whatever the page.")),
+                   C("page", N_("The page"), N_("100 % is exactly one page, whatever its size.")))))
 REGISTRY.add(S(_V + "comic_cover", "toggle", N_("First page alone"),
                N_("In two-page layout the first page is shown alone, as a cover; the C key changes it while reading."), True))
 REGISTRY.add(S(_V + "comic_direction", "choice", N_("Comic reading direction"),
@@ -121,6 +125,12 @@ REGISTRY.add(S(_V + "video_size", "choice", N_("Video picture size"),
                    C("640", N_("Medium"), N_("A balance for the 5-inch screen.")),
                    C("854", N_("Large"), N_("Sharper; may stutter with big videos.")),
                    C("1280", N_("Full"), N_("As sharp as the screen allows; for light videos or an HDMI screen.")))))
+REGISTRY.add(S(_V + "comic_step", "number", N_("Strip scroll step"),
+               N_("How far an arrow, the ball or the wheel moves a strip, as a share of the base chosen above."), 20,
+               minimum=5, maximum=100, step=5, unit=N_("%"), advanced=True))
+REGISTRY.add(S(_V + "comic_screen", "number", N_("Strip Page Down step"),
+               N_("How far Page Down and Page Up move a strip, as a share of the base; under 100 keeps a little of the last view."), 90,
+               minimum=50, maximum=100, step=5, unit=N_("%"), advanced=True))
 REGISTRY.add(S(_V + "video_fps", "choice", N_("Video frame rate"),
                N_("The most pictures per second drawn; fewer is smoother when the processor is busy."), "24", (
                    C("15", N_("15 per second"), N_("Lightest for the processor.")),

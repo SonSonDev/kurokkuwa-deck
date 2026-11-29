@@ -20,8 +20,6 @@ from .viewing import Loaded, PageLoader
 LAYOUTS = ("single", "double", "scroll", "strip")
 STRIP_CAPACITY = 8              # pages kept decoded in a strip
 STRIP_MAX_SIDE = 2048           # a strip page is never shown larger than the window
-STEP = 0.2                      # of the window, per arrow press in a strip
-SCREEN = 0.9                    # of the window, per Page Down in a strip
 
 
 class ComicViewerLayer(ImageViewerLayer):
@@ -199,21 +197,27 @@ class ComicViewerLayer(ImageViewerLayer):
             return super().handle(action)
         return None
 
+    def _step_base(self, g: Strip, vw: int, vh: int) -> float:
+        """What the step settings are a share of: the window, or the length of the page being read."""
+        if self.get("viewer.comic_step_base") == "page":
+            return g.lengths(vw, vh)[g.current(vw, vh)]
+        return g.main(vw, vh)
+
     def _strip_action(self, action: str) -> bool:
         g, vw, vh = self.strip, self.viewport.w, self.viewport.h
-        main = g.main(vw, vh)
+        main = self._step_base(g, vw, vh)
         along = {"viewer.pan_down": 1, "viewer.pan_up": -1} if g.vertical else {
             "viewer.pan_right": -1 if g.reverse else 1, "viewer.pan_left": 1 if g.reverse else -1}
         across = {"viewer.pan_left": 1, "viewer.pan_right": -1} if g.vertical else {"viewer.pan_up": 1, "viewer.pan_down": -1}
         if action in along:
-            g.scroll(along[action] * main * STEP, vw, vh)
+            g.scroll(along[action] * main * int(self.get("viewer.comic_step")) / 100, vw, vh)
         elif action in across:
             if g.zoom > 1:
-                g.pan_cross(across[action] * (vw if g.vertical else vh) * STEP, vw, vh)
+                g.pan_cross(across[action] * (vw if g.vertical else vh) * int(self.get("viewer.comic_step")) / 100, vw, vh)
             elif g.vertical:                                          # sideways in a vertical strip: page by page
                 g.jump(-1 if (action == "viewer.pan_left") != self.rtl else 1)
         elif action in ("viewer.next", "viewer.prev"):
-            g.scroll((1 if action == "viewer.next" else -1) * main * SCREEN, vw, vh)
+            g.scroll((1 if action == "viewer.next" else -1) * main * int(self.get("viewer.comic_screen")) / 100, vw, vh)
         elif action in ("viewer.zoom_in", "viewer.zoom_out"):
             g.zoom_by(ZOOM_STEP if action == "viewer.zoom_in" else 1 / ZOOM_STEP, vw, vh)
         elif action in ("viewer.zoom_fit", "viewer.zoom_width", "viewer.zoom_actual"):

@@ -4,6 +4,7 @@
 - Choice: four layouts (`viewer.comic_layout`: single, double, scroll, strip), the reading direction applying to all of them, each changeable while reading (`L`, `D`, `C` in the new `comic` context, child of `viewer`) and saved as a setting so the next book opens the same way.
 - Two pages: `SpreadSource` glues the pair into one picture in the loader, so zoom, pan, preloading and the bars are the viewer's own. Pairing is by position (cover alone, or not), never by looking at the pictures; wide double-page images are not detected (`C` shifts the pairing by hand).
 - Strips: `comic_strip.Strip` (pure, tested) keeps the reading place as (page, fraction) because pages not yet decoded have only a guessed length (median of the known ones); the place does not jump when real sizes arrive. At most 8 pages stay decoded, each at most 2048 px on its long side. The layer draws the visible pages itself, only the visible part of each, scaled.
+- Scroll steps are settings (`viewer.comic_step_base` window or page, `comic_step` 20 %, `comic_screen` 90 %; the numbers are in the advanced section, as the settings tests require). With the page as base, 100 % moves exactly one page, so panels line up whatever the page size.
 - Layout changes keep the page (the first page of a pair, the page at the start of a strip).
 - Not done: detection of wide pages, a strip with gaps/margins setting, smooth (animated) scrolling.
 - Revert: `git revert` the commit; `viewer.comic_layout` back to "single".

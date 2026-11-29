@@ -137,7 +137,7 @@ class SpreadTests(Tmp):
 class LayerTests(Tmp):
     SETTINGS = {"viewer.comic_layout": "single", "viewer.comic_direction": "ltr", "viewer.comic_cover": True,
                 "viewer.comic_resume": True, "viewer.preload": 1, "viewer.smooth": False, "viewer.ball": "auto",
-                "viewer.zoom": "fit", "viewer.enlarge": True}
+                "viewer.zoom": "fit", "viewer.enlarge": True, "viewer.comic_step": 20, "viewer.comic_step_base": "window", "viewer.comic_screen": 90}
 
     def layer(self, saved=None, **over):
         from zettai_explorer.comic_viewer import ComicViewerLayer
@@ -184,6 +184,25 @@ class LayerTests(Tmp):
         L = self.layer(**{"viewer.comic_layout": "double"})
         L.handle("comic.pairing")
         self.assertEqual((self.saved["viewer.comic_cover"], L.source.spreads[0]), (False, (0, 1)))
+
+    def test_scroll_steps_follow_the_settings(self):
+        L = self.layer(**{"viewer.comic_layout": "scroll", "viewer.comic_step": 50, "viewer.comic_screen": 100})
+        L.viewport.size = (1000, 600)
+        L.handle("viewer.pan_down")
+        self.assertEqual(L.strip.position(1000, 600), 300)             # half of the 600 px window
+        L.handle("viewer.next")
+        self.assertEqual(L.strip.position(1000, 600), 900)             # a whole window more
+
+    def test_steps_can_be_a_share_of_the_page(self):
+        L = self.layer(**{"viewer.comic_layout": "scroll", "viewer.comic_step": 25, "viewer.comic_screen": 100,
+                          "viewer.comic_step_base": "page"})
+        L.viewport.size = (1000, 600)
+        for i in range(8):
+            L.strip.set_size(i, 100, 200)                              # a page is 2000 px long at this width
+        L.handle("viewer.pan_down")
+        self.assertEqual(L.strip.position(1000, 600), 500)             # a quarter of a page, not of the window
+        L.handle("viewer.next")
+        self.assertEqual(L.strip.position(1000, 600), 2500)            # a whole page more
 
     def test_strip_keys_scroll_and_the_place_is_remembered(self):
         L = self.layer(**{"viewer.comic_layout": "scroll"})
