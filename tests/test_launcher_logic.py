@@ -167,10 +167,30 @@ class PadTests(TmpCase):
         self.assertEqual(launcher["L"], "KEY_PAGEUP")                           # the user's own choice stays
         self.assertEqual(launcher["Y"], "KEY_F9")
         self.assertEqual((launcher["R"], default["L"], default["R"], default["START"]),
-                         ("KEY_LEFTALT+KEY_RIGHT", "KEY_LEFTALT+KEY_LEFT", "KEY_LEFTALT+KEY_RIGHT", "KEY_PAUSE"))
+                         ("KEY_ESC", "KEY_ENTER", "KEY_ESC", "KEY_PAUSE"))               # one-hand use: L is A, R is B
         self.assertEqual(player["A"], "KEY_SPACE")                              # an app profile keeps what it had...
         self.assertEqual(player["START"], "KEY_PAUSE")                          # ...and gains the new buttons
         self.assertEqual(json.loads(path.read_text())["version"], PAD_VERSION)  # saved: it is done once
+
+    def test_l_and_r_become_a_and_b_for_one_hand_use_unless_the_user_chose_otherwise(self):
+        from zettai_launcher.pad import OLD_L, OLD_R, PAD_VERSION
+        for name in ("launcher", "default"):
+            self.assertEqual((DEFAULT_PAD[name]["base"]["L"], DEFAULT_PAD[name]["base"]["R"]), ("KEY_ENTER", "KEY_ESC"))
+            self.assertEqual((DEFAULT_PAD[name]["base"]["L"], DEFAULT_PAD[name]["base"]["R"]),
+                             (DEFAULT_PAD[name]["base"]["A"], DEFAULT_PAD[name]["base"]["B"]))
+        path = self.root / "pad.json"
+        path.write_text(json.dumps({"version": 2, "profiles": {
+            "launcher": {"layer": None, "base": {"A": "KEY_ENTER", "B": "KEY_ESC", "L": OLD_L, "R": OLD_R}, "layer_map": {}},
+            "default": {"layer": "X", "base": {"A": "KEY_ENTER", "L": "KEY_PAGEUP", "R": OLD_R}, "layer_map": {}},
+            "app:Reader": {"layer": None, "base": {"L": OLD_L, "R": "KEY_SPACE"}, "layer_map": {}}}}))
+        store = PadStore(path)
+        base = lambda n: store.profiles[n]["base"]
+        self.assertEqual((base("launcher")["L"], base("launcher")["R"]), ("KEY_ENTER", "KEY_ESC"))          # the old defaults move
+        self.assertEqual((base("default")["L"], base("default")["R"]), ("KEY_PAGEUP", "KEY_ESC"))           # the user's PageUp stays
+        self.assertEqual((base("app:Reader")["L"], base("app:Reader")["R"]), ("KEY_ENTER", "KEY_SPACE"))    # an app profile too
+        self.assertEqual(json.loads(path.read_text())["version"], PAD_VERSION)
+        again = PadStore(path)                                                                              # done once
+        self.assertEqual(again.profiles, store.profiles)
 
     def test_a_button_the_user_cleared_after_the_migration_stays_cleared(self):
         path = self.root / "pad.json"

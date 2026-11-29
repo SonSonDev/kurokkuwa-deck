@@ -35,19 +35,18 @@ def chord_of(binding: str) -> str:
 
 # What a button does where (app, context) -> {button: action}. Only the roles worth pinning; the rest is covered by the rules below.
 ROLES = {
-    ("explorer", "browser"): {"A": "browser.open", "L": "browser.back", "R": "browser.forward", "Y": "app.menu", "SELECT": "app.help",
-                              "START": "pick.confirm"},
-    ("explorer", "viewer"): {"L": "viewer.prev", "R": "viewer.next", "B": "viewer.close"},
-    ("explorer", "comic"): {"L": "viewer.prev", "R": "viewer.next", "B": "viewer.close"},
-    ("explorer", "player"): {"L": "player.prev", "R": "player.next", "START": "player.toggle", "B": "player.close"},
-    ("explorer", "gallery"): {"A": "gallery.open", "L": "gallery.prev_section", "R": "gallery.next_section"},
+    ("explorer", "browser"): {"A": "browser.open", "Y": "app.menu", "SELECT": "app.help", "START": "pick.confirm"},
+    ("explorer", "viewer"): {"A": "viewer.next", "B": "viewer.close"},
+    ("explorer", "comic"): {"A": "viewer.next", "B": "viewer.close"},
+    ("explorer", "player"): {"A": "player.toggle", "START": "player.toggle", "B": "player.close"},
+    ("explorer", "gallery"): {"A": "gallery.open"},
     ("explorer", "folders"): {"A": "folders.toggle"},
-    ("launcher", "home"): {"A": "home.launch", "L": "home.theme_prev", "R": "home.theme_next", "SELECT": "app.help"},
+    ("launcher", "home"): {"A": "home.launch", "SELECT": "app.help"},
     ("silentfill", "items"): {"A": "items.open", "SELECT": "app.help"},
 }
 # (app, button) pairs that have no action anywhere in that app today. Strict both ways: adding an action for one of them, or
 # losing one of the others, fails the test, so the docs are updated on purpose.
-UNUSED = {("launcher", "START"), ("silentfill", "START"), ("silentfill", "L"), ("silentfill", "R")}
+UNUSED = {("launcher", "START"), ("silentfill", "START")}
 
 
 class EveryLinkKnowsEveryButton(unittest.TestCase):
@@ -80,6 +79,32 @@ class EveryLinkKnowsEveryButton(unittest.TestCase):
         labels = " ".join(r.label for r in editor.rows())
         for button in HARDWARE:
             self.assertIn(button, labels, button)
+
+
+class OneHandUse(unittest.TestCase):
+    """L and R are the trackball's two buttons: with the ball under the thumb the app is used with one hand. L is A and R is B,
+    everywhere: whatever A confirms or opens, L does; whatever B cancels or closes, R does."""
+    def test_l_is_a_and_r_is_b_in_every_default_profile(self):
+        for name, prof in DEFAULT_PAD.items():
+            self.assertEqual(prof["base"]["L"], prof["base"]["A"], name)
+            self.assertEqual(prof["base"]["R"], prof["base"]["B"], name)
+
+    def test_so_l_and_r_do_the_same_as_a_and_b_in_every_context_of_every_app(self):
+        base = DEFAULT_PAD["default"]["base"]
+        for app, (actions, contexts) in APPS.items():
+            keymap = Keymap(actions, contexts)
+            for context in contexts:
+                for one_hand, normal in (("L", "A"), ("R", "B")):
+                    self.assertEqual(keymap.resolve(context, chord_of(base[one_hand])),
+                                     keymap.resolve(context, chord_of(base[normal])), (app, context, one_hand))
+
+    def test_the_viewers_can_be_read_with_one_hand(self):
+        """L turns the page forward, R closes; going back is the ball: left at the whole-page size flips back (as the arrows do)."""
+        keymap = Keymap(*APPS["explorer"])
+        self.assertEqual(keymap.resolve("comic", chord_of(DEFAULT_PAD["default"]["base"]["L"])), "viewer.next")
+        self.assertEqual(keymap.resolve("comic", chord_of(DEFAULT_PAD["default"]["base"]["R"])), "viewer.close")
+        self.assertEqual(keymap.resolve("comic", "ball+left"), "viewer.pan_left")          # a way back that needs no second hand
+        self.assertEqual(keymap.resolve("comic", "ball+right"), "viewer.pan_right")
 
 
 class EveryKeyDoesSomething(unittest.TestCase):
@@ -123,6 +148,18 @@ class EveryKeyDoesSomething(unittest.TestCase):
             if button != LABWC_BUTTON:
                 self.assertNotIn(chord_of(binding), RESERVED_CHORDS, button)
         self.assertIn(chord_of(DEFAULT_PAD["default"]["base"][LABWC_BUTTON]), RESERVED_CHORDS)
+
+
+class TheDiagnosisToolFollows(unittest.TestCase):
+    def test_padcheck_knows_the_current_version_of_the_profile_file(self):
+        tool = Path(__file__).resolve().parents[2] / "pi-config" / "bin" / "padcheck"
+        if not tool.exists():
+            self.skipTest("pi-config is not next to this repository")
+        loader = importlib.machinery.SourceFileLoader("padcheck_for_test", str(tool))
+        module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+        loader.exec_module(module)
+        self.assertEqual(module.PROFILES_VERSION, PAD_VERSION, "padcheck would call a current file old (or an old one current)")
+        self.assertEqual(tuple(module.BUTTONS), HARDWARE)
 
 
 class OldFilesStillWork(unittest.TestCase):

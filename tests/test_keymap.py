@@ -25,10 +25,11 @@ class NormalizeTests(unittest.TestCase):
         self.assertEqual(normalize_chord("break"), "pause")           # pygame's name for the Pause key (the Start button)
         km = Keymap(ACTIONS, CONTEXTS)
         self.assertEqual(km.resolve("player", "pause"), "player.toggle")
-        for chord, context, action in (("alt+right", "viewer", "viewer.next"), ("alt+left", "viewer", "viewer.prev"),
-                                       ("alt+right", "player", "player.next"), ("alt+left", "player", "player.prev"),
-                                       ("alt+right", "gallery", "gallery.next_section"),
-                                       ("alt+left", "gallery", "gallery.prev_section")):   # the L and R buttons
+        # one-hand use: L is A (Enter) and R is B (Escape). In the viewers Enter turns the page forward and Escape closes.
+        for chord, context, action in (("enter", "viewer", "viewer.next"), ("enter", "comic", "viewer.next"),
+                                       ("escape", "viewer", "viewer.close"), ("enter", "player", "player.toggle"),
+                                       ("escape", "player", "player.close"), ("enter", "gallery", "gallery.open"),
+                                       ("enter", "browser", "browser.open")):
             self.assertEqual(km.resolve(context, chord), action, (chord, context))
 
     def test_canonical_form_and_order(self):

@@ -20,15 +20,16 @@ BINDING_RE = re.compile(r"^KEY_[A-Z0-9_]+(\+KEY_[A-Z0-9_]+)*$")
 DEFAULT_PAD = {
     "launcher": {"layer": None, "layer_map": {},
                  "base": {"A": "KEY_ENTER", "B": "KEY_ESC", "X": "KEY_LEFTCTRL+KEY_LEFTALT+KEY_H", "Y": "KEY_TAB",
-                          "L": "KEY_LEFTALT+KEY_LEFT", "R": "KEY_LEFTALT+KEY_RIGHT",
+                          "L": "KEY_ENTER", "R": "KEY_ESC",                       # one-hand use: L is A, R is B
                           "SELECT": "KEY_F1", "START": "KEY_PAUSE"}},
     "default": {"layer": "X", "base": {"A": "KEY_ENTER", "B": "KEY_ESC", "X": "KEY_LEFTCTRL+KEY_LEFTALT+KEY_H", "Y": "KEY_TAB",
-                         "L": "KEY_LEFTALT+KEY_LEFT", "R": "KEY_LEFTALT+KEY_RIGHT",
+                         "L": "KEY_ENTER", "R": "KEY_ESC",
                          "SELECT": "KEY_F1", "START": "KEY_PAUSE"},
                 "layer_map": {"A": "KEY_LEFTCTRL+KEY_C", "Y": "KEY_LEFTCTRL+KEY_V"}},
 }
-PAD_VERSION = 2   # 2: L, R, Select and Start exist; a file written before has no binding for them (see `_migrate`)
+PAD_VERSION = 3   # 2: L, R, Select and Start exist; 3: L is A and R is B (one-hand use). See `_migrate`.
 NEW_IN_V2 = ("L", "R", "SELECT", "START")
+OLD_L, OLD_R = "KEY_LEFTALT+KEY_LEFT", "KEY_LEFTALT+KEY_RIGHT"   # what L and R sent before version 3 (previous / next)
 KEY_LABELS = {"LEFTCTRL": "Ctrl", "RIGHTCTRL": "Ctrl", "LEFTALT": "Alt", "RIGHTALT": "AltGr", "LEFTSHIFT": "Shift",
               "RIGHTSHIFT": "Shift", "LEFTMETA": "Super", "ENTER": "Enter", "ESC": "Esc", "LEFT": "←", "RIGHT": "→",
               "UP": "↑", "DOWN": "↓", "PAGEUP": "Page ↑", "PAGEDOWN": "Page ↓", "SPACE": "Space", "BACKSPACE": "Backspace",
@@ -112,12 +113,17 @@ class PadStore:
         return v if isinstance(v, int) else 1
 
     def _migrate(self) -> None:
-        """A file written before L, R, Select and Start had roles replaces the whole default profile, so those buttons would
-        do nothing for ever. Give each saved profile the default binding of the buttons it never had; what the user set stays."""
+        """Bring a saved file up to date, once. Before version 2 it had no binding for L, R, Select and Start and (replacing the
+        whole default profile) they would do nothing for ever: each profile gets the default of the buttons it never had.
+        Before version 3, L and R sent previous / next (Alt+arrows): those old defaults become Enter and Escape (A and B) for
+        one-hand use. What the user set himself stays in both cases."""
         for name, prof in self.profiles.items():
             defaults = DEFAULT_PAD["launcher" if name == "launcher" else "default"]["base"]
             for button in NEW_IN_V2:
                 if button in defaults and button not in prof["base"]:
+                    prof["base"][button] = defaults[button]
+            for button, old in (("L", OLD_L), ("R", OLD_R)):     # version 3: the old defaults become A and B; a choice of the user stays
+                if prof["base"].get(button) == old:
                     prof["base"][button] = defaults[button]
         try:
             self.save()                                         # written with the new version: done once

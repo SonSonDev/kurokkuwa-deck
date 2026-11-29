@@ -150,25 +150,25 @@ and A/B/X/Y/L/R/Start/Select, one or two presses for the frequent actions, B alw
 
 Real layout (official photo): D-pad left; **L / R** (the trackball's two buttons) right of the D-pad; **Select** (Print) and
 **Start** (Pause) keys under the D-pad; trackball centre; **Y X** over **B A** on the right. Proposed shared roles in every
-media app: **L / R = previous / next** (page, picture, track, video); **Start = play / pause** (or the main action of the
+media app (**updated 2026-11-29, one-hand use: L = A and R = B**, see below): **L = confirm / open (Enter), R = cancel / close (Escape)**; in the viewers L also turns the page forward and the ball goes back; **Start = play / pause** (or the main action of the
 screen); **Select = shortcut help**; D-pad = move or seek; A = open / confirm; B = back; X = home; Y = actions menu.
 
 | App | Idea from Android | Zettai today | Proposal on the buttons |
 |---|---|---|---|
 | Videos, Player | **Resume**: a video of 2 min+ left between 10 s and 95 % restarts 3 s before the place, no question | resume exists for comics only | same rule from the shared `progress` table; nothing to press |
 | Videos | **Speed** 0.5x…2x, kept from video to video | none | Y menu "Speed"; or hold R = 2x while held |
-| Videos, Player | **Skip ±10 s**, bigger skips | `back`/`forward` and `*_big` exist | D-pad left/right = ±10 s, L/R held = ±60 s |
+| Videos, Player | **Skip ±10 s**, bigger skips | `back`/`forward` and `*_big` exist | D-pad left/right = ±10 s (the ball too, for one hand) |
 | Videos | **Fit / Fill** the screen | `video_size` setting | quick toggle in the Y menu |
 | Videos | **Frame**: save the current picture as a JPEG beside the video | none | Y menu "Save frame" |
 | Videos, Gallery | controls **hide after 3 s**, thin progress line at the bottom edge | `player_bars` setting (auto/always/never) | already close; add the thin line |
-| Gallery | **Timeline / Folders / Collections** selector; filter All / Photos / Videos | grouping and filter exist in part | L / R switch the view at the top of the wall; collections later |
+| Gallery | **Timeline / Folders / Collections** selector; filter All / Photos / Videos | grouping and filter exist in part | the ball or the D-pad switch the view at the top of the wall; collections later |
 | Gallery | position "n / m" in the viewer; date headers | headers by section exist | keep |
 | Gallery | favourites, tags, move/copy to | `gallery.favourite/tag/move_to/copy_to` exist | keep; Y menu |
 | Player | **Shuffle / Repeat** (off, all, track) | none (no action) | Y menu, or Select+direction; show state on the now-playing screen |
-| Player | **Library** Songs / Albums / Artists / Folders | planned (section 4) | L / R cycle the four lists |
+| Player | **Library** Songs / Albums / Artists / Folders | planned (section 4) | the D-pad or the ball cycle the four lists |
 | Player | **Background playback** | `player.background` exists | keep; open question 6 stays |
 | Player | tag editing, cover art, sleep timer, speed | none | later, one at a time (Android asks the same) |
-| Comics | **Resume**, direction, layouts, strips | done in the explorer's viewer | L / R = previous / next page; Start = zoom to fit toggle |
+| Comics | **Resume**, direction, layouts, strips | done in the explorer's viewer | L = next page, R = close, the ball goes back; Start = zoom to fit toggle |
 
 Not taken from Android: gestures (double tap, pinch, brightness/volume drags), notification, share sheet, permissions.
 
