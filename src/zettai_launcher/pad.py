@@ -15,13 +15,16 @@ from pathlib import Path
 from zettai_core.i18n import N_, tr
 from zettai_core.jsonstore import read_json, write_json
 
-BUTTONS = ["A", "B", "X", "Y", "L", "R"]  # L/R are the mouse buttons: their click always goes through, keys are added
+BUTTONS = ["A", "B", "X", "Y", "L", "R", "SELECT", "START"]  # L/R are the mouse buttons: their click always goes through, keys are added
 BINDING_RE = re.compile(r"^KEY_[A-Z0-9_]+(\+KEY_[A-Z0-9_]+)*$")
 DEFAULT_PAD = {
     "launcher": {"layer": None, "layer_map": {},
                  "base": {"A": "KEY_ENTER", "B": "KEY_ESC", "X": "KEY_LEFTCTRL+KEY_LEFTALT+KEY_H", "Y": "KEY_TAB",
-                          "L": "KEY_LEFTALT+KEY_LEFT", "R": "KEY_LEFTALT+KEY_RIGHT"}},
-    "default": {"layer": "X", "base": {"A": "KEY_ENTER", "B": "KEY_ESC", "X": "KEY_LEFTCTRL+KEY_LEFTALT+KEY_H", "Y": "KEY_TAB"},
+                          "L": "KEY_LEFTALT+KEY_LEFT", "R": "KEY_LEFTALT+KEY_RIGHT",
+                          "SELECT": "KEY_F1", "START": "KEY_PAUSE"}},
+    "default": {"layer": "X", "base": {"A": "KEY_ENTER", "B": "KEY_ESC", "X": "KEY_LEFTCTRL+KEY_LEFTALT+KEY_H", "Y": "KEY_TAB",
+                         "L": "KEY_LEFTALT+KEY_LEFT", "R": "KEY_LEFTALT+KEY_RIGHT",
+                         "SELECT": "KEY_F1", "START": "KEY_PAUSE"},
                 "layer_map": {"A": "KEY_LEFTCTRL+KEY_C", "Y": "KEY_LEFTCTRL+KEY_V"}},
 }
 KEY_LABELS = {"LEFTCTRL": "Ctrl", "RIGHTCTRL": "Ctrl", "LEFTALT": "Alt", "RIGHTALT": "AltGr", "LEFTSHIFT": "Shift",

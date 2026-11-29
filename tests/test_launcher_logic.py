@@ -143,6 +143,15 @@ class PadTests(TmpCase):
         self.assertIn("Home", binding_label("KEY_LEFTCTRL+KEY_LEFTALT+KEY_H"))
         self.assertEqual(binding_label(""), "—")
 
+    def test_every_button_has_a_valid_default_binding(self):
+        from zettai_launcher.pad import BINDING_RE, BUTTONS
+        for name, prof in DEFAULT_PAD.items():
+            for button in ("L", "R", "SELECT", "START"):
+                self.assertIn(button, BUTTONS)
+                self.assertRegex(prof["base"][button], BINDING_RE, (name, button))
+            self.assertEqual(prof["base"]["SELECT"], "KEY_F1")           # the shortcut help
+            self.assertEqual(prof["base"]["START"], "KEY_PAUSE")         # play or pause
+
     def test_defaults_and_files(self):
         store = PadStore(self.root / "pad.json")
         self.assertEqual(store.profiles, DEFAULT_PAD)

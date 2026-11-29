@@ -21,6 +21,16 @@ A = (
 
 
 class NormalizeTests(unittest.TestCase):
+    def test_the_pad_buttons_reach_the_media_actions(self):
+        self.assertEqual(normalize_chord("break"), "pause")           # pygame's name for the Pause key (the Start button)
+        km = Keymap(ACTIONS, CONTEXTS)
+        self.assertEqual(km.resolve("player", "pause"), "player.toggle")
+        for chord, context, action in (("alt+right", "viewer", "viewer.next"), ("alt+left", "viewer", "viewer.prev"),
+                                       ("alt+right", "player", "player.next"), ("alt+left", "player", "player.prev"),
+                                       ("alt+right", "gallery", "gallery.next_section"),
+                                       ("alt+left", "gallery", "gallery.prev_section")):   # the L and R buttons
+            self.assertEqual(km.resolve(context, chord), action, (chord, context))
+
     def test_canonical_form_and_order(self):
         self.assertEqual(normalize_chord("Shift+Ctrl+C"), "ctrl+shift+c")
         self.assertEqual(normalize_chord(" ctrl + alt + Del "), "ctrl+alt+delete")

@@ -45,7 +45,7 @@ class PadEditor:
         layer = prof["layer"]
         rows = [PadRow("scope", tr("Profile"), self.scope_label()), PadRow("layer", tr("Layer button"), layer or tr("None"))]
         for b in BUTTONS:
-            note = "  " + tr("(in addition to the click)") if b in "LR" else ""
+            note = "  " + tr("(in addition to the click)") if b in ("L", "R") else ""
             rows.append(PadRow("bind", b + note, binding_label(prof["base"].get(b, "")), b, False))
             if layer:
                 rows.append(PadRow("bind", f"{layer} + {b}", binding_label(prof["layer_map"].get(b, "")), b, True))

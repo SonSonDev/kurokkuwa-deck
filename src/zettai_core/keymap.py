@@ -18,7 +18,8 @@ MODIFIERS = ("ctrl", "alt", "shift", "super")
 _MOD_ALIASES = {"control": "ctrl", "option": "alt", "cmd": "super", "win": "super", "meta": "super"}
 _KEY_ALIASES = {"return": "enter", "kp_enter": "enter", "esc": "escape", "del": "delete", "ins": "insert",
                 "pgup": "pageup", "pgdn": "pagedown", "spacebar": "space", "plus": "+", "minus": "-",
-                "comma": ",", "slash": "/"}
+                "comma": ",", "slash": "/",
+                "break": "pause"}  # pygame names the Pause key "break" (the pad's Start button sends it)
 
 # Chords already taken by the launcher's labwc config (~/.config/labwc-launcher/rc.xml): an app never sees them.
 RESERVED_CHORDS = frozenset({"ctrl+alt+h", "alt+f4", "ctrl+alt+q"} | {f"ctrl+alt+f{n}" for n in range(1, 7)})
