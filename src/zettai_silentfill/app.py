@@ -13,6 +13,7 @@ from pathlib import Path
 import pygame
 
 from zettai_core.appearance import Appearance, load_appearance
+from zettai_core.formatting import format_size
 from zettai_core.i18n import tr, tr_var, use_language
 from zettai_core.keymap import Keymap, format_chord, load_keymap
 from zettai_core.keymap_editor import KeymapEditor
@@ -38,7 +39,7 @@ from .screen import compute_panes, draw_screen, list_viewport
 from .state import FILTER_LABELS, ListState
 from .system import copy_to_clipboard, download_dir, is_web_address, open_in_browser, read_clipboard
 from .localfiles import check_uploadable, complete_path, expand
-from .transfer import UploadJob
+from .transfer import TransferJob
 from .worker import Worker
 from .client import Cancelled
 
@@ -78,7 +79,7 @@ class App:
         self.downloads = downloads or download_dir()
         self.worker = Worker()
         self.uploader = Worker()                  # its own thread: a big upload must not hold up the list and the previews
-        self.upload: UploadJob | None = None
+        self.transfer: TransferJob | None = None
         self.state = ListState()
         self.layers: list = []
         self.running, self.dirty = True, True
@@ -345,9 +346,9 @@ class App:
                 if getattr(top, "after_close", None):
                     top.after_close()
                 self._reap_layers()
-        elif action == "nav.cancel" and self.upload is not None:
-            self.upload.cancel.set()
-            self.toast(tr("Cancelling the upload…"))
+        elif action == "nav.cancel" and self.transfer is not None:
+            self.transfer.cancel.set()
+            self.toast(tr("Cancelling the transfer…"))
         elif action.startswith("nav."):
             self.state.move(action, list_viewport(self._panes()))
         elif action.startswith("items."):
@@ -405,19 +406,38 @@ class App:
         if item.kind != "file" or self.client is None:
             self.toast(tr("Only files can be downloaded"))
             return
-        client, folder = self.client, self.downloads
+        if self.transfer is not None:
+            self.toast(tr("A transfer is already running"))
+            return
+        client, folder, job = self.client, self.downloads, TransferJob(item.title, down=True, total=item.size or 0)
+        self.transfer = job
         self.toast(tr("Downloading {name}…", name=item.title))
 
         def run() -> Path:
             folder.mkdir(parents=True, exist_ok=True)
-            return client.download(item.id, folder, item.title)
+            return client.download(item.id, folder, item.title, job.progress, job.cancel, item.size or 0)
 
         def done(path, error: Exception | None) -> None:
+            self.transfer = None
             if error is None:
                 self.toast(tr("Saved in {folder}: {name}", folder=folder, name=path.name))
+            elif isinstance(error, Cancelled):
+                self.toast(tr("Download cancelled"))
             else:
                 self._failed(error, tr("Download failed"))
-        self.worker.submit(run, done)
+        self.uploader.submit(run, done)       # the transfer thread: a big file must not hold up the list and the previews
+
+    def _transfer_label(self) -> str:
+        """The footer's line: a percentage when the size is known, else the amount moved so far."""
+        job = self.transfer
+        if job is None:
+            return ""
+        size = format_size(job.sent)
+        if job.down:
+            return tr("downloading {name} {percent} %", name=job.name, percent=job.percent) if job.total else \
+                tr("downloading {name} {size}", name=job.name, size=size)
+        return tr("sending {name} {percent} %", name=job.name, percent=job.percent) if job.total else \
+            tr("sending {name} {size}", name=job.name, size=size)
 
     def _open_link(self, item: Item | None) -> None:
         if item is None or item.kind != "link" or not is_web_address(item.body):
@@ -443,17 +463,17 @@ class App:
     def _upload(self, path: Path) -> None:
         if self.client is None:
             return
-        if self.upload is not None:
-            self.toast(tr("An upload is already running"))
+        if self.transfer is not None:
+            self.toast(tr("A transfer is already running"))
             return
-        client, job = self.client, UploadJob(path.name)
-        self.upload = job
+        client, job = self.client, TransferJob(path.name)
+        self.transfer = job
 
         def run():
             return client.upload(path, client.default_ttl(), job.progress, job.cancel)
 
         def done(_item, error: Exception | None) -> None:
-            self.upload = None
+            self.transfer = None
             if error is None:
                 self.toast(tr("Uploaded {name}", name=path.name))
                 self.refresh()
@@ -584,7 +604,7 @@ class App:
         keys = self.keymap.keys_for("app.help")
         draw_screen(p, panes, self.state, self._preview(), server=self.connection.origin,
                     hint_key=format_chord(keys[0]) if keys else "–", toast=self._toast, busy=self.worker.pending > 0,
-                    transfer=tr("sending {name} {percent} %", name=self.upload.name, percent=self.upload.percent) if self.upload else "")
+                    transfer=self._transfer_label())
         for layer in self.layers:
             layer.draw(p)
         self.skin.paint_foreground(p)
@@ -602,8 +622,8 @@ class App:
                 clock.tick(30)
         finally:
             self.ball.stop()
-            if self.upload is not None:
-                self.upload.cancel.set()      # the server drops the partial file
+            if self.transfer is not None:
+                self.transfer.cancel.set()      # the server drops the partial file
             self.worker.stop()
             self.uploader.stop()
 
@@ -615,7 +635,7 @@ class App:
             self.dirty = True
         self._auto_refresh()
         self.on_ball(self.ball.poll(held_modifiers(), active=pygame.key.get_focused()))
-        if self.worker.pending or self.upload or (self._target and time.monotonic() - self._target[1] < PREVIEW_DELAY_S * 2):
+        if self.worker.pending or self.transfer or (self._target and time.monotonic() - self._target[1] < PREVIEW_DELAY_S * 2):
             self.dirty = True
         if self._toast and time.monotonic() > self._toast_until:
             self.dirty = True

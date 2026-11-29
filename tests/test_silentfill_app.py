@@ -70,7 +70,7 @@ class FakeClient:
     def tags(self):
         return [{"tag": "work", "count": 1}]
 
-    def download(self, item_id, folder, name):
+    def download(self, item_id, folder, name, progress=None, cancel=None, size=0):
         FakeClient.calls.append(("download", item_id, name))
         target = folder / name
         target.write_text("data")
@@ -240,7 +240,7 @@ class UploadAppTests(AppTests):
     def test_upload_sends_the_file_with_the_default_lifetime_and_refreshes(self):
         self.start()
         self.send_path("notes.txt")
-        self.wait_until(lambda: self.app.upload is None and ("upload", "notes.txt", 3600) in FakeClient.calls)
+        self.wait_until(lambda: self.app.transfer is None and ("upload", "notes.txt", 3600) in FakeClient.calls)
         self.assertEqual(self.app.layers, [])
         self.wait_until(lambda: sum(1 for c in FakeClient.calls if c[0] == "list") >= 2)
 
@@ -264,20 +264,33 @@ class UploadAppTests(AppTests):
     def test_escape_cancels_a_running_upload(self):
         self.start()
         self.send_path("slow.bin")
-        self.wait_until(lambda: self.app.upload is not None and self.app.upload.sent == 5)
+        self.wait_until(lambda: self.app.transfer is not None and self.app.transfer.sent == 5)
         self.app.draw()                                   # the footer shows the progress
         self.press("escape")
-        self.wait_until(lambda: self.app.upload is None)
+        self.wait_until(lambda: self.app.transfer is None)
         self.assertIn("cancelled", self.app._toast.lower())
+
+    def test_a_download_shows_its_progress_in_the_footer_and_frees_the_slot(self):
+        from zettai_silentfill.transfer import TransferJob
+        job = TransferJob("movie.mp4", down=True)
+        self.start()
+        self.app.transfer = job
+        self.assertEqual(self.app._transfer_label(), "downloading movie.mp4 0 B")      # size unknown: the amount so far
+        job.progress(512, 2048)
+        self.assertEqual(self.app._transfer_label(), "downloading movie.mp4 25 %")
+        job.down = False
+        self.assertEqual(self.app._transfer_label(), "sending movie.mp4 25 %")
+        self.app.transfer = None
+        self.assertEqual(self.app._transfer_label(), "")
 
     def test_only_one_upload_at_a_time(self):
         self.start()
         self.send_path("slow.bin")
-        self.wait_until(lambda: self.app.upload is not None)
+        self.wait_until(lambda: self.app.transfer is not None)
         self.send_path("other.txt")
         self.assertEqual([c for c in FakeClient.calls if c[0] == "upload"], [("upload", "slow.bin", 3600)])
-        self.app.upload.cancel.set()
-        self.wait_until(lambda: self.app.upload is None)
+        self.app.transfer.cancel.set()
+        self.wait_until(lambda: self.app.transfer is None)
 
 
 class LocalFilesTests(unittest.TestCase):

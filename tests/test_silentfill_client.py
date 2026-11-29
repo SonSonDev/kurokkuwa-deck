@@ -5,7 +5,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from zettai_silentfill.client import ApiError, SilentFillClient, normalise_origin, safe_filename, unique_path
+from zettai_silentfill.client import ApiError, Cancelled, SilentFillClient, normalise_origin, safe_filename, unique_path
 
 ITEM = {"id": "a1", "kind": "text", "title": "hello", "body": "hello world", "mime": None, "size": None, "number": 1,
         "preview": None, "thumbnail": False, "tags": ["work"], "card": None, "pinned": True,
@@ -156,6 +156,18 @@ class ClientTests(unittest.TestCase):
             self.assertEqual(first.read_bytes(), b"hello")
             self.assertNotEqual(first, second)
             self.assertEqual(sorted(p.name for p in folder.iterdir()), sorted([first.name, second.name]))
+
+    def test_download_reports_progress_and_can_be_cancelled(self):
+        client = SilentFillClient(self.origin, session="good")
+        seen = []
+        with tempfile.TemporaryDirectory() as tmp:
+            client.download("f1", Path(tmp), "a.txt", lambda done, total: seen.append((done, total)))
+            self.assertEqual(seen[-1], (5, 5))                   # the server's Content-Length is the total
+            stop = threading.Event()
+            stop.set()
+            with self.assertRaises(Cancelled):
+                client.download("f1", Path(tmp), "b.txt", cancel=stop)
+            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), ["a.txt"])   # no partial file left
 
     def test_text_preview_and_unreachable_server(self):
         self.assertEqual(SilentFillClient(self.origin, session="good").text_preview("f1"), "café\nline 2")

@@ -179,19 +179,28 @@ class SilentFillClient:
     def thumbnail(self, item_id: str) -> bytes:
         return self._bytes(f"/items/{urllib.parse.quote(item_id, safe='')}/thumbnail", limit=4 * 1024 * 1024)
 
-    def download(self, item_id: str, folder: Path, name: str) -> Path:
-        """Stream a file into `folder` under a name that never overwrites; the partial file is removed on failure."""
+    def download(self, item_id: str, folder: Path, name: str, progress: Progress | None = None,
+                 cancel: threading.Event | None = None, size: int = 0) -> Path:
+        """Stream a file into `folder` under a name that never overwrites; the partial file is removed on failure or cancel.
+        `progress(done, total)` is called after each piece (total from the server's Content-Length, else `size`, else 0)."""
         target = unique_path(folder, name)
         tmp = target.with_name(target.name + ".part")
         try:
             with self._open("GET", f"/items/{urllib.parse.quote(item_id, safe='')}/content") as resp, tmp.open("wb") as out:
+                total = _int(resp.headers.get("Content-Length")) or size
+                done = 0
                 while chunk := resp.read(CHUNK):
+                    if cancel is not None and cancel.is_set():
+                        raise Cancelled()
                     out.write(chunk)
+                    done += len(chunk)
+                    if progress:
+                        progress(done, total)
             tmp.replace(target)
         except OSError as exc:
             tmp.unlink(missing_ok=True)
             raise ApiError(0, str(exc)) from exc
-        except ApiError:
+        except (ApiError, Cancelled):
             tmp.unlink(missing_ok=True)
             raise
         return target
@@ -292,3 +301,10 @@ def _problem(exc: urllib.error.HTTPError) -> tuple[str, str, int]:
         return str(err.get("message") or exc.reason), str(err.get("code") or ""), int(err.get("retryAfterSeconds") or 0)
     except (ValueError, AttributeError, TypeError):
         return str(exc.reason), "", 0
+
+
+def _int(value) -> int:
+    try:
+        return max(0, int(value))
+    except (TypeError, ValueError):
+        return 0
