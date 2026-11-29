@@ -171,3 +171,23 @@ screen); **Select = shortcut help**; D-pad = move or seek; A = open / confirm; B
 | Comics | **Resume**, direction, layouts, strips | done in the explorer's viewer | L / R = previous / next page; Start = zoom to fit toggle |
 
 Not taken from Android: gestures (double tap, pinch, brightness/volume drags), notification, share sheet, permissions.
+
+## 8. Execution plan (started 2026-11-29; decided by the owner: do all of it, step by step, one commit per step, the whole test battery between steps)
+Status is updated in the commit that finishes each step.
+| Step | Content | Status |
+|---|---|---|
+| 0 | Launcher entry **Gallery** (stopgap): `zettai-explorer --gallery`, `gallery` command, `.desktop` | done |
+| A1 | Package `zettai_media` + architecture rule (core ← ui ← media ← apps) | next |
+| A2 | Move the pure helpers: `viewing`, `thumbs`, `filekinds`, `sources` | |
+| A3 | Move comics: `comics`, `comic_strip`, `comic_viewer` | |
+| A4 | Move gallery: `gallery`, `gallery_layer`, `image_viewer` | |
+| A5 | Move player: `media_preview`, `player_engine`, `player_audio`, `player_layer`, `playback_progress` | |
+| B1 | Shared index (SQLite WAL): roots, items, progress; migration of the progress files | |
+| B2 | Scanner (background, incremental) | |
+| B3 | Pick protocol: `zettai-explorer --pick` / `--select`; "Open with" | |
+| C | **Comics** app (shelf, continue reading) and its launcher entry | |
+| D | **Gallery** app (wall, albums, slideshow), replaces the stopgap | |
+| E | **Player** app (library, now playing, queue, shuffle/repeat) | |
+| F | **Videos** app (posters, continue watching, playback) | |
+| G | Polish: associations, French catalogs, docs, device notes | |
+

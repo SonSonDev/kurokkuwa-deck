@@ -15,6 +15,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--default-keys", action="store_true",
                     help="ignore the saved shortcuts for this run (recovery if the keymap became unusable)")
     ap.add_argument("--size", metavar="WxH", help="initial window size (default 1280x720)")
+    ap.add_argument("--gallery", action="store_true",
+                    help="open the picture wall of the folder at once; closing it quits (the launcher's Gallery entry)")
     args = ap.parse_args(argv)
     size = None
     if args.size:
@@ -29,7 +31,9 @@ def main(argv: list[str] | None = None) -> int:
         ap.error(f"not a folder or a file: {args.folder}")
     screen = open_window(size)
     app = App(screen, start_dir=os.path.dirname(target) if opened else args.folder, use_default_keys=args.default_keys)
-    if opened:
+    if args.gallery and not opened:
+        app.open_gallery(standalone=True)
+    elif opened:
         app.open_path(target)
     app.run()
     pygame.quit()

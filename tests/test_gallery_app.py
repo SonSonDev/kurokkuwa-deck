@@ -47,6 +47,27 @@ class GalleryCase(LayoutCase):
         self.app.draw()
 
 
+class StandaloneGalleryTests(GalleryCase):
+    """The launcher's Gallery entry: `zettai-explorer --gallery FOLDER` shows the wall and quits when it closes."""
+    def test_the_wall_opens_at_once_and_closing_it_quits(self):
+        self.app.open_gallery(standalone=True)
+        g = self.app.layers[-1]
+        self.assertIsInstance(g, GalleryLayer)
+        g.source.wait()
+        self.settle(g)
+        self.assertEqual(len(g.layout), 8)
+        self.assertTrue(self.app.running)
+        self.press("escape")
+        self.assertEqual(self.app.layers, [])
+        self.assertFalse(self.app.running)
+
+    def test_in_the_explorer_closing_the_wall_goes_back_to_the_folder(self):
+        g = self.open_gallery()                                  # waits for the scan and the thumbnails: no thread left writing
+        self.press("escape")
+        self.assertEqual(self.app.layers, [])
+        self.assertTrue(self.app.running)
+
+
 class GalleryTests(GalleryCase):
     def test_every_picture_below_the_folder_appears_newest_first(self):
         g = self.open_gallery()

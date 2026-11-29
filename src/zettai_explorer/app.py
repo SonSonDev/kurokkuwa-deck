@@ -575,6 +575,14 @@ class App:
         self.dirty = False
 
     # --- loop
+    def open_gallery(self, standalone: bool = False) -> None:
+        """Show the picture wall of the current folder at once. `standalone`: closing the wall quits the application
+        (the launcher's Gallery entry), instead of leaving the folder list behind it."""
+        self.nav._gallery()
+        if standalone and self.layers:
+            self.layers[-1].after_close = lambda: setattr(self, "running", False)
+        self.dirty = True
+
     def open_path(self, path: str) -> None:
         """Open a file in its viewer right away (`zettai-explorer FILE`); closing the viewer leaves the folder's list."""
         try:
