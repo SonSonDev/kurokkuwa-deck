@@ -5,12 +5,15 @@ from zettai_media.comic_strip import Strip
 VW, VH = 1000, 600
 
 
-class StripTests(unittest.TestCase):
+class StripFactory:
     def strip(self, **kw):
         s = Strip(10, **kw)
         for i in range(10):
             s.set_size(i, 100, 200)             # ratio 2: a page is 2000 px long at full width
         return s
+
+
+class StripTests(StripFactory, unittest.TestCase):
 
     def test_vertical_lengths_and_scrolling_across_pages(self):
         s = self.strip()
@@ -75,6 +78,47 @@ class StripTests(unittest.TestCase):
         e = Strip(0)
         e.scroll(10, VW, VH)
         self.assertEqual((e.visible(VW, VH), e.current(VW, VH), e.position(VW, VH)), ([], 0, 0.0))
+
+
+class SmoothScrollGeometryTests(StripFactory, unittest.TestCase):
+    """What a smooth scroll needs from the geometry: how far a move really went, and a picture that trails the reading place."""
+
+    def test_scroll_returns_the_distance_really_moved_not_the_one_asked(self):
+        s = self.strip()
+        self.assertEqual(s.scroll(300, VW, VH), 300)
+        self.assertEqual(s.scroll(-1000, VW, VH), -300)                  # stops at the start
+        end = s.scroll(10 ** 7, VW, VH)
+        self.assertEqual(end, s.position(VW, VH))                        # all the way to the end, and no further
+        self.assertEqual(s.scroll(500, VW, VH), 0.0)                     # already there: nothing to animate
+
+    def test_jump_returns_how_far_the_page_start_was(self):
+        s = self.strip()
+        s.scroll(500, VW, VH)
+        self.assertEqual(s.jump(1, VW, VH), 1500)                        # from 500 to the start of page 1 (2000)
+        self.assertEqual(s.jump(-1, VW, VH), -2000)
+        self.assertEqual(s.jump(1), 0.0)                                 # without the window's size: moved, not measured
+
+    def test_lag_makes_the_picture_trail_the_reading_place(self):
+        s = self.strip()
+        s.scroll(2500, VW, VH)
+        still = s.visible(VW, VH)
+        behind = s.visible(VW, VH, lag=300)                              # moved down by 300 and not yet shown
+        self.assertEqual(behind[0][0], still[0][0])
+        self.assertAlmostEqual(behind[0][1] - still[0][1], 300)          # everything sits 300 px further down the screen
+        ahead = s.visible(VW, VH, lag=-300)
+        self.assertAlmostEqual(still[0][1] - ahead[0][1], 300)
+
+    def test_lag_never_shows_past_the_ends(self):
+        s = self.strip()
+        self.assertEqual(s.visible(VW, VH, lag=500)[0][1], 0.0)          # at the start, trailing: the first page stays at the top
+        s.scroll(10 ** 7, VW, VH)
+        last = s.visible(VW, VH, lag=-500)[-1]
+        self.assertAlmostEqual(last[1] + last[2], VH)                    # at the end, running ahead: the last page stays flush
+
+    def test_lag_works_the_same_in_a_horizontal_strip(self):
+        s = self.strip(vertical=False, reverse=True)
+        s.scroll(800, VW, VH)
+        self.assertAlmostEqual(s.visible(VW, VH, lag=200)[0][1] - s.visible(VW, VH)[0][1], 200)
 
 
 if __name__ == "__main__":

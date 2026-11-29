@@ -240,6 +240,15 @@ REGISTRY.add(S(_Comics + "step", "number", N_("Strip scroll step"),
 REGISTRY.add(S(_Comics + "screen", "number", N_("Strip Page Down step"),
                N_("How far Page Down and Page Up move a strip, as a share of the same base; under 100 keeps some of the last view."), 90,
                minimum=50, maximum=100, step=5, unit=N_("%"), advanced=True, section=N_("Strips")))
+REGISTRY.add(S(_Comics + "smooth_turn", "toggle", N_("Smooth page turns"),
+               N_("In one-page and two-page layouts, pages slide into place instead of changing at once."), True, section=N_("Motion")))
+REGISTRY.add(S(_Comics + "smooth_scroll", "toggle", N_("Smooth strip scrolling"),
+               N_("In the strips, the picture glides to its new place instead of jumping there."), True, section=N_("Motion")))
+REGISTRY.add(S(_Comics + "smooth_speed", "choice", N_("Speed of the motion"),
+               N_("How long a page turn or a scroll takes to settle; fast key presses carry on the motion without jumping."), "normal", (
+                   C("quick", N_("Quick"), N_("Nearly instant: a short glide only.")),
+                   C("normal", N_("Normal"), N_("A calm glide, easy to follow.")),
+                   C("slow", N_("Slow"), N_("A long, soft glide."))), section=N_("Motion")))
 REGISTRY.add(S(_Comics + "preload", "number", N_("Pages loaded ahead"),
                N_("Neighbouring pages prepared in the background so the next one appears at once."), 1,
                minimum=0, maximum=4, step=1, unit=N_("pages"), advanced=True, section=N_("Pages")))

@@ -26,6 +26,7 @@ from zettai_ui.layers import CLOSE, HelpLayer, KeymapLayer, MenuItem, MenuLayer
 from zettai_ui.settings_layer import SettingsLayer
 from zettai_ui.trackball_input import TrackballInput, route_ball_steps, trackball_test_layer
 from zettai_ui.actionmenu import actions_menu
+from zettai_ui.framerate import frame_rate
 from zettai_ui.metrics import Viewport, make_metrics
 from zettai_ui.painter import Painter
 from zettai_ui.views import PreviewView
@@ -691,7 +692,7 @@ class App:
             if self.dirty:
                 self.draw()
                 pygame.display.flip()
-            clock.tick(30)
+            clock.tick(frame_rate(self.layers))
 
 
 def open_window(size: tuple[int, int] | None, wm_class: str = APP_NAME, caption: str = "Zettai Explorer") -> pygame.Surface:

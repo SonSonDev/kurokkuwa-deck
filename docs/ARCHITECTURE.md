@@ -31,6 +31,7 @@ src/
     settings_layer.py     the settings screen generated from the registry
     trackball_reader.py trackball_input.py   reads the ball (evdev thread), engine + settings + routing to actions
     layers.py             menu, help and shortcut editor layers (talk to the skin only)
+    framerate.py          30 frames a second at rest, 60 while the top layer says it is `animating`
     input.py display.py   key events -> chords; real density from wlr-randr, hiding the pointer
   zettai_launcher/        the launcher (home screen of the labwc session), the second app on the toolkit
     desktop.py state.py home.py   .desktop files and launcher.conf; remembered state (order, usage, hidden); grid selection    (pure)
@@ -41,6 +42,7 @@ src/
   zettai_media/           what the media apps share (modules move in step by step, docs/MEDIA-APPS.md section 8)
     filekinds.py viewing.py thumbs.py   file kinds by extension, page sources and loader, thumbnail cache and worker   (pure)
     comics.py comic_strip.py   CBZ/CBR/CB7 books (page list, spreads, reading progress), strips for vertical/horizontal reading   (pure)
+    glide.py prescale.py   smooth motion (a critically damped spring, time passed in) and whole-page scaling on a worker thread   (pure)
     image_viewer.py comic_viewer.py   the picture/PDF viewer layer and the comic reader layer over it
     gallery.py gallery_layer.py   the wall's grouping and layout (pure), the wall layer and its `GalleryServices`
     folders_layer.py pick_layer.py actions.py   the checklist screen for those folders, the layer that waits for the explorer while a folder is picked, the actions shared by every media app (the picture viewer and comic reader's `viewer.*` / `comic.*`, the folders screen)

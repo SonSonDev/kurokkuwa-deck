@@ -4,8 +4,10 @@ Zoom and pan are `viewing.ViewState`; decoding runs in `PageLoader`'s worker; dr
 Only the part of the picture that is on screen is scaled, so moving around a large zoomed picture stays quick."""
 from __future__ import annotations
 
+import math
 import time
 from collections.abc import Callable
+from dataclasses import replace
 
 import pygame
 
@@ -13,10 +15,16 @@ from zettai_core.i18n import tr, tr_var
 from zettai_ui.layers import CLOSE
 from zettai_ui.painter import Painter
 
+from .glide import Glide
+from .prescale import Prescaler
 from .viewing import Loaded, PageLoader, PageSource, ViewState
 
 PAN_FRACTION = 0.12     # of the screen, per key press or ball step
 ZOOM_STEP = 1.25
+TURN_GAP = 0.04         # share of the window's width left dark between two pages while one slides over the other
+TURN_WAIT = 0.6         # seconds a page turn waits for the new page before the "Loading…" screen takes over
+KEEP_PIECES = 3         # pages whose picture is kept scaled while they slide (the one leaving, the one arriving, one more)
+MAX_TURN = 3.0          # pages: a turn that would slide further than this (keys far ahead of the pictures) shows the place at once
 
 
 class ImageViewerLayer:
@@ -36,7 +44,12 @@ class ImageViewerLayer:
         self.viewport = pygame.Rect(0, 0, 1280, 720)         # set at draw time
         self._drew_blank = True                              # nothing drawn yet: the first frame is still to come
         self._surfaces: dict = {}                            # page key -> [Surface, …] (kept for the pages in the loader's cache)
-        self._scaled: tuple | None = None
+        self._pieces: dict[int, tuple] = {}                  # page index -> (key, scaled part on screen, its top left)
+        self._scaler = Prescaler()                           # scales pictures in the background (the thread starts when first asked)
+        self._rough = False                                  # the last frame used a quick picture while the smooth one is being made
+        self._glide = Glide(0.0, epsilon=0.002)              # a page turn in progress, in pages (see `go`)
+        self._left: dict[int, ViewState] = {}                # how each page was when it was left: it slides away as it was
+        self._turn_since = 0.0
         self._origin = time.monotonic()
         self._apply_default_mode()
         self._want()
@@ -57,22 +70,38 @@ class ImageViewerLayer:
         """Whether the loop must keep redrawing. Also true while the last frame drawn was the loading screen: the picture
         may have arrived since, and without one more frame "Loading…" would stay until a key is pressed."""
         page = self.loader.get(self.index)
-        return page is None or len(page.frames) > 1 or self.loader.busy() or self._drew_blank
+        return page is None or len(page.frames) > 1 or self.loader.busy() or self._drew_blank or self._glide.active or self._rough
+
+    @property
+    def animating(self) -> bool:
+        """Whether something is moving on screen: the loop then draws as often as it can (see zettai_ui.framerate)."""
+        return self._glide.active
+
+    def _now(self) -> float:
+        return time.monotonic()
+
+    def _turn_seconds(self) -> float:
+        """How long turning to the next page takes; 0 shows it at once. A viewer that wants the pages to slide says so."""
+        return 0.0
 
     def close(self) -> None:
+        self._scaler.stop()
         self.loader.stop()
 
     def _page(self) -> Loaded | None:
         return self.loader.get(self.index)
 
-    def _surface(self, page: Loaded, frame: int) -> pygame.Surface:
-        key = self.source.key(self.index)
+    def _surface(self, page: Loaded, frame: int, index: int | None = None) -> pygame.Surface:
+        index = self.index if index is None else index
+        key = self.source.key(index)
         frames = self._surfaces.get(key)
         if frames is None:
-            self._surfaces = {k: v for k, v in self._surfaces.items() if k == key}     # forget other pages
+            keep = KEEP_PIECES if self._turn_seconds() > 0 else 1              # other pages are forgotten; with turns, the neighbours stay
+            while len(self._surfaces) >= keep:
+                self._surfaces.pop(next(iter(self._surfaces)))                  # the oldest first
             frames = self._surfaces[key] = [None] * len(page.frames)
         if frames[frame] is None:
-            frames[frame] = pygame.image.frombuffer(page.frames[frame], page.size, "RGB").convert()
+            frames[frame] = pygame.image.frombuffer(page.frames[frame], page.size, "RGB")
         return frames[frame]
 
     def _frame_index(self, page: Loaded) -> int:
@@ -91,11 +120,29 @@ class ImageViewerLayer:
         new = self.index + step
         if not 0 <= new < self.source.count:
             return False
+        seconds = self._turn_seconds()
+        slide = abs(step) == 1 and seconds > 0                                       # only to the next page
+        if slide and abs(self._glide.offset + step) > MAX_TURN:                      # far ahead of what is on screen: no use sliding
+            slide = False
+        if slide:
+            self._left[self.index] = replace(self.state)                             # the page leaves as it is (zoomed, moved…)
+        else:
+            self._left.clear()
+            self._glide.snap()
         self.index = new
-        self.state.ox = self.state.oy = 0.0
-        self._pending = "top"
+        if slide and new in self._left:                                              # back to a page still sliding away: as it is
+            self.state = self._left.pop(new)
+            self._pending = None
+        else:
+            self.state.ox = self.state.oy = 0.0
+            self._pending = "top"
         self._origin = time.monotonic()
-        self._scaled = None
+        if slide:
+            now = self._now()
+            if not self._glide.active:
+                self._turn_since = now
+            self._glide.duration = seconds
+            self._glide.push(step, now)                                              # a turn in progress carries on, it does not restart
         self._want()
         return True
 
@@ -192,15 +239,90 @@ class ImageViewerLayer:
         """Draw the content of the viewport; returns the text for the right of the top bar (the zoom)."""
         skin = p.skin
         page = self._page()
+        self._rough = False
+        self._advance_turn(page)
+        if self._glide.active:
+            self._paint_turn(p, view)
+            return self._zoom_text()
         if page is None:
             skin.paint_message(p, view, tr("Loading…"), "")
         elif page.error or not page.frames:
             skin.paint_message(p, view, tr("This file cannot be shown"), page.error)
         else:
             self._draw_page(p, page, view)
-            iw, ih, vw, vh, enlarge = self._geometry()
-            return f"{round(self.state.effective(iw, ih, vw, vh, enlarge) * 100)} %"
+            self._warm(view)
+            return self._zoom_text()
         return ""
+
+    def _warm(self, view: pygame.Rect) -> None:
+        """While nothing moves, have the neighbouring pages scaled, as they will look on arrival, by the background thread: a turn
+        then starts at once instead of with a pause of a tenth of a second to scale the page that comes in."""
+        if self._turn_seconds() <= 0:
+            return
+        for j in (self.index + 1, self.index - 1):
+            page = self.loader.get(j) if 0 <= j < self.source.count else None
+            if page is None or page.error or not page.frames:
+                continue
+            st = self._arrival_state(page, view)
+            plan = self._plan(j, page, st, view)
+            if plan is not None and self._pieces.get(j, (None,))[0] != plan[0]:
+                self._ask_background(plan, page)
+
+    def _arrival_state(self, page: Loaded, view: pygame.Rect) -> ViewState:
+        """How a page looks when it is turned to: the zoom and rotation in use, at its top."""
+        st = replace(self.state, ox=0.0, oy=0.0)
+        st.oy = st.limits(*page.size, view.w, view.h, bool(self.get("pictures.enlarge")))[1]
+        return st
+
+    def _zoom_text(self) -> str:
+        g = self._geometry()
+        return f"{round(self.state.effective(*g) * 100)} %" if g is not None else ""
+
+    # --- page turns: the pages slide along one line, the window moving from the page left to the one reached
+    def _advance_turn(self, page: Loaded | None) -> None:
+        """Move a turn on by the time that passed. While the new page is not here, the old one stays (nothing moves); after
+        TURN_WAIT seconds the turn is dropped and the loading screen is shown instead."""
+        if not self._glide.active:
+            if self._left:
+                self._left.clear()
+                self._pieces = {k: v for k, v in self._pieces.items() if k == self.index}
+            return
+        now = self._now()
+        if page is None and now - self._turn_since < TURN_WAIT:
+            self._glide.hold(now)
+        elif page is None or page.error or not page.frames:
+            self._glide.snap()
+            self._left.clear()
+        else:
+            self._glide.step(now)
+
+    def _paint_turn(self, p: Painter, view: pygame.Rect) -> None:
+        """Every page in the window, each at its place on the line: page j is (j - c) windows away from the camera c."""
+        gap = round(view.w * TURN_GAP)
+        along = view.w + gap
+        camera = self.index - self._glide.offset
+        sign = -1 if self._flip_x() else 1                          # right to left: the next page comes from the left
+        first = math.floor(camera)
+        for j in (first, first + 1):
+            if not 0 <= j < self.source.count:
+                continue
+            dx = round(sign * (j - camera) * along)
+            if abs(dx) < view.w:
+                self._draw_page_at(p, j, view, dx)
+
+    def _draw_page_at(self, p: Painter, j: int, view: pygame.Rect, dx: int) -> None:
+        page = self.loader.get(j)
+        if page is None or page.error or not page.frames:
+            return
+        state = self.state if j == self.index else self._left.get(j) or self._fresh_state()
+        piece = self._piece(j, page, state, view)
+        if piece is not None:
+            surface, (x, y) = piece
+            p.surface.blit(surface, (x + dx, y))
+
+    def _fresh_state(self) -> ViewState:
+        """A page nobody has touched: the zoom and rotation in use, in the middle (the one being turned to starts at its top)."""
+        return replace(self.state, ox=0.0, oy=0.0)
 
     def _count_text(self) -> str:
         return f"{self.index + 1} / {self.source.count}"
@@ -216,30 +338,69 @@ class ImageViewerLayer:
         return tr("? shortcuts")
 
     def _draw_page(self, p: Painter, page: Loaded, view: pygame.Rect) -> None:
-        iw, ih, vw, vh, enlarge = self._geometry()
-        st = self.state
-        if self._pending:
-            lim = st.limits(iw, ih, vw, vh, enlarge)[1]
-            st.oy = lim if self._pending == "top" else -lim             # +: the picture's top edge is at the top of the screen
-            self._pending = None
+        piece = self._piece(self.index, page, self.state, view)
+        if piece is not None:
+            p.surface.blit(piece[0], piece[1])
+
+    def _plan(self, j: int, page: Loaded, st: ViewState, view: pygame.Rect):
+        """Where page `j` goes in the window with state `st`: (key, part of the page, where it lands, scale, smooth) or None if
+        nothing of it shows. The key names everything the picture depends on: the same key is the same picture."""
+        iw, ih = page.size
+        vw, vh, enlarge = view.w, view.h, bool(self.get("pictures.enlarge"))
         st.clamp(iw, ih, vw, vh, enlarge)
-        base = self._surface(page, self._frame_index(page))
-        if st.rotation:
-            base = pygame.transform.rotate(base, -st.rotation)
+        frame = self._frame_index(page) if j == self.index else 0
         scale = st.effective(iw, ih, vw, vh, enlarge)
         sw, sh = st.scaled(iw, ih, vw, vh, enlarge)
         # where the scaled picture sits on screen, then the part of it that is visible
         left, top = view.centerx + st.ox - sw / 2, view.centery + st.oy - sh / 2
         visible = pygame.Rect(round(left), round(top), sw, sh).clip(view)
         if visible.w <= 0 or visible.h <= 0:
-            return
+            return None
         src = pygame.Rect(round((visible.x - left) / scale), round((visible.y - top) / scale),
-                          max(1, round(visible.w / scale)), max(1, round(visible.h / scale))).clip(base.get_rect())
+                          max(1, round(visible.w / scale)), max(1, round(visible.h / scale))).clip(pygame.Rect(0, 0, *st.dims(iw, ih)))
         if src.w <= 0 or src.h <= 0:
-            return
-        key = (self.source.key(self.index), self._frame_index(page), st.rotation, src.topleft, src.size, visible.size, bool(self.get("pictures.smooth")))
-        if self._scaled is None or self._scaled[0] != key:
-            piece = base.subsurface(src)
-            out = pygame.transform.smoothscale(piece, visible.size) if self.get("pictures.smooth") and scale != 1 else pygame.transform.scale(piece, visible.size)
-            self._scaled = (key, out)
-        p.surface.blit(self._scaled[1], visible.topleft)
+            return None
+        smooth = bool(self.get("pictures.smooth"))
+        return (self.source.key(j), frame, st.rotation, src.topleft, src.size, visible.size, smooth), src, visible, scale, smooth
+
+    def _ask_background(self, plan, page: Loaded) -> None:
+        """Have the thread cut and scale this picture. Not for a rotated page (the rotation is done on the surface)."""
+        key, src, visible, scale, smooth = plan
+        if key[2] == 0:
+            self._scaler.request(key, page.size, page.frames[key[1]], visible.size, smooth, (src.x, src.y, src.right, src.bottom))
+
+    def _piece(self, j: int, page: Loaded, st: ViewState, view: pygame.Rect):
+        """(the part of page `j` that shows in the window with state `st`, scaled; where it goes), or None if nothing shows.
+        Kept while nothing changes, so a frame in which only the place moves (a turn) scales nothing. If the background thread
+        has already made it (see `_warm`) it is only picked up; otherwise it is made here."""
+        iw, ih = page.size
+        if j == self.index and self._pending:
+            lim = st.limits(iw, ih, view.w, view.h, bool(self.get("pictures.enlarge")))[1]
+            st.oy = lim if self._pending == "top" else -lim             # +: the picture's top edge is at the top of the screen
+            self._pending = None
+        plan = self._plan(j, page, st, view)
+        if plan is None:
+            return None
+        key, src, visible, scale, smooth = plan
+        cached = self._pieces.get(j)
+        if cached is None or cached[0] != key:
+            ready = self._scaler.get(key)
+            if ready is not None:                                       # made in the background: only turned into a Surface here
+                out = pygame.image.frombuffer(ready, visible.size, "RGB")
+            elif smooth and scale != 1 and not st.rotation and (self._glide.active or self._scaler.pending(key)):
+                # Moving, or the smooth version is on its way: a pause of a tenth of a second now would be worse than a rougher
+                # picture for the few frames until the background has it. The quick one is not kept; the smooth one replaces it
+                # (the loop keeps drawing while it is awaited: `live`).
+                self._ask_background(plan, page)
+                self._rough = self._rough or not self._glide.active
+                return pygame.transform.scale(self._surface(page, key[1], j).subsurface(src), visible.size), visible.topleft
+            else:
+                base = self._surface(page, key[1], j)
+                if st.rotation:
+                    base = pygame.transform.rotate(base, -st.rotation)
+                part = base.subsurface(src)
+                out = pygame.transform.smoothscale(part, visible.size) if smooth and scale != 1 else pygame.transform.scale(part, visible.size)
+            while len(self._pieces) >= KEEP_PIECES and j not in self._pieces:
+                self._pieces.pop(next(iter(self._pieces)))
+            cached = self._pieces[j] = (key, out)
+        return cached[1], visible.topleft

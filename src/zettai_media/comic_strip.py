@@ -69,17 +69,23 @@ class Strip:
         self.page = i
         self.frac = min(1.0, max(0.0, (pos - offs[i]) / lens[i])) if lens[i] else 0.0
 
-    def scroll(self, delta: float, vw: int, vh: int) -> None:
+    def scroll(self, delta: float, vw: int, vh: int) -> float:
+        """Move the reading place by `delta` pixels, stopping at the ends; returns how far it really moved (what a smooth
+        scroll has to show, not what was asked)."""
         if not self.count:
-            return
+            return 0.0
         lens = self.lengths(vw, vh)
         top = max(0.0, sum(lens) - self.main(vw, vh))
-        pos = self.offsets(lens)[self.page] + self.frac * lens[self.page] + delta
-        self._set_position(min(max(pos, 0.0), top), lens)
+        before = self.offsets(lens)[self.page] + self.frac * lens[self.page]
+        after = min(max(before + delta, 0.0), top)
+        self._set_position(after, lens)
+        return after - before
 
-    def jump(self, pages: int) -> None:
-        """To the start of the page `pages` further (or back)."""
+    def jump(self, pages: int, vw: int = 0, vh: int = 0) -> float:
+        """To the start of the page `pages` further (or back). With the window's size, returns how far that moved (pixels)."""
+        before = self.position(vw, vh) if vw and vh else 0.0
         self.page, self.frac = max(0, min(self.count - 1, self.page + pages)), 0.0
+        return self.position(vw, vh) - before if vw and vh else 0.0
 
     def go_to(self, page: int) -> None:
         self.page, self.frac = max(0, min(self.count - 1, page)), 0.0
@@ -105,15 +111,16 @@ class Strip:
         self.cross = min(room, max(-room, self.cross + delta))
 
     # --- what is on screen
-    def visible(self, vw: int, vh: int) -> list[tuple[int, float, float]]:
+    def visible(self, vw: int, vh: int, lag: float = 0.0) -> list[tuple[int, float, float]]:
         """(page, start, length) of the pages that touch the window; `start` is along the strip, relative to the window's start
-        (the top; or the left, or the right when `reverse`)."""
+        (the top; or the left, or the right when `reverse`). `lag`: how far the picture still trails behind the reading place
+        (pixels, signed), while a smooth scroll catches up."""
         if not self.count:
             return []
         lens = self.lengths(vw, vh)
         offs = self.offsets(lens)
-        pos = offs[self.page] + self.frac * lens[self.page]
-        pos = min(pos, max(0.0, offs[-1] + lens[-1] - self.main(vw, vh)))
+        pos = offs[self.page] + self.frac * lens[self.page] - lag
+        pos = min(max(pos, 0.0), max(0.0, offs[-1] + lens[-1] - self.main(vw, vh)))
         end = pos + self.main(vw, vh)
         first = max(0, bisect_right(offs, pos) - 1)
         out = []

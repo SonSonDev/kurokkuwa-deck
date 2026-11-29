@@ -71,11 +71,11 @@ class GroupScreenTests(unittest.TestCase):
     def test_a_divided_group_shows_section_headings_then_advanced_ones(self):
         sl = layer()
         enter(sl, "Comics")
-        self.assertEqual(labels(sl, "header"), ["Pages", "Strips", "Advanced · Pages", "Advanced · Strips"])
+        self.assertEqual(labels(sl, "header"), ["Pages", "Strips", "Motion", "Advanced · Pages", "Advanced · Strips"])
         entries = sl._entries()
         self.assertEqual(entries[0][0].kind, "header")                    # the screen opens on a heading,
         self.assertEqual(entries[sl._current()[0]][0].label, "Page layout")  # the cursor on the first setting
-        self.assertEqual(len(sl._selectable()), 9)
+        self.assertEqual(len(sl._selectable()), 12)
 
     def test_dependent_settings_share_a_section(self):
         sl = layer()
