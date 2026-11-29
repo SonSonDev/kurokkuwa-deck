@@ -25,6 +25,7 @@ STRIP_MAX_SIDE = 2048           # a strip page is never shown larger than the wi
 
 class ComicViewerLayer(ImageViewerLayer):
     context = "comic"
+    loader_workers = 1            # a book read over a network (EH) sets 2 or more: pages are fetched in parallel
 
     def __init__(self, book: CbzSource, settings: Callable[[str], object], progress: ReadingProgress | None,
                  put: Callable[[str, object], object] | None = None):
@@ -46,13 +47,13 @@ class ComicViewerLayer(ImageViewerLayer):
         if self.layout == "double":
             source = SpreadSource(self.book, self.cover, self.rtl)
             n = 2 * int(get("comics.preload")) + 1
-            return source, source.index_of_page(page), PageLoader(source, capacity=n)
+            return source, source.index_of_page(page), PageLoader(source, capacity=n, workers=self.loader_workers)
         if self.layout in ("scroll", "strip"):
             self.strip = Strip(self.book.count, vertical=self.layout == "scroll", reverse=self.rtl and self.layout == "strip")
             self.strip.go_to(page)
-            return self.book, page, PageLoader(self.book, max_side=STRIP_MAX_SIDE, capacity=STRIP_CAPACITY)
+            return self.book, page, PageLoader(self.book, max_side=STRIP_MAX_SIDE, capacity=STRIP_CAPACITY, workers=self.loader_workers)
         self.strip = None
-        return self.book, page, PageLoader(self.book, capacity=2 * int(get("comics.preload")) + 1)
+        return self.book, page, PageLoader(self.book, capacity=2 * int(get("comics.preload")) + 1, workers=self.loader_workers)
 
     @property
     def in_strip(self) -> bool:

@@ -157,6 +157,20 @@ class LayerTests(Tmp):
         self.addCleanup(layer.loader.stop)
         return layer
 
+    def test_a_book_read_over_a_network_can_ask_for_parallel_loading_in_every_layout(self):
+        from zettai_media.comic_viewer import ComicViewerLayer
+
+        class Online(ComicViewerLayer):
+            loader_workers = 2
+        values = {**self.SETTINGS}
+        layer = Online(c.CbzSource(self.cbz(pages=[f"{i:02d}.png" for i in range(1, 9)])), values.get, None, None)
+        self.addCleanup(layer.loader.stop)
+        for _ in range(4):                                                   # one page, two pages, both strips
+            self.assertEqual(len(layer.loader._threads), 2)
+            layer.handle("comic.layout")
+            self.addCleanup(layer.loader.stop)
+        self.assertEqual(len(self.layer().loader._threads), 1)               # the default stays one worker
+
     def test_go_to_page_in_every_layout(self):
         L = self.layer()
         self.assertTrue(L.go_to_page(5))
