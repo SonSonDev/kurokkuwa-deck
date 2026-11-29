@@ -1,5 +1,19 @@
 # Decisions (newest first)
 
+## 2026-11-29 — Four dedicated media apps (proposed, not started)
+- Choice (owner): Comics, Gallery, Player and Videos become apps of their own, each with an interface and a layout suited to
+  its medium and none opening the explorer. Build order **Comics, Gallery, Player, Videos**; apps and explorer talk as **two
+  processes** (the explorer gets a pick mode and a "show in explorer" mode, and lists the apps in "Open with"); media come from
+  **chosen folders with a light shared index** (SQLite).
+- Why a new package: the media code lives in `zettai_explorer`, and apps never import other apps, so it moves to a shared
+  `zettai_media` (core ← ui ← media ← apps) first, with no visible change.
+- This **supersedes** two earlier decisions below for the dedicated apps: "a built-in player as a viewer layer, not a separate
+  app" and "a comic is read by the existing picture viewer, no new app". The explorer keeps its quick viewers for previewing.
+- Status: only the proposal is written (`docs/MEDIA-APPS.md`: architecture, library, protocol, milestones A to G, open points
+  to review). No code has been moved. The review decides names, shared database, Enter behaviour in the explorer, first-scan
+  policy, background playback, subtitles and scope.
+- Revert: delete `docs/MEDIA-APPS.md` and this entry.
+
 ## 2026-11-29 — Comic layouts: two pages, vertical and horizontal strips
 - Choice: four layouts (`viewer.comic_layout`: single, double, scroll, strip), the reading direction applying to all of them, each changeable while reading (`L`, `D`, `C` in the new `comic` context, child of `viewer`) and saved as a setting so the next book opens the same way.
 - Two pages: `SpreadSource` glues the pair into one picture in the loader, so zoom, pan, preloading and the bars are the viewer's own. Pairing is by position (cover alone, or not), never by looking at the pictures; wide double-page images are not detected (`C` shifts the pairing by hand).
@@ -10,7 +24,7 @@
 - Revert: `git revert` the commit; `viewer.comic_layout` back to "single".
 
 ## 2026-11-29 — Comic books (CBZ, CBR, CB7) in the page viewer
-- Choice: a comic is a `PageSource` (`comics.CbzSource`) read by the existing picture viewer, so zoom, pan, preloading and the bars come for free; no new app. Pages are read from the archive into memory and decoded, never extracted to disk. CBZ is read with `zipfile`; CBR and CB7 go through the `7z` program (already used for 7z archives) because Python has no RAR reader.
+- Choice: a comic is a `PageSource` (`comics.CbzSource`) read by the existing picture viewer, so zoom, pan, preloading and the bars come for free; no new app. *(Superseded 2026-11-29 for the dedicated Comics app: see "Four dedicated media apps"; the viewer itself is reused.)* Pages are read from the archive into memory and decoded, never extracted to disk. CBZ is read with `zipfile`; CBR and CB7 go through the `7z` program (already used for 7z archives) because Python has no RAR reader.
 - Pages open fitted to the width and flow like a PDF (down the page, then the next one): the 5-inch landscape screen shows a portrait page too small otherwise. Page size, reading direction (manga) and resuming are settings (`viewer.comic_zoom`, `viewer.comic_direction`, `viewer.comic_resume`) because I cannot try them on the device.
 - Where each book was left is kept in `~/.config/zettai/reading-progress.json` (400 books, written at most every 10 s and on closing; a finished or changed book restarts at page 1).
 - Safety: a page over 80 MB (declared or really read) is refused, at most 5000 pages, encrypted archives are reported as empty; `ComicInfo.xml` is read with patterns, not an XML parser, so hostile entities are never expanded.
@@ -165,7 +179,7 @@
 - Bug found by the first app-level test: an item run while its menu was still the top layer sent its action back to the menu instead of the browser. The menu now hands its item to the app, which runs it after removing the layer.
 
 ## 2026-11-29 — Sounds and videos play inside the explorer
-- Choice: a built-in player as a viewer layer (`player_layer.py`), not a separate app. Enter on a sound or video opens it over the folder's audio and video files (the playlist); Space plays or pauses, Left/Right seek, Up/Down change the volume, N/P change file, I shows details, Esc closes. Setting `viewer.player` off hands files back to the system's application.
+- Choice: a built-in player as a viewer layer (`player_layer.py`), not a separate app. *(Superseded 2026-11-29 for the dedicated Player and Videos apps: see "Four dedicated media apps".)* Enter on a sound or video opens it over the folder's audio and video files (the playlist); Space plays or pauses, Left/Right seek, Up/Down change the volume, N/P change file, I shows details, Esc closes. Setting `viewer.player` off hands files back to the system's application.
 - How: `player_engine.py` (pure) runs two ffmpeg processes from the same start time, one writing raw RGB frames already scaled to the display size, one writing 16-bit stereo PCM; a reader thread each, bounded buffers. `player_audio.py` queues the sound on one `pygame.mixer` channel. The clock is the sound actually started (exact to 0.1 s); a file without sound uses the wall clock. A seek restarts both processes (stale data is dropped by a generation number); keys only move a target, applied after 0.25 s without a key, so a held key or the ball stays smooth.
 - Why: decoding ourselves keeps one interface (keys, ball, skins, French) and no extra window or program; ffmpeg and pygame are already dependencies; separate processes keep a damaged file from hanging the interface.
 - Limits (untested on the device: the developer's machine has no way to listen): sound/picture sync was checked by tests with a fake clock and a real ffmpeg, not by ear; software decoding of large videos on the CM4 may stutter, hence the settings *Video picture size* (480 to 1280 px wide) and *Video frame rate* (15, 24, 30); no hardware decoding yet; no resume position, no subtitles, no audio track choice.

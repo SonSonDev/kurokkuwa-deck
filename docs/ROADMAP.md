@@ -128,11 +128,15 @@ Images (Pillow): crop, rotate, resize, light and colour, filters, hide a zone, r
 5. **M6, M7** add the organisation and gallery layers, which depend on the viewers, the preview and the job runner.
 6. **M8, M9** are independent and can move earlier if a need arises.
 
+## 4b. Proposed, not scheduled: the media apps
+See `MEDIA-APPS.md` (milestones A to G: extract `zettai_media`, index and pick protocol, then Comics, Gallery, Player, Videos). It stays a proposal until the review.
+
 ## 5. Not planned
 Cloud sync, network protocols (FTP/SMB), OCR, PDF forms and search, Android-specific storage access, a private vault (set aside in the Android project too).
 
 ## 6. Open questions (answer when you have tried it)
 - Which default layout feels best (columns, list + preview, two lists)? It is a setting; the default can change.
 - Trackball: the five sensitivity levels and the speed boost were chosen blind (Settings → Trackball → Test).
-- ~~Should media playback be its own app (`zettai_player`) rather than a viewer inside the explorer?~~ Decided 2026-11-29: a viewer inside the explorer (`player_layer.py`); see `DECISIONS.md`.
+- ~~Should media playback be its own app (`zettai_player`) rather than a viewer inside the explorer?~~ Decided 2026-11-29 for a viewer inside the explorer, then **reversed the same day**: four dedicated apps (Comics, Gallery, Player, Videos), see the proposal below.
+- **Proposal to review**: `MEDIA-APPS.md` (shared `zettai_media` package, a light media index, explorer pick mode, milestones A to G). Nothing is started; the points to decide are in its section 8.
 - Language: French by default on this device once translated, or English with a selector?
