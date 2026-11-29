@@ -186,7 +186,8 @@ Status is updated in the commit that finishes each step.
 | B1b | Reading and playing progress stored in the index (`ProgressStore`, API unchanged), one-time import of the JSON files (left untouched), `App.data_dir` | done |
 | B2a | Scanner: background incremental walk, names and folders give title/series/number/album (`zettai_media.scanner`) | done |
 | B2b | Enrichment: comic page counts (zip directory), duration and tags of sounds and videos (ffprobe), trickled in the background (`zettai_media.enrich`) | done |
-| B3 | Pick protocol: `zettai-explorer --pick` / `--select`; "Open with" | next |
+| B3a | Pick protocol module `zettai_media.pick`: request, command line, result file, child state | done |
+| B3b | Explorer side: `--pick` (restricted actions, banner, confirm/cancel) and `--select PATH` | next |
 | C | **Comics** app (shelf, continue reading) and its launcher entry | |
 | D | **Gallery** app (wall, albums, slideshow), replaces the stopgap | |
 | E | **Player** app (library, now playing, queue, shuffle/repeat) | |
