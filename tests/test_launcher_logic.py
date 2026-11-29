@@ -152,13 +152,49 @@ class PadTests(TmpCase):
             self.assertEqual(prof["base"]["SELECT"], "KEY_F1")           # the shortcut help
             self.assertEqual(prof["base"]["START"], "KEY_PAUSE")         # play or pause
 
+    def test_a_file_saved_before_select_start_l_r_existed_gets_them_once_and_keeps_the_user_s_choices(self):
+        from zettai_launcher.pad import PAD_VERSION
+        old = {"profiles": {"launcher": {"layer": None, "base": {"A": "KEY_ENTER", "B": "KEY_ESC", "Y": "KEY_F9", "L": "KEY_PAGEUP"},
+                                         "layer_map": {}},
+                            "default": {"layer": "X", "base": {"A": "KEY_ENTER", "B": "KEY_ESC", "X": "KEY_LEFTCTRL+KEY_LEFTALT+KEY_H",
+                                                               "Y": "KEY_TAB"}, "layer_map": {"A": "KEY_LEFTCTRL+KEY_C"}},
+                            "app:Player": {"layer": None, "base": {"A": "KEY_SPACE"}, "layer_map": {}}}}
+        path = self.root / "pad.json"
+        path.write_text(json.dumps(old))                                         # no "version": the old format
+        store = PadStore(path)
+        launcher, default, player = (store.profiles[k]["base"] for k in ("launcher", "default", "app:Player"))
+        self.assertEqual((launcher["START"], launcher["SELECT"]), ("KEY_PAUSE", "KEY_F1"))
+        self.assertEqual(launcher["L"], "KEY_PAGEUP")                           # the user's own choice stays
+        self.assertEqual(launcher["Y"], "KEY_F9")
+        self.assertEqual((launcher["R"], default["L"], default["R"], default["START"]),
+                         ("KEY_LEFTALT+KEY_RIGHT", "KEY_LEFTALT+KEY_LEFT", "KEY_LEFTALT+KEY_RIGHT", "KEY_PAUSE"))
+        self.assertEqual(player["A"], "KEY_SPACE")                              # an app profile keeps what it had...
+        self.assertEqual(player["START"], "KEY_PAUSE")                          # ...and gains the new buttons
+        self.assertEqual(json.loads(path.read_text())["version"], PAD_VERSION)  # saved: it is done once
+
+    def test_a_button_the_user_cleared_after_the_migration_stays_cleared(self):
+        path = self.root / "pad.json"
+        path.write_text(json.dumps({"profiles": {"default": {"layer": None, "base": {"A": "KEY_ENTER"}, "layer_map": {}}}}))
+        store = PadStore(path)
+        self.assertEqual(store.profiles["default"]["base"]["START"], "KEY_PAUSE")
+        store.set_binding("default", "START", False, "")                        # the user unbinds Start on purpose
+        again = PadStore(path)
+        self.assertNotIn("START", again.profiles["default"]["base"])             # not put back: the file is up to date now
+
+    def test_a_fresh_install_and_a_current_file_are_not_touched(self):
+        path = self.root / "pad.json"
+        store = PadStore(path)                                                    # no file: the defaults
+        self.assertEqual(store.profiles, DEFAULT_PAD)
+        self.assertFalse(path.exists())                                          # nothing written until something is edited
+
     def test_defaults_and_files(self):
         store = PadStore(self.root / "pad.json")
         self.assertEqual(store.profiles, DEFAULT_PAD)
         self.assertFalse(store.problems)
         (self.root / "pad.json").write_text(json.dumps({"profiles": {"app:X": {"layer": "Z", "base": {"A": "KEY_A", "B": "bad", "Q": "KEY_Q"}}}}))
         store = PadStore(self.root / "pad.json")
-        self.assertEqual(store.profiles["app:X"], {"layer": None, "base": {"A": "KEY_A"}, "layer_map": {}})
+        new = {b: DEFAULT_PAD["default"]["base"][b] for b in ("L", "R", "SELECT", "START")}      # a file with no version gets these
+        self.assertEqual(store.profiles["app:X"], {"layer": None, "base": {"A": "KEY_A", **new}, "layer_map": {}})
         (self.root / "pad.json").write_text("{")
         self.assertEqual(len(PadStore(self.root / "pad.json").problems), 1)
 

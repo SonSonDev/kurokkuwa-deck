@@ -27,6 +27,8 @@ DEFAULT_PAD = {
                          "SELECT": "KEY_F1", "START": "KEY_PAUSE"},
                 "layer_map": {"A": "KEY_LEFTCTRL+KEY_C", "Y": "KEY_LEFTCTRL+KEY_V"}},
 }
+PAD_VERSION = 2   # 2: L, R, Select and Start exist; a file written before has no binding for them (see `_migrate`)
+NEW_IN_V2 = ("L", "R", "SELECT", "START")
 KEY_LABELS = {"LEFTCTRL": "Ctrl", "RIGHTCTRL": "Ctrl", "LEFTALT": "Alt", "RIGHTALT": "AltGr", "LEFTSHIFT": "Shift",
               "RIGHTSHIFT": "Shift", "LEFTMETA": "Super", "ENTER": "Enter", "ESC": "Esc", "LEFT": "←", "RIGHT": "→",
               "UP": "↑", "DOWN": "↓", "PAGEUP": "Page ↑", "PAGEDOWN": "Page ↓", "SPACE": "Space", "BACKSPACE": "Backspace",
@@ -96,9 +98,34 @@ class PadStore:
             if isinstance(prof, dict):
                 self.profiles[name] = {"layer": prof.get("layer") if prof.get("layer") in BUTTONS else None,
                                        "base": clean(prof.get("base")), "layer_map": clean(prof.get("layer_map"))}
+        if self._version() < PAD_VERSION:
+            self._migrate()
+
+    def _version(self) -> int:
+        try:
+            raw = read_json(self.path)
+        except (OSError, ValueError):
+            return PAD_VERSION
+        if not isinstance(raw, dict):
+            return PAD_VERSION                                  # no file (a new install) or not ours: nothing to migrate
+        v = raw.get("version", 1)
+        return v if isinstance(v, int) else 1
+
+    def _migrate(self) -> None:
+        """A file written before L, R, Select and Start had roles replaces the whole default profile, so those buttons would
+        do nothing for ever. Give each saved profile the default binding of the buttons it never had; what the user set stays."""
+        for name, prof in self.profiles.items():
+            defaults = DEFAULT_PAD["launcher" if name == "launcher" else "default"]["base"]
+            for button in NEW_IN_V2:
+                if button in defaults and button not in prof["base"]:
+                    prof["base"][button] = defaults[button]
+        try:
+            self.save()                                         # written with the new version: done once
+        except OSError:
+            pass
 
     def save(self) -> None:
-        write_json(self.path, {"profiles": self.profiles})
+        write_json(self.path, {"version": PAD_VERSION, "profiles": self.profiles})
 
     def profile_for(self, ctx: str) -> dict:
         """Profile used for a context: 'launcher', 'app:<Name>' (falls back to 'default')."""
