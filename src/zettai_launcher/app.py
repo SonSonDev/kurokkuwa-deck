@@ -161,8 +161,14 @@ class LauncherApp:
             self.quit("window closed by the compositor (pygame.QUIT: Alt+F4, or the display went away)")
         elif ev.type == pygame.WINDOWFOCUSLOST:
             self.focused = False
+            if self.pad_ctx == "launcher":   # at once, not at the next poll: the launcher's L/R keys must not reach the app in front
+                self.pad_ctx = "default"
+                self._pad_apply()
         elif ev.type == pygame.WINDOWFOCUSGAINED:
             self.focused, self.dirty = True, True
+            if self.pad_ctx != "launcher":
+                self.pad_ctx = "launcher"
+                self._pad_apply()
         elif ev.type in (pygame.VIDEORESIZE, pygame.WINDOWRESIZED, pygame.WINDOWSIZECHANGED):
             self._apply_appearance()
         elif ev.type == pygame.TEXTINPUT:

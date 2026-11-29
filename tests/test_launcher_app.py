@@ -235,6 +235,15 @@ class LauncherAppTests(unittest.TestCase):
         self.assertEqual((self.app.pad_ctx, self.paths.pad_mode.read_text()), ("launcher", "keys"))
         self.assertEqual(json.loads(self.paths.pad_map.read_text()), self.app.pad_store.profiles["launcher"])
 
+    def test_the_launchers_buttons_stop_at_once_when_it_loses_the_focus(self):
+        self.app.poll()
+        self.assertEqual(self.app.pad_ctx, "launcher")
+        self.app.handle_event(pygame.event.Event(pygame.WINDOWFOCUSLOST))
+        self.assertEqual(self.app.pad_ctx, "default")                  # no waiting for the next poll
+        self.assertEqual(json.loads(self.paths.pad_map.read_text()), self.app.pad_store.profiles["default"])
+        self.app.handle_event(pygame.event.Event(pygame.WINDOWFOCUSGAINED))
+        self.assertEqual(json.loads(self.paths.pad_map.read_text()), self.app.pad_store.profiles["launcher"])
+
     def test_go_home_closes_everything(self):
         self.press("tab", "m")
         self.app.go_home()
