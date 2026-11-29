@@ -10,8 +10,8 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_layouts import LayoutCase
-from zettai_explorer.gallery_layer import GalleryLayer
-from zettai_explorer.image_viewer import ImageViewerLayer
+from zettai_media.gallery_layer import GalleryLayer
+from zettai_media.image_viewer import ImageViewerLayer
 from zettai_ui.skin import skin_class, skin_keys
 
 

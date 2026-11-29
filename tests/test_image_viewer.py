@@ -9,7 +9,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_layouts import LayoutCase
-from zettai_explorer.image_viewer import ImageViewerLayer
+from zettai_media.image_viewer import ImageViewerLayer
 from zettai_ui.painter import Painter
 from zettai_ui.skin import make_skin, skin_class, skin_keys
 from zettai_ui.metrics import make_metrics

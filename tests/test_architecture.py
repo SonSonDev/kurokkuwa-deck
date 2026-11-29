@@ -18,7 +18,7 @@ PURE_APP_MODULES = {"browser.py", "listing.py", "settings.py", "actions.py", "fi
 PURE_LAUNCHER_MODULES = {"desktop.py", "state.py", "home.py", "pad.py", "pad_editor.py", "running.py", "windows.py",
                          "actions.py", "paths.py"}
 PURE_SILENTFILL_MODULES = {"client.py", "connection.py", "state.py", "rows.py", "system.py", "worker.py", "actions.py", "localfiles.py", "transfer.py"}
-PURE_MEDIA_MODULES = {"filekinds.py", "viewing.py", "thumbs.py", "comics.py", "comic_strip.py"}   # grows as the pure media modules move into zettai_media
+PURE_MEDIA_MODULES = {"filekinds.py", "viewing.py", "thumbs.py", "comics.py", "comic_strip.py", "gallery.py"}   # grows as the pure media modules move into zettai_media
 PURE_UI_MODULES = {"metrics.py", "views.py"}  # no Pygame either, apps' pure logic imports them
 
 
@@ -69,7 +69,8 @@ class ArchitectureTests(unittest.TestCase):
 
     def test_screens_do_not_draw_primitives_themselves(self):
         """Drawing belongs to skins: the explorer's screen code must not call pygame.draw or load fonts."""
-        for path in [*(SRC / "zettai_explorer").rglob("*.py"), *(SRC / "zettai_launcher").rglob("*.py"), *(SRC / "zettai_silentfill").rglob("*.py")]:
+        for path in [*(SRC / "zettai_explorer").rglob("*.py"), *(SRC / "zettai_media").rglob("*.py"), *(SRC / "zettai_launcher").rglob("*.py"),
+                     *(SRC / "zettai_silentfill").rglob("*.py")]:
             text = path.read_text(encoding="utf-8")
             self.assertNotIn("pygame.draw", text, path.name)
             self.assertNotIn("font.Font", text, path.name)

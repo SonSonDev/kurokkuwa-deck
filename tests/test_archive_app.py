@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from PIL import Image
 
 from test_layouts import LayoutCase
-from zettai_explorer.image_viewer import ImageViewerLayer
+from zettai_media.image_viewer import ImageViewerLayer
 from zettai_explorer.text_viewer import TextViewerLayer
 
 

@@ -5,10 +5,10 @@ from pathlib import Path
 
 from zettai_media.filekinds import kind_of
 from . import media_preview
-from .comic_viewer import ComicViewerLayer
+from zettai_media.comic_viewer import ComicViewerLayer
 from zettai_media.comics import CbzSource, ReadingProgress
 from .playback_progress import PlaybackProgress
-from .image_viewer import ImageViewerLayer
+from zettai_media.image_viewer import ImageViewerLayer
 from .player_layer import PlayerLayer
 from .text_viewer import TextViewerLayer
 from zettai_media.viewing import FolderSource, PdfSource, pictures_of

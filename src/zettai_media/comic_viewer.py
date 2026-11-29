@@ -12,10 +12,10 @@ import pygame
 from zettai_core.i18n import tr
 from zettai_ui.painter import Painter
 
-from zettai_media.comic_strip import Strip
-from zettai_media.comics import CbzSource, ReadingProgress, SpreadSource
+from .comic_strip import Strip
+from .comics import CbzSource, ReadingProgress, SpreadSource
 from .image_viewer import ZOOM_STEP, ImageViewerLayer
-from zettai_media.viewing import Loaded, PageLoader
+from .viewing import Loaded, PageLoader
 
 LAYOUTS = ("single", "double", "scroll", "strip")
 STRIP_CAPACITY = 8              # pages kept decoded in a strip

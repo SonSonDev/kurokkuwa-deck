@@ -19,7 +19,7 @@ from .archives import archive_kind
 from . import videoedit
 from .video_editor import VideoEditorLayer, VideoServices
 from .image_editor import EditorServices, ImageEditorLayer
-from .gallery_layer import GalleryLayer, GalleryServices
+from zettai_media.gallery_layer import GalleryLayer, GalleryServices
 from .trash_screen import trash_layer
 from .text_editor import TextEditorLayer, can_edit
 from .viewers import viewer_for

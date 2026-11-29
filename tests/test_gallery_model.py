@@ -1,7 +1,7 @@
 import time
 import unittest
 
-from zettai_explorer import gallery as g
+from zettai_media import gallery as g
 
 
 def item(name, day, folder="/p", hour=12):

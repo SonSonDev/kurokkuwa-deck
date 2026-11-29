@@ -38,7 +38,7 @@ from .explorer_view import ParentColumn, PaneGeometry, compute_panes, draw_explo
 from . import archive_actions, navigation, organisation
 from .library import Library, LibraryTooNew
 from .archive_actions import ArchiveController
-from .gallery_layer import GalleryServices
+from zettai_media.gallery_layer import GalleryServices
 from .image_editor import EditorServices
 from .video_editor import VideoServices
 from .navigation import NavController

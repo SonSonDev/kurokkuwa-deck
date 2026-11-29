@@ -140,7 +140,7 @@ class LayerTests(Tmp):
                 "pictures.zoom": "fit", "pictures.enlarge": True, "comics.step": 20, "comics.step_base": "window", "comics.screen": 90}
 
     def layer(self, saved=None, **over):
-        from zettai_explorer.comic_viewer import ComicViewerLayer
+        from zettai_media.comic_viewer import ComicViewerLayer
         values = {**self.SETTINGS, **over}
         self.saved = {}
         prog = c.ReadingProgress(self.r / "p.json")

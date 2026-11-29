@@ -1,11 +1,37 @@
 {
+ "? shortcuts": "? raccourcis",
+ "Copy to": "Copier vers",
+ "Destination folder for {n} picture": {
+  "one": "Dossier de destination pour {n} image",
+  "other": "Dossier de destination pour {n} images"
+ },
  "Dimensions": "Dimensions",
+ "Enter opens · Space selects · G groups · +/- size · F5 copies · F6 moves · Esc closes": "Entrée ouvre · Espace sélectionne · G regroupe · +/- taille · F5 copie · F6 déplace · Échap ferme",
  "Format": "Format",
  "Frames": "Images",
+ "Loading…": "Chargement…",
+ "Looking for pictures…": "Recherche d’images…",
+ "Move to": "Déplacer vers",
+ "No pictures found": "Aucune image trouvée",
  "Number": "Numéro",
  "Page": "Page",
  "Series": "Série",
+ "Tab completes, Enter confirms": "Tab complète, Entrée confirme",
+ "This file cannot be shown": "Ce fichier ne peut pas être affiché",
+ "This folder does not exist": "Ce dossier n’existe pas",
  "Title": "Titre",
  "Writer": "Scénariste",
- "Year": "Année"
+ "Year": "Année",
+ "by day": "par jour",
+ "by folder": "par dossier",
+ "by month": "par mois",
+ "limit reached": "limite atteinte",
+ "loading {done} / {total}": "chargement {done} / {total}",
+ "no sections": "sans sections",
+ "searching…": "recherche…",
+ "{n} picture": {
+  "one": "{n} image",
+  "other": "{n} images"
+ },
+ "{n} selected": "{n} sélectionné(s)"
 }
