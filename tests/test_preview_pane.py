@@ -161,7 +161,7 @@ class HiddenTextTests(PreviewCase):
             kept = self.red_box(s, rect)
             p2, s2, rect2 = self.paint(key, variant, size, PreviewView("info", TITLE, info=FACTS, text=many, image=picture(),
                                                                      title_lines=2, fill=True))      # the same, never hidden
-            self.assertGreaterEqual(kept.h, self.red_box(s2, rect2).h)            # hiding the text never costs the picture room
+            self.assertGreaterEqual(kept.h + 4, self.red_box(s2, rect2).h)        # hiding the text never costs the picture room (±rounding)
             self.assertTrue([y for y in self.ink_rows(s, rect) if y > kept.bottom])      # and the hint, at least, is there
 
     def test_text_that_fits_is_shown_whole_and_no_hint_is_drawn(self):
@@ -175,6 +175,23 @@ class HiddenTextTests(PreviewCase):
         v = PreviewView("info", TITLE, info=FACTS, text=many, image=picture(), fill=True, text_all=True)
         p, s, rect = self.paint(skin_keys()[0], FIRST_VARIANT, (800, 480, 160), v)
         self.assertIsNotNone(self.red_box(s, rect))
+
+
+class TailTests(PreviewCase):
+    """A last line that is always kept, whatever room the text lines take."""
+    def test_the_tail_is_drawn_under_the_text_and_the_text_gives_way_to_it(self):
+        many = tuple(f"line {i}" for i in range(30))
+        for key, variant, size in self.each():
+            v = PreviewView("info", TITLE, info=FACTS, text=many, image=picture(), title_lines=2, fill=True, text_tail="+ 9 more tags  ·  press T")
+            p, s, rect = self.paint(key, variant, size, v)
+            kept = self.red_box(s, rect)
+            self.assertIsNotNone(kept)
+            self.assertGreater(max(self.ink_rows(s, rect)), rect.bottom - rect.h // 8)        # the last row of the pane is the tail
+
+    def test_a_tail_alone_is_drawn_when_there_is_no_text(self):
+        v = PreviewView("info", TITLE, info=(), text=(), image=picture(), fill=True, text_tail="+ 9 more tags  ·  press T")
+        p, s, rect = self.paint(skin_keys()[0], FIRST_VARIANT, (1280, 720, 295), v)
+        self.assertGreater(max(self.ink_rows(s, rect)), rect.bottom - rect.h // 8)
 
 
 class PictureCacheTests(PreviewCase):

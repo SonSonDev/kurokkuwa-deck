@@ -287,25 +287,34 @@ class Skin:
                 p.text(v.text_hint, "small", pal.dim, (inner.x, y), max_w=inner.w)
                 y += line_h
             return y
+        tail = 1 if v.text_tail else 0
         for line in lines:
-            if y + line_h > bottom:
+            if y + line_h * (1 + tail) > bottom:
                 break
             p.text(line, "cell", pal.text, (inner.x, y), max_w=inner.w)
+            y += line_h
+        if v.text_tail and y + line_h <= bottom:
+            p.text(v.text_tail, "small", pal.dim, (inner.x, y), max_w=inner.w)
             y += line_h
         return y
 
     def _preview_filled(self, p: "Painter", inner: pygame.Rect, y: int, v: PreviewView) -> None:
         """Title on top; facts and text packed against the bottom of the pane; the picture takes all the room between (its
-        aspect kept). When the pane is short, lines are dropped (text first) so the picture keeps almost half of the height."""
+        aspect kept). When the pane is short, lines are dropped (text first) so the picture keeps two fifths of the height."""
         pal, m = self.palette, p.m
         line_h = p.line_h("cell") + m.px(2)
         gap = m.px(6)
-        room_lines = max(0, (inner.bottom - y - max(m.px(40), inner.h * 45 // 100)) // line_h)
+        room_lines = max(0, (inner.bottom - y - max(m.px(40), inner.h * 40 // 100)) // line_h)
         facts = list(v.info)[:room_lines]
         every = self._preview_text_lines(p, inner, v)
         allowed = max(0, room_lines - len(facts) - (1 if v.info else 0))
-        hidden = v.text_all and (len(every) > allowed or (not every and bool(v.text_hint)))
-        text = ([v.text_hint] if v.text_hint and allowed >= 1 else []) if hidden else every[:allowed]
+        tail = [v.text_tail] if v.text_tail and allowed >= 1 else []
+        hidden = v.text_all and (len(every) > allowed - len(tail) or (not every and bool(v.text_hint)))
+        text = ([v.text_hint] if v.text_hint and allowed >= 1 else []) if hidden else every[:allowed - len(tail)]
+        quiet = len(text) if hidden else 0                      # how many leading lines are drawn as a hint (dim, small)
+        if not hidden and text and len(every) > len(text):         # cut short: the last visible line says so
+            text[-1] = text[-1].rstrip(" ,.·") + " …"
+        text = text + ([] if hidden else tail)
         block_h = (len(facts) + len(text)) * line_h + (m.px(4) if facts and text else 0)
         top = inner.bottom - block_h
         room = pygame.Rect(inner.x, y, inner.w, max(1, top - y - (gap if block_h else 0)))
@@ -316,8 +325,8 @@ class Skin:
         yy = self._preview_facts(p, inner, top, inner.bottom, facts)
         if facts and text:
             yy += m.px(4)
-        for line in text:
-            if hidden:
+        for i, line in enumerate(text):
+            if i < quiet or (tail and i == len(text) - 1):
                 p.text(line, "small", pal.dim, (inner.x, yy), max_w=inner.w)
             else:
                 p.text(line, "cell", pal.text, (inner.x, yy), max_w=inner.w)

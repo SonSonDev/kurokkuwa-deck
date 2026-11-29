@@ -151,5 +151,6 @@ class PreviewView:
     text_lines: int = 1             # each line of `text` may use this many lines (tags, a description)
     subtitle_lines: int = 1         # the subtitle may use this many lines
     text_all: bool = False          # `text` is shown whole or not at all (when it does not fit, `text_hint` stands in)
+    text_tail: str = ""             # a last line under `text`, always kept ("+ 12 more tags · press T")
     text_hint: str = ""             # a short line shown instead of `text` when it is hidden ("12 tags · press T")
     fill: bool = False              # the picture takes the free room; facts and text sit at the bottom of the pane
