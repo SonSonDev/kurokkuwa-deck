@@ -194,9 +194,9 @@ class PadEditorTests(TmpCase):
     def test_rows_follow_the_layer(self):
         labels = [r.label for r in self.ed.rows()]
         self.assertEqual(labels[:3], ["Profile", "Layer button", "A"])
-        self.assertIn("Y + A", labels)
+        self.assertIn("X + A", labels)
         self.ed.scope = "launcher"
-        self.assertNotIn("Y + A", [r.label for r in self.ed.rows()])  # the launcher profile has no layer
+        self.assertNotIn("X + A", [r.label for r in self.ed.rows()])  # the launcher profile has no layer
         self.assertEqual(self.ed.rows()[-1].label, "Restore the defaults")
         self.ed.scope = "app:Foo"
         self.assertEqual(self.ed.rows()[-1].label, "Delete this app's profile")
@@ -242,7 +242,7 @@ class PadEditorTests(TmpCase):
         self.assertTrue(self.ed.wants_raw_keys)
 
     def test_lone_modifier_is_accepted(self):
-        self.goto("Y + A")
+        self.goto("X + A")
         self.ed.activate()
         self.ed.pick = 1
         self.ed.activate()
