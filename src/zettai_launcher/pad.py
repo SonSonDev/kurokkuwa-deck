@@ -17,10 +17,10 @@ BUTTONS = ["A", "B", "X", "Y", "L", "R"]  # L/R are the mouse buttons: their cli
 BINDING_RE = re.compile(r"^KEY_[A-Z0-9_]+(\+KEY_[A-Z0-9_]+)*$")
 DEFAULT_PAD = {
     "launcher": {"layer": None, "layer_map": {},
-                 "base": {"A": "KEY_ENTER", "B": "KEY_LEFTCTRL+KEY_O", "X": "KEY_TAB", "Y": "KEY_LEFTCTRL+KEY_C",
+                 "base": {"A": "KEY_ENTER", "B": "KEY_ESC", "X": "KEY_TAB", "Y": "KEY_LEFTCTRL+KEY_O",
                           "L": "KEY_LEFTALT+KEY_LEFT", "R": "KEY_LEFTALT+KEY_RIGHT"}},
-    "default": {"layer": "Y", "base": {"A": "KEY_ENTER", "B": "KEY_ESC", "X": "KEY_TAB"},
-                "layer_map": {"A": "KEY_LEFTCTRL+KEY_C", "X": "KEY_LEFTCTRL+KEY_V", "B": "KEY_LEFTCTRL+KEY_O"}},
+    "default": {"layer": "Y", "base": {"A": "KEY_ENTER", "B": "KEY_ESC", "X": "KEY_TAB", "Y": "KEY_LEFTCTRL+KEY_O"},
+                "layer_map": {"A": "KEY_LEFTCTRL+KEY_C", "X": "KEY_LEFTCTRL+KEY_V"}},
 }
 KEY_LABELS = {"LEFTCTRL": "Ctrl", "RIGHTCTRL": "Ctrl", "LEFTALT": "Alt", "RIGHTALT": "AltGr", "LEFTSHIFT": "Shift",
               "RIGHTSHIFT": "Shift", "LEFTMETA": "Super", "ENTER": "Enter", "ESC": "Esc", "LEFT": "←", "RIGHT": "→",
