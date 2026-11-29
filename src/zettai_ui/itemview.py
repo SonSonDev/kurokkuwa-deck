@@ -5,6 +5,7 @@ from collections.abc import Sequence
 
 import pygame
 
+from . import flags
 from .metrics import Metrics, Viewport
 from .painter import Painter
 from .skin import Skin
@@ -26,6 +27,41 @@ def viewport_for(skin: Skin, m: Metrics, view: str) -> Viewport:
     return Viewport(rows=max(1, lay.body.h // lay.row_h), columns=1)
 
 
+NO_FLAG = "-"              # `RowView.flag`: keep the room, draw nothing
+FLAG_SHARE = 0.56          # a flag is this share of the row's height tall, and 1.5 times as wide
+FLAG_GAP_U = 8             # units of space on each side of it
+
+
+def flag_rect(p: Painter, rect: pygame.Rect) -> pygame.Rect:
+    """Where the flag of a row goes: at its right end, centred, inside the strip the row gives up for it."""
+    h = max(6, round(rect.h * FLAG_SHARE))
+    w = round(h * 1.5)
+    return pygame.Rect(rect.right - p.m.px(FLAG_GAP_U) - w, rect.centery - h // 2, w, h)
+
+
+def paint_row(p: Painter, rect: pygame.Rect, v: RowView, cols: Columns) -> None:
+    """The skin paints the row; a flag, when the row has one, goes at its end. The skin lays its row out in what is left, then
+    its background and hairline are carried on under the flag (read back from the row itself, so every skin, including the
+    ones declared in JSON, looks right without knowing about flags)."""
+    skin = p.skin
+    if not v.flag:
+        skin.paint_row(p, rect, v, cols)
+        return
+    f = flag_rect(p, rect)
+    strip = rect.right - f.x + p.m.px(FLAG_GAP_U)
+    narrow = pygame.Rect(rect.x, rect.y, rect.w - strip, rect.h)
+    skin.paint_row(p, narrow, v, cols)
+    surface = p.surface
+    last = narrow.right - 1
+    if rect.right > narrow.right and 0 <= last < surface.get_width() and 0 <= rect.y < surface.get_height():
+        background = surface.get_at((last, narrow.y))
+        hairline = surface.get_at((last, min(narrow.bottom - 1, surface.get_height() - 1)))
+        surface.fill(background, (narrow.right, rect.y, rect.right - narrow.right, rect.h - 1))
+        surface.fill(hairline, (narrow.right, rect.bottom - 1, rect.right - narrow.right, 1))
+    if v.flag != NO_FLAG:
+        surface.blit(flags.flag_surface(v.flag, f.w, f.h) or flags.badge_surface(v.flag, f.w, f.h), f.topleft)
+
+
 def draw_items(p: Painter, rows: Sequence[RowView], vp: Viewport, view: str, top: int, total_items: int) -> None:
     """`rows` are the visible items only, in order, starting at row `top` (grid: `top` counts grid rows)."""
     skin = p.skin
@@ -39,7 +75,7 @@ def draw_items(p: Painter, rows: Sequence[RowView], vp: Viewport, view: str, top
     else:
         cols = columns_for(p.m)
         for i, v in enumerate(rows):
-            skin.paint_row(p, pygame.Rect(body.x, body.y + i * lay.row_h, body.w, lay.row_h), v, cols)
+            paint_row(p, pygame.Rect(body.x, body.y + i * lay.row_h, body.w, lay.row_h), v, cols)
         total_rows = total_items
     skin.paint_scrollbar(p, body, top, vp.rows, total_rows)
 
@@ -89,6 +125,6 @@ def draw_pane_items(p: Painter, rect: pygame.Rect, rows: Sequence[RowView], vp: 
         total_rows = -(-total_items // max(1, vp.columns))
     else:
         for i, v in enumerate(rows):
-            skin.paint_row(p, pygame.Rect(area.x, area.y + i * row_h, area.w, row_h), v, cols)
+            paint_row(p, pygame.Rect(area.x, area.y + i * row_h, area.w, row_h), v, cols)
         total_rows = total_items
     skin.paint_scrollbar(p, area, top, vp.rows, total_rows)

@@ -44,6 +44,8 @@ class RowView:
     focused: bool = False
     selected: bool = False
     cut: bool = False         # waiting in the clipboard to be moved: shown dimmed
+    flag: str = ""            # a country code ("jp") drawn as a small flag at the end of the row; a code with no flag ("he"): a label;
+                              # "-": nothing drawn but the room kept, so the columns of a list stay aligned when only some rows have one
 
 
 @dataclass(frozen=True)

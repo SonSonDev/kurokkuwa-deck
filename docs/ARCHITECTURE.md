@@ -24,6 +24,7 @@ src/
     skins/                one file per look: silkscreen, phosphor, swiss; custom.py = skins declared in JSON
     painter.py fonts.py   drawing primitives in units; font loading with fallbacks (bundled fonts in fonts/), CJK characters drawn and measured with a system font (`runs`, `text_width`, `render_text`)
     panes.py              pane layouts (single, preview, columns, two lists) and how widths are shared (pure)
+    flags.py              small national flags drawn by the program (no flag characters in the fonts) and a neutral label for the rest, cached; `RowView.flag` shows one at the end of a list row
     itemview.py homeview.py   lay out and draw a list/grid of RowViews, or the home grid of AppViews, through the skin
     icons.py              application icons from the system themes
     dialogs.py            text input and choice dialogs (compact frame)
