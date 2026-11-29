@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from zettai_explorer import comics as c
+from zettai_media import comics as c
 
 
 def png(color=(200, 30, 30), size=(60, 90)) -> bytes:

@@ -6,7 +6,7 @@ from pathlib import Path
 from zettai_media.filekinds import kind_of
 from . import media_preview
 from .comic_viewer import ComicViewerLayer
-from .comics import CbzSource, ReadingProgress
+from zettai_media.comics import CbzSource, ReadingProgress
 from .playback_progress import PlaybackProgress
 from .image_viewer import ImageViewerLayer
 from .player_layer import PlayerLayer

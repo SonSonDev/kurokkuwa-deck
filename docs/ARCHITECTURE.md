@@ -14,6 +14,7 @@ src/
     textfield.py          single-line editing state (selection, word moves)
     trackball.py          raw ball movement -> steps (dead zone, speed boost, axis lock…), pure
     paths.py jsonstore.py config folders; atomic JSON files
+    sorting.py            natural_key: names sorted with numbers compared as numbers
     formatting.py status.py   sizes and dates (units and names from the catalogs); clock and battery text (charge from `batt --json`, gauge as fallback)
     i18n.py               tr / trn / tr_var / N_, language choice, catalogs (src/<package>/locales/<lang>.json)
   zettai_ui/              Pygame toolkit shared by every app
@@ -38,6 +39,7 @@ src/
     app.py                        window, loop, signals (USR1), polling every 0.5 s, routing chord -> action -> layer or grid
   zettai_media/           what the media apps share (modules move in step by step, docs/MEDIA-APPS.md section 8)
     filekinds.py viewing.py thumbs.py   file kinds by extension, page sources and loader, thumbnail cache and worker   (pure)
+    comics.py comic_strip.py   CBZ/CBR/CB7 books (page list, spreads, reading progress), strips for vertical/horizontal reading   (pure)
   zettai_explorer/        the file explorer
     actions.py            explorer actions and contexts, on top of the common ones
     listing.py browser.py settings.py        pure logic and state

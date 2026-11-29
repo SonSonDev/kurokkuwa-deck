@@ -18,7 +18,7 @@ from zettai_core.i18n import N_, tr, tr_var, trn
 
 from . import media_preview
 from zettai_media.filekinds import kind_of
-from .listing import natural_key
+from zettai_core.sorting import natural_key
 
 TEXT_KINDS = {"text", "markdown", "html"}
 _KIND_NAMES = {"image": N_("Picture"), "video": N_("Video"), "audio": N_("Audio"), "pdf": N_("PDF document"), "comic": N_("Comic book"),
@@ -150,7 +150,7 @@ def _comic(path: Path, st: os.stat_result, sub: str, limits: PreviewLimits) -> P
     """A comic book: its first page (the cover) and the facts of the book."""
     from PIL import Image
 
-    from .comics import CbzSource
+    from zettai_media.comics import CbzSource
     src = CbzSource(path)
     if not src.count:
         info = [(tr("Type"), tr_var(_KIND_NAMES["comic"])), (tr("Size"), format_size(st.st_size))]

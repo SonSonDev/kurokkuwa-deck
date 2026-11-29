@@ -12,8 +12,8 @@ import pygame
 from zettai_core.i18n import tr
 from zettai_ui.painter import Painter
 
-from .comic_strip import Strip
-from .comics import CbzSource, ReadingProgress, SpreadSource
+from zettai_media.comic_strip import Strip
+from zettai_media.comics import CbzSource, ReadingProgress, SpreadSource
 from .image_viewer import ZOOM_STEP, ImageViewerLayer
 from zettai_media.viewing import Loaded, PageLoader
 

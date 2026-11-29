@@ -18,7 +18,7 @@ PURE_APP_MODULES = {"browser.py", "listing.py", "settings.py", "actions.py", "fi
 PURE_LAUNCHER_MODULES = {"desktop.py", "state.py", "home.py", "pad.py", "pad_editor.py", "running.py", "windows.py",
                          "actions.py", "paths.py"}
 PURE_SILENTFILL_MODULES = {"client.py", "connection.py", "state.py", "rows.py", "system.py", "worker.py", "actions.py", "localfiles.py", "transfer.py"}
-PURE_MEDIA_MODULES = {"filekinds.py", "viewing.py", "thumbs.py"}   # grows as the pure media modules move into zettai_media
+PURE_MEDIA_MODULES = {"filekinds.py", "viewing.py", "thumbs.py", "comics.py", "comic_strip.py"}   # grows as the pure media modules move into zettai_media
 PURE_UI_MODULES = {"metrics.py", "views.py"}  # no Pygame either, apps' pure logic imports them
 
 

@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 import os
-import re
 from dataclasses import dataclass
 from enum import Enum
 
+from zettai_core.sorting import natural_key
 from zettai_media.filekinds import kind_of
 
 
@@ -47,14 +47,6 @@ class ListingError:
     detail: str = ""
 
 
-_DIGITS = re.compile(r"(\d+)").split  # compiled once: this runs for every entry of every sort
-
-
-def natural_key(name: str) -> list:
-    """Case-insensitive, digits compared as numbers: 'img2' < 'img10'."""
-    parts = _DIGITS(name.casefold())
-    parts[1::2] = [int(t) for t in parts[1::2]]  # split() puts the digit runs at the odd positions
-    return parts
 
 
 def _entry(de: os.DirEntry) -> Entry:

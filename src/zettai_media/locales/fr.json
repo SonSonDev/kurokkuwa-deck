@@ -2,5 +2,10 @@
  "Dimensions": "Dimensions",
  "Format": "Format",
  "Frames": "Images",
- "Page": "Page"
+ "Number": "Numéro",
+ "Page": "Page",
+ "Series": "Série",
+ "Title": "Titre",
+ "Writer": "Scénariste",
+ "Year": "Année"
 }
