@@ -6,9 +6,11 @@ Keys the launcher's labwc already uses (`keymap.RESERVED_CHORDS`) must not be us
 """
 from zettai_core.actions import Action, Context, action as _a
 from zettai_core.common_actions import COMMON_ACTIONS, COMMON_CONTEXTS
+from zettai_media.actions import MEDIA_ACTIONS, MEDIA_CONTEXTS
 
 CONTEXTS: dict[str, Context] = {
     **COMMON_CONTEXTS,
+    **MEDIA_CONTEXTS,
     "browser": Context("list", "Files and folders"),
     "viewer": Context("global", "Viewer"),
     "comic": Context("viewer", "Comic book"),
@@ -151,4 +153,4 @@ EXPLORER_ACTIONS: tuple[Action, ...] = (
     _a("reader.edit", "Edit this file", "reader", "e"),
 )
 
-ACTIONS: tuple[Action, ...] = COMMON_ACTIONS + EXPLORER_ACTIONS
+ACTIONS: tuple[Action, ...] = COMMON_ACTIONS + EXPLORER_ACTIONS + MEDIA_ACTIONS
