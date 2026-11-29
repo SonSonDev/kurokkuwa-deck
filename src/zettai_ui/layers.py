@@ -71,15 +71,18 @@ class MenuLayer(_Scroller):
     context = "menu"
     wants_raw_keys = False
 
-    def __init__(self, title: str, items: list[MenuItem], cursor: int = 0, key: str = ""):
-        """`key` identifies the menu in code (`title` is translated and shown)."""
+    def __init__(self, title: str, items: list[MenuItem], cursor: int = 0, key: str = "", back: Callable[[], None] | None = None):
+        """`key` identifies the menu in code (`title` is translated and shown). `back`, for a submenu, runs when the menu is
+        cancelled (Esc goes back to the parent menu instead of closing everything)."""
         self.title, self.items, self.total, self.cursor, self.key = title, items, len(items), cursor, key
         self.after_close: Callable[[], None] | None = None
+        self.back = back
 
     def handle(self, action: str) -> str | None:
         if self.move(action):
             return None
         if action == "nav.cancel":
+            self.after_close = self.back
             return CLOSE
         if action == "ui.confirm":
             self.after_close = self.items[self.cursor].run  # not run here: it must reach the layer below

@@ -51,13 +51,35 @@ class AppRoutingTests(unittest.TestCase):
         self.press("escape")
         self.assertEqual(self.app.layers, [])
 
-    def test_actions_menu_runs_an_action(self):
+    def open_section(self, title):
         self.press("tab")
         menu = self.app.layers[-1]
-        idx = [i.label for i in menu.items].index("List / grid")
-        menu.cursor = idx
+        menu.cursor = [i.label for i in menu.items].index(title)
+        self.press("enter")
+        return self.app.layers[-1]
+
+    def test_actions_menu_opens_on_sections_then_runs_an_action(self):
+        self.press("tab")
+        self.assertLess(len(self.app.layers[-1].items), 14)             # a short list of sections, not every action
+        self.press("escape")
+        section = self.open_section("View")
+        idx = [i.label for i in section.items].index("List / grid")
+        section.cursor = idx
         self.press("enter")
         self.assertEqual((self.app.layers, self.app.browser.view), ([], "grid"))
+
+    def test_escape_in_a_section_goes_back_to_the_sections(self):
+        section = self.open_section("Select")
+        self.assertEqual(section.title, "Select")
+        self.press("escape")
+        self.assertEqual(self.app.layers[-1].key, "actions")
+        self.press("escape")
+        self.assertEqual(self.app.layers, [])
+
+    def test_every_menu_action_has_a_section(self):
+        from zettai_explorer.action_groups import grouped
+        sections = grouped(self.app._available_actions())
+        self.assertNotIn("more", [key for key, _title, _ids in sections])
 
     def test_view_and_hidden_choices_are_saved(self):
         self.press("v", "ctrl+h")

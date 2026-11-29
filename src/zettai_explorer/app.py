@@ -29,6 +29,7 @@ from zettai_ui.views import PreviewView
 from zettai_ui.skin import make_skin, next_variant, skin_class, skin_keys
 from zettai_ui import skins
 
+from .action_groups import group_title, grouped
 from .actions import ACTIONS, CONTEXTS
 from . import operations
 from .browser import HANDLED_ACTIONS, BrowserState, OpenFile
@@ -485,22 +486,37 @@ class App:
             self.dirty = True
 
     # --- layers
+    def _available_actions(self) -> list[str]:
+        """The browser actions the application can run, in the keymap's order (what the Tab menu offers)."""
+        handled = (HANDLED_ACTIONS | operations.HANDLED | navigation.HANDLED | organisation.HANDLED | archive_actions.HANDLED
+                   | {"browser.sort", "browser.layout", "pane.switch"})
+        return [a.id for a in self.keymap.actions.values()
+                if a.context == "browser" and (a.id in handled or a.id.startswith("media."))]
+
     def _toggle_actions_menu(self) -> None:
         if self.layers and isinstance(self.layers[-1], MenuLayer):
             self.layers.pop()
             return
+        self.layers.append(self._actions_menu())
+
+    def _actions_menu(self, cursor: int = 0) -> MenuLayer:
+        """Sections first (a short list), then the actions of the chosen section; Esc in a section goes back to the sections."""
         items = []
-        for action in self.keymap.actions.values():
-            if action.context == "browser" and (action.id in HANDLED_ACTIONS or action.id in operations.HANDLED
-                                                or action.id in navigation.HANDLED or action.id in organisation.HANDLED or action.id in archive_actions.HANDLED
-                                                or action.id in ("browser.sort", "browser.layout", "pane.switch")):
-                keys = self.keymap.keys_for(action.id)
-                items.append(MenuItem(action.title, format_chord(keys[0]) if keys else "",
-                                      run=lambda a=action.id: self.run_action(a)))
+        for i, (key, english, ids) in enumerate(grouped(self._available_actions())):
+            title = group_title(key, english)
+            items.append(MenuItem(title, "›", run=lambda k=i, t=title, ids=ids: self.layers.append(self._section_menu(k, t, ids))))
         items.append(MenuItem(tr("Settings…"), run=lambda: self.run_action("app.settings")))
         items.append(MenuItem(tr("Appearance…"), run=lambda: self.run_action("app.look")))
         items.append(MenuItem(tr("Customize shortcuts…"), run=lambda: self.run_action("app.keymap")))
-        self.layers.append(MenuLayer(tr("Actions"), items))
+        return MenuLayer(tr("Actions"), items, cursor=min(cursor, len(items) - 1), key="actions")
+
+    def _section_menu(self, index: int, title: str, ids: list[str]) -> MenuLayer:
+        items = []
+        for action_id in ids:
+            action = self.keymap.actions[action_id]
+            keys = self.keymap.keys_for(action_id)
+            items.append(MenuItem(action.title, format_chord(keys[0]) if keys else "", run=lambda a=action_id: self.run_action(a)))
+        return MenuLayer(title, items, key="actions." + str(index), back=lambda: self.layers.append(self._actions_menu(index)))
 
     def _look_menu(self) -> MenuLayer:
         items, current = [], 0
