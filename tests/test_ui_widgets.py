@@ -8,7 +8,8 @@ import pygame
 
 from zettai_core.actions import Action, Context
 from zettai_core.keymap import Keymap
-from zettai_core.status import battery_percent, status_text
+from zettai_core import status as status_module
+from zettai_core.status import battery_percent, battery_text, status_text
 from zettai_ui import fonts
 from zettai_ui.itemview import columns_for, draw_items, viewport_for
 from zettai_ui.layers import CLOSE, HelpLayer, MenuItem, MenuLayer
@@ -28,6 +29,25 @@ class StatusTests(unittest.TestCase):
                 (root / name / "capacity").write_text(cap)
             self.assertEqual(battery_percent(root), 82)
             self.assertTrue(status_text(0, root).endswith("· 82 %"))
+
+    def test_charging_is_marked(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "bat").mkdir()
+            (root / "bat" / "type").write_text("Battery\n")
+            (root / "bat" / "capacity").write_text("40\n")
+            (root / "bat" / "status").write_text("Charging\n")
+            self.assertEqual(battery_text(root), "40 % +")
+            (root / "bat" / "status").write_text("Discharging\n")
+            self.assertEqual(battery_text(root), "40 %")
+
+    def test_batt_command_wins_over_the_chip_gauge(self):
+        from unittest import mock
+        out = mock.Mock(stdout='{"pct": 38, "charging": false}')
+        with mock.patch.object(status_module.subprocess, "run", return_value=out):
+            self.assertEqual(status_module._from_batt(), (38, False))
+        with mock.patch.object(status_module.subprocess, "run", side_effect=OSError):
+            self.assertIsNone(status_module._from_batt())
 
     def test_no_battery(self):
         with tempfile.TemporaryDirectory() as d:

@@ -1,5 +1,37 @@
 # Decisions (newest first)
 
+## 2026-11-29 — Settings reorganised: categories, groups, sections, and no catch-all
+- Problem (owner): everything about viewing lived in one "Viewer" group (22 settings mixing pictures, comics, text, sound and
+  video), the group list was a flat row of eleven names, and related settings were far apart (a comic strip step in "basic",
+  its numbers in "advanced", its help saying "the base chosen above").
+- Choice: three levels named after what the owner configures, never after the code: **category** (General, Controls, Files,
+  Media, Apps) → **group** → **section**. The group list shows category headings; a group of more than 6 settings is divided
+  into named sections (Display, Sorting, Opening, Preview…), basic first then "Advanced · <section>" in the same order, and
+  headings are slimmer than settings so they cost little room. Moving onto the first setting of a section shows its heading.
+  The rules are code, not taste: `REGISTRY.problems()` is checked by the tests (see `SETTINGS.md`, "How the settings are organised").
+- New groups: Pictures, Comics, Playback (sound and video), Text, Video editor (was "Video"), File operations (was "Files"),
+  Interface (was "General"). A setting both pictures and comics used (`viewer.preload`) is now one in each, so whoever tunes
+  one finds it there. The archive size limit moved next to "Open archives"; "Use the built-in viewers" moved to Explorer › Opening.
+- Labels lost their group's name ("Comic page layout" is "Page layout" in Comics), "Page size" is "Page fit" (the explorer
+  already uses "Page size" for the paper size of a PDF), the explorer's "Layout" is "Panes" and "Folder view" is "Show files as".
+  Category "Controls" (not "Input") because it will hold the gamepad and the shortcuts, not only the trackball.
+- Nothing the owner chose is lost: `REGISTRY.rename(old, new…)` carries a stored value to its new key (one value to two keys for
+  the split setting) and rewrites the file at once. Action ids (`viewer.next`, `viewer.pan_left`…) are keyboard actions, not
+  settings, and keep their names, so no keymap file is touched.
+- French: 44 strings added to the catalogs and translated in the same change (the labels that were cut off with a wide value were
+  shortened). `tools/settings_overview.py` prints the organisation, `--check` its problems.
+- Old keys (entries below still use them): `viewer.builtin` → `explorer.builtin_viewers`; `viewer.zoom|enlarge|smooth|ball` →
+  `pictures.*`; `viewer.preload` → `pictures.preload` + `comics.preload`; `viewer.comic_zoom|layout|step_base|cover|direction|
+  resume|step|screen` → `comics.zoom|layout|step_base|cover|direction|resume|step|screen`; `viewer.wrap` → `text.wrap`;
+  `viewer.player` → `playback.enabled`; `viewer.seek_step|autoplay_next|video_size|video_fps|audio_buffer` → `playback.*`;
+  `viewer.player_bars` → `playback.bars`; `video.trim|encoder` → `videoedit.trim|encoder`; `files.archive_limit` → `explorer.archive_limit`.
+- Found on the way: one test built an explorer on the owner's real shared folder (so it read, and with this migration rewrote,
+  the real `settings.json`). Fixed, and `tests/test_isolation.py` now fails any test that builds an app or a launcher `Paths`
+  without its own shared folder. The owner's real file migrated correctly (the comic layout, direction and strip steps kept).
+- Not done (on the roadmap): the screen is still one list at a time; a two-pane layout (groups | settings) would remove the
+  Enter/Esc round trip and use the width. Plural forms of units ("1 pages") are as before.
+- Revert: `git revert` the commit; stored values migrate forward only, so after a revert reset the few settings by hand.
+
 ## 2026-11-29 — Four dedicated media apps (proposed, not started)
 - Choice (owner): Comics, Gallery, Player and Videos become apps of their own, each with an interface and a layout suited to
   its medium and none opening the explorer. Build order **Comics, Gallery, Player, Videos**; apps and explorer talk as **two
@@ -44,7 +76,7 @@
 - Choice: the whole catalog was translated in one pass with a short glossary (favoris, étiquettes, corbeille, volet, aperçu, raccourci, balle…), neutral register, placeholders preserved (checked by `tools/i18n.py check`). A test now fails when any string is untranslated, so a new feature carries its French from the start; the failure message names the command to list what is missing.
 - The language is a setting in the shared settings file (General group), applied live through the store's change notifications, so one choice serves all apps; "auto" falls back to the appearance file's older field, then the system's language.
 - Not done: translation review by a native reader; plural forms beyond one/other (French needs no more); localised dates and sizes are already handled by the formatting helpers.
-- Revert: Settings → General → Language → English, or remove the French test.
+- Revert: Settings → Interface → Language → English, or remove the French test.
 
 ## 2026-11-28 — Japanese, Chinese and Korean text: a system font for the wide characters
 - Problem: the bundled fonts (Plex, Space Grotesk, Space Mono) have no kanji, kana or hangul, so such text showed as empty boxes (seen in Silent Fill items).
@@ -92,9 +124,9 @@
 
 ## 2026-11-28 — One page viewer for pictures and PDF, text kept apart
 - Choice: pictures and PDF pages are both "pages" of a `PageSource`; one layer, one loader (a worker that decodes the wanted page, then its neighbours, into a small cache) and one zoom/pan model (`ViewState`, pure) serve both. Only the visible part of the picture is scaled, which keeps panning a large photo cheap on the CM4. PDF rendering is delegated to `pdftoppm` rather than a library. Text has its own reader and editor because wrapping, scrolling by row and typing have nothing in common with pan and zoom.
-- The built-in viewers can be turned off (Settings → Viewer) to hand files to the system's applications: the viewers are a convenience, not a lock-in.
+- The built-in viewers can be turned off (Settings → Explorer → Opening) to hand files to the system's applications: the viewers are a convenience, not a lock-in.
 - Arrow keys do double duty by design (move the picture when it is larger than the screen, flip pages when not); a setting turns the flipping off.
-- Revert: Settings → Viewer → "Use the built-in viewers" off, or `git revert` the M5 commits.
+- Revert: Settings → Explorer → Opening → "Use the built-in viewers" off, or `git revert` the M5 commits.
 
 ## 2026-11-28 — Undo only what cannot lose data
 - Choice: the journal holds renames, moves and trashings, each able to check that the world has not changed (item gone, old name reused) and to say so instead of guessing. Copies are not undone, because that would mean deleting. Batch rename goes through temporary names so a shift (1→2, 2→3) cannot collide, and rolls everything back if one step fails.
@@ -183,10 +215,11 @@
 - How: `player_engine.py` (pure) runs two ffmpeg processes from the same start time, one writing raw RGB frames already scaled to the display size, one writing 16-bit stereo PCM; a reader thread each, bounded buffers. `player_audio.py` queues the sound on one `pygame.mixer` channel. The clock is the sound actually started (exact to 0.1 s); a file without sound uses the wall clock. A seek restarts both processes (stale data is dropped by a generation number); keys only move a target, applied after 0.25 s without a key, so a held key or the ball stays smooth.
 - Why: decoding ourselves keeps one interface (keys, ball, skins, French) and no extra window or program; ffmpeg and pygame are already dependencies; separate processes keep a damaged file from hanging the interface.
 - Limits (untested on the device: the developer's machine has no way to listen): sound/picture sync was checked by tests with a fake clock and a real ffmpeg, not by ear; software decoding of large videos on the CM4 may stutter, hence the settings *Video picture size* (480 to 1280 px wide) and *Video frame rate* (15, 24, 30); no hardware decoding yet; no resume position, no subtitles, no audio track choice.
-- Revert: Settings → Viewer → "Play audio and video here" off, or `git revert` the commit.
+- Revert: Settings → Playback → "Play audio and video here" off, or `git revert` the commit.
 - Crackle fix (2026-11-29): `pygame.mixer` device buffer 4096 samples by default (was 1024, 23 ms), setting `viewer.audio_buffer`; ffmpeg children run at nice 10; video scaling uses `fast_bilinear`. Reason: software decoding keeps all four CM4 cores busy and a late audio thread underruns the device buffer. Cost: ~70 ms more latency on pause/volume. Untested by ear.
 - Background music (2026-11-29): `B` in the player detaches the audio-only PlayerLayer; `App.background` ticks it (autoplay next), shows it in the footer and routes the global `media.*` actions (browser context). Explicit key, not Esc, so Esc keeps its meaning. Sounds only; opening another player replaces it; quitting stops it.
 - Shared mixer (2026-11-29): each `MixerSink` takes its own mixer channel and the mixer is closed only by the last sink; the pump thread ends quietly on `pygame.error`. Reason: a player opened over the background music closed the mixer under itself.
 - Shortcuts (2026-11-29): player and image viewer bottom bars show only `? shortcuts`; player bars follow setting `viewer.player_bars` (auto/always/never), `f` overrides.
 - Window class (2026-11-29): `Running.start` strips `SDL_VIDEO_WAYLAND_WMCLASS`/`SDL_VIDEO_X11_WMCLASS` from the child environment; the launcher sets them for itself in `open_window()` and children inherited `launcher-ui`, so Ctrl+O did not minimise them and the window matching skipped them.
 - Action menu (2026-11-29): two levels (sections from `action_groups.py`, then the actions), `MenuLayer(back=…)` for submenus; a test fails if an action has no section.
+- Battery (2026-11-29): the launcher footer (bottom right, in place of the app count) and the other status bars show the charge from the `batt` command (`batt --json`, estimated from the voltage, cached 5 s, refreshed in a thread), with ` +` while charging; fallback to the system gauge when `batt` is missing. Reason: the uConsole's power chip gauge over-reads by about 70 points (device cut out at 76 %). Revert: restore `zettai_core/status.py` to read `capacity` only.

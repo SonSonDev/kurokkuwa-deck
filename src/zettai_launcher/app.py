@@ -20,7 +20,7 @@ from zettai_core.formatting import format_day
 from zettai_core.i18n import N_, tr, trn, tr_var, use_language
 from zettai_core.keymap import Keymap, format_chord, load_keymap
 from zettai_core.keymap_editor import KeymapEditor
-from zettai_core.status import battery_percent
+from zettai_core.status import battery_text
 from zettai_ui import skins
 from zettai_ui.display import detect_ppi, hide_pointer
 from zettai_ui.icons import find_icon
@@ -457,13 +457,13 @@ class LauncherApp:
                          a.name in names, a.name in starting, spin, i == h.selected, h.moving and i == h.selected)
                  for i, a in enumerate(h.apps) if first <= i < first + vp.rows * vp.columns]
         keys = self.keymap.keys_for("app.help")
-        pct = battery_percent()
-        parts = ([f"{pct} %"] if pct is not None else []) + ([tr("{n} running", n=len(self.running.entries))] if self.running.entries else [])
+        battery = battery_text()
+        parts = ([tr("{n} running", n=len(self.running.entries))] if self.running.entries else [])
         header = HomeHeaderView(tr("Zettai · Home"), tr("Applications"), time.strftime("%H:%M"), format_day(),
                                 "  ·  ".join(parts),
                                 tuple(e.name for e in self.running.entries if e.visible))
         draw_home(p, header, views, h.top, len(h.apps),
-                  FooterView(format_chord(keys[0]) if keys else "–", tr("shortcuts"), trn("{n} app", "{n} apps", len(h.real_apps)), self._toast))
+                  FooterView(format_chord(keys[0]) if keys else "–", tr("shortcuts"), battery or trn("{n} app", "{n} apps", len(h.real_apps)), self._toast))
         for layer in self.layers:
             layer.draw(p)
         self.skin.paint_foreground(p)

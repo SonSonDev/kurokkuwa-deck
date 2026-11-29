@@ -14,7 +14,7 @@ src/
     textfield.py          single-line editing state (selection, word moves)
     trackball.py          raw ball movement -> steps (dead zone, speed boost, axis lock…), pure
     paths.py jsonstore.py config folders; atomic JSON files
-    formatting.py status.py   sizes and dates (units and names from the catalogs); clock and battery text
+    formatting.py status.py   sizes and dates (units and names from the catalogs); clock and battery text (charge from `batt --json`, gauge as fallback)
     i18n.py               tr / trn / tr_var / N_, language choice, catalogs (src/<package>/locales/<lang>.json)
   zettai_ui/              Pygame toolkit shared by every app
     metrics.py            scale unit from the real pixel density, size classes, Viewport, scroll   (pure)
