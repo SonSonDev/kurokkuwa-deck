@@ -87,7 +87,7 @@ class ParentColumn:
 
 def draw_explorer(p: Painter, geoms: list[PaneGeometry], browsers: list[BrowserState], active: int, parent: ParentColumn,
                   preview: PreviewView, *, hint_key: str, toast: str, playing: str = "", cut=frozenset(),
-                  notes=lambda paths: {}) -> None:
+                  notes=lambda paths: {}, title: str = "", hint: str = "") -> None:
     skin, m = p.skin, p.m
     lay = skin.layout(m, col_heads=False)
     skin.paint_background(p)
@@ -103,7 +103,7 @@ def draw_explorer(p: Painter, geoms: list[PaneGeometry], browsers: list[BrowserS
     if b.filter:
         meta += "  ·  " + tr("filter: {text}", text=b.filter)
     skin.paint_header(p, pygame.Rect(0, 0, m.width, lay.header_h),
-                      HeaderView(tr("Zettai · Files"), status_text(), crumbs, meta, highlight=bool(n_sel) or b.results is not None))
+                      HeaderView(title or tr("Zettai · Files"), status_text(), crumbs, meta, highlight=bool(n_sel) or b.results is not None))
     for i, g in enumerate(geoms):
         skin.paint_pane_frame(p, g.rect, g.title, g.browser == active and g.title != "" and g.browser >= 0, i == 0)
         if g.spec.kind in ("list", "list2"):
@@ -115,6 +115,7 @@ def draw_explorer(p: Painter, geoms: list[PaneGeometry], browsers: list[BrowserS
     arrow = "↓" if b.sort.reverse else "↑"
     status = tr("sort: {key} {arrow}", key=tr_var(SORT_NAMES[b.sort.key.value]), arrow=arrow) + (("  ·  " + tr("hidden shown")) if b.show_hidden else "")
     status = f"{playing}  ·  {status}" if playing else status
+    status = f"{hint}  ·  {status}" if hint else status
     skin.paint_footer(p, pygame.Rect(0, m.height - lay.footer_h, m.width, lay.footer_h), FooterView(hint_key, tr("shortcuts"), status, toast))
 
 

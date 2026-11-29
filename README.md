@@ -21,6 +21,9 @@ Personal tool. The explorer is the companion of [zettai-explorer](https://github
 ```
 PYTHONPATH=src python3 -m unittest discover -s tests   # unit tests
 PYTHONPATH=src python3 -m zettai_explorer [folder]     # the explorer
+PYTHONPATH=src python3 -m zettai_explorer --select FILE        # open on its folder with the file under the cursor
+PYTHONPATH=src python3 -m zettai_explorer --pick --result R.json [--kind comic] [--multiple] [--dirs] [--start FOLDER]
+                                                            # choose for another app: exit 0 + {"paths": [...]} in R.json, exit 1 = cancelled
 PYTHONPATH=src python3 -m zettai_launcher              # the launcher (in a labwc session)
 python3 tools/shots.py OUT  |  tools/shots_launcher.py OUT   # headless screenshots of every skin
 python3 tools/i18n.py check                            # translation catalogs in sync

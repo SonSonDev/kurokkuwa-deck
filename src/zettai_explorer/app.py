@@ -33,12 +33,14 @@ from .action_groups import group_title, grouped
 from .actions import ACTIONS, CONTEXTS
 from . import operations
 from .browser import HANDLED_ACTIONS, BrowserState, OpenFile
+from .picking import Picker
 from .browser_screen import SORT_NAMES
 from .explorer_view import ParentColumn, PaneGeometry, compute_panes, draw_explorer
 from . import archive_actions, navigation, organisation
 from .library import Library, LibraryTooNew
 from .archive_actions import ArchiveController
 from zettai_media.gallery_layer import GalleryServices
+from zettai_media.pick import PickRequest
 from zettai_media.progress import ProgressStore, close_stores, store_for
 from .image_editor import EditorServices
 from .video_editor import VideoServices
@@ -60,13 +62,15 @@ SCALE_STEP = 0.1
 class App:
     def __init__(self, screen: pygame.Surface, *, start_dir: str, cfg_dir: Path | None = None,
                  shared_dir: Path | None = None, ppi: float | None = None, use_default_keys: bool = False,
-                 trash: Trash | None = None, cache_dir: Path | None = None, data_dir: Path | None = None):
+                 trash: Trash | None = None, cache_dir: Path | None = None, data_dir: Path | None = None,
+                 pick: PickRequest | None = None, pick_result: Path | None = None):
         self.screen = screen
         if cfg_dir is None:
             migrate_config("zettai-explorer-pi", APP_NAME)  # the app used to carry the name of the repository
         self.cfg_dir = cfg_dir or app_config_dir(APP_NAME)
         self.shared_dir = shared_dir or shared_config_dir()
         self.cache_dir = cache_dir or (shared_dir / "cache" if shared_dir else shared_cache_dir())
+        self.picker = Picker(pick, pick_result or Path(shared_dir or ".") / "pick-result.json", start_dir) if pick else None   # asked to choose media
         self.data_dir = data_dir or (shared_dir / "data" if shared_dir else shared_data_dir())   # the media index (places of books and films)
         self.ppi = ppi if ppi else detect_ppi()
         self.appearance: Appearance = load_appearance(self.shared_dir / "appearance.json")
@@ -367,9 +371,20 @@ class App:
             if getattr(layer, "after_close", None):
                 layer.after_close()
 
+    @property
+    def exit_code(self) -> int:
+        """0 when the app was asked to choose and chose; 1 when it was closed without choosing (0 for a normal run)."""
+        return self.picker.exit_code if self.picker else 0
+
     def run_action(self, action: str) -> None:
         self.dirty = True
         top = self.layers[-1] if self.layers else None
+        if action == "pick.confirm" and self.picker is None:
+            return                                           # only meaningful when another app asked the explorer to choose
+        if self.picker is not None and top is None and self.picker.intercept(action, self.browser, self.toast):
+            if self.picker.outcome is not None:
+                self.running = False
+            return
         if action == "app.quit":
             self.running = False
         elif action == "app.help":
@@ -575,7 +590,9 @@ class App:
         keys = self.keymap.keys_for("app.help")
         draw_explorer(p, geoms, self.browsers, self.active, self.parent_column, self._preview_view(geoms),
                       hint_key=format_chord(keys[0]) if keys else "–", toast=self._toast,
-                      playing=self._bg_label if self.background is not None else "", cut=self.files.cut_paths, notes=self._notes)
+                      playing=self._bg_label if self.background is not None else "", notes=self._notes,
+                      cut=self.files.cut_paths | (self.picker.dimmed(self.browser.entries) if self.picker else frozenset()),
+                      title=self.picker.banner() if self.picker else "", hint=self.picker.hint() if self.picker else "")
         for layer in self.layers:
             layer.draw(p)
         self.skin.paint_foreground(p)

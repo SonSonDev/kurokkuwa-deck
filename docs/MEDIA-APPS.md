@@ -187,8 +187,8 @@ Status is updated in the commit that finishes each step.
 | B2a | Scanner: background incremental walk, names and folders give title/series/number/album (`zettai_media.scanner`) | done |
 | B2b | Enrichment: comic page counts (zip directory), duration and tags of sounds and videos (ffprobe), trickled in the background (`zettai_media.enrich`) | done |
 | B3a | Pick protocol module `zettai_media.pick`: request, command line, result file, child state | done |
-| B3b | Explorer side: `--pick` (restricted actions, banner, confirm/cancel) and `--select PATH` | next |
-| C | **Comics** app (shelf, continue reading) and its launcher entry | |
+| B3b | Explorer side: `--pick` (restricted actions, banner, dimmed files, Enter/Start/Esc) and `--select PATH` | done |
+| C1 | Comics app: window, shelf of covers from the index, scanner and enrichment running | next |
 | D | **Gallery** app (wall, albums, slideshow), replaces the stopgap | |
 | E | **Player** app (library, now playing, queue, shuffle/repeat) | |
 | F | **Videos** app (posters, continue watching, playback) | |

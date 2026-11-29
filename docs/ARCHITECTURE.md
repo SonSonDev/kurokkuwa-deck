@@ -49,7 +49,7 @@ src/
     media_preview.py player_engine.py player_audio.py player_layer.py playback_progress.py   ffprobe facts and previews, decoding and pacing of one sound or video, the sound sink, the player layer, where long files were left (resume)
   zettai_explorer/        the file explorer
     actions.py            explorer actions and contexts, on top of the common ones
-    listing.py browser.py settings.py        pure logic and state
+    listing.py browser.py settings.py picking.py        pure logic and state (`picking.py`: what the explorer does when another app asks it to choose, `--pick`)
     fileops.py trash.py jobs.py   copy/move/rename/create/delete (conflicts asked, temp-name writes, verified), freedesktop trash, worker-thread jobs (pure)
     imageedit.py image_editor.py videoedit.py video_editor.py   picture and video editing: the model (pure), the layers
     archives.py archive_actions.py   safe reading and extraction of zip/tar/7z, and the explorer actions around it
