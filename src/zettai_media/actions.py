@@ -22,6 +22,7 @@ MEDIA_ACTIONS: tuple[Action, ...] = (
     _a("viewer.zoom_width", "Fit the width", "viewer", "w"),
     _a("viewer.zoom_actual", "Actual size", "viewer", "1"),
     _a("viewer.rotate", "Rotate", "viewer", "r"),
+    _a("viewer.retry", "Load the page again", "viewer", "t"),
     _a("viewer.info", "Details", "viewer", "i"),
     _a("viewer.fullscreen", "Hide the bars", "viewer", "f"),
     _a("viewer.edit", "Edit this picture", "viewer", "e"),

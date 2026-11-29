@@ -99,6 +99,11 @@ class ImageViewerLayer:
         self._want()
         return True
 
+    def retry_page(self) -> None:
+        """Load the page on screen again (it failed, or the source has a newer copy)."""
+        self.loader.forget(self.index)
+        self._want()
+
     def _geometry(self):
         page = self._page()
         if page is None or not page.frames:
@@ -154,6 +159,8 @@ class ImageViewerLayer:
         elif action == "viewer.edit":
             if self.on_edit and not self.source.pages_of_one_file:
                 self.on_edit(str(self.source.paths[self.index]))
+        elif action == "viewer.retry":
+            self.retry_page()
         elif action == "viewer.info":
             self.show_info = not self.show_info
         elif action == "viewer.fullscreen":

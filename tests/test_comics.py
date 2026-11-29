@@ -157,6 +157,37 @@ class LayerTests(Tmp):
         self.addCleanup(layer.loader.stop)
         return layer
 
+    def test_go_to_page_in_every_layout(self):
+        L = self.layer()
+        self.assertTrue(L.go_to_page(5))
+        self.assertEqual(L._current_page(), 5)
+        L.go_to_page(99)                                                     # past the end: the last page
+        self.assertEqual(L._current_page(), 7)
+        L.go_to_page(-3)                                                     # before the start: the first page
+        self.assertEqual(L._current_page(), 0)
+        self.assertFalse(L.go_to_page(0))                                    # already there: nothing happens
+        L.handle("comic.layout")                                             # two pages, the cover alone: pairs (1, 2) (3, 4) (5, 6)…
+        L.go_to_page(6)                                                      # page 7 of the book (zero-based 6) is in the pair (5, 6)
+        self.assertEqual(L._current_page(), 5)
+        L.handle("comic.layout")                                             # a vertical strip
+        L.go_to_page(6)
+        self.assertEqual(L.strip.page, 6)
+
+    def test_retry_loads_the_page_again(self):
+        L = self.layer()
+        L.loader.wait_idle()
+        built = L.loader.builds
+        L.handle("viewer.retry")
+        L.loader.wait_idle()
+        self.assertGreater(L.loader.builds, built)                           # it was built a second time
+        L.handle("comic.layout")
+        L.handle("comic.layout")                                             # in a strip too
+        L.loader.wait_idle()
+        built = L.loader.builds
+        L.handle("viewer.retry")
+        L.loader.wait_idle()
+        self.assertGreater(L.loader.builds, built)
+
     def test_layouts_cycle_and_keep_the_page(self):
         L = self.layer()
         L.index = 4

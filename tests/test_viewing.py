@@ -1,4 +1,6 @@
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -126,6 +128,71 @@ class SourceTests(Tmp):
         k1 = src.key(0)
         Image.new("RGB", (20, 20)).save(p)
         self.assertNotEqual(k1, src.key(0))
+
+
+class ParallelLoaderTests(unittest.TestCase):
+    """A source that waits on a network asks for several workers: pages come in parallel, none is loaded twice."""
+    class Slow(v.PageSource):
+        def __init__(self, count, delay=0.15, fail=()):
+            self.count, self.delay, self.fail = count, delay, set(fail)
+            self.calls, self.running, self.peak = [], 0, 0
+            self.lock = threading.Lock()
+
+        def name(self, i):
+            return f"p{i}"
+
+        def load(self, i, max_side):
+            with self.lock:
+                self.calls.append(i)
+                self.running += 1
+                self.peak = max(self.peak, self.running)
+            time.sleep(self.delay)
+            with self.lock:
+                self.running -= 1
+            if i in self.fail:
+                raise RuntimeError("server down")
+            return v.Loaded((1, 1), (b"\x00\x00\x00",))
+
+    def loader(self, source, workers):
+        loader = v.PageLoader(source, capacity=8, workers=workers)
+        self.addCleanup(loader.stop)
+        return loader
+
+    def test_two_workers_load_two_pages_at_the_same_time_and_none_twice(self):
+        src = self.Slow(6)
+        loader = self.loader(src, workers=2)
+        loader.want([0, 1, 2, 3])
+        self.assertTrue(loader.wait_idle(10))
+        self.assertEqual(sorted(src.calls), [0, 1, 2, 3])                 # each once
+        self.assertEqual(src.peak, 2)                                      # two at once, no more
+
+    def test_one_worker_is_still_the_default_and_stays_sequential(self):
+        src = self.Slow(4, delay=0.05)
+        loader = self.loader(src, workers=1)
+        loader.want([0, 1, 2])
+        self.assertTrue(loader.wait_idle(10))
+        self.assertEqual(src.peak, 1)
+
+    def test_a_source_that_raises_gives_an_error_page_and_the_workers_go_on(self):
+        src = self.Slow(4, delay=0.01, fail={1})
+        loader = self.loader(src, workers=2)
+        loader.want([0, 1, 2, 3])
+        self.assertTrue(loader.wait_idle(10))
+        self.assertIn("server down", loader.get(1).error)
+        self.assertEqual(loader.get(2).error, "")                          # the others were not stopped by it
+
+    def test_forgetting_a_failed_page_loads_it_again(self):
+        src = self.Slow(3, delay=0.01, fail={0})
+        loader = self.loader(src, workers=2)
+        loader.want([0])
+        loader.wait_idle(10)
+        self.assertTrue(loader.get(0).error)
+        src.fail.clear()                                                   # the server is back
+        loader.forget(0)
+        self.assertIsNone(loader.get(0))
+        self.assertTrue(loader.wait_idle(10))
+        self.assertEqual(loader.get(0).error, "")
+        self.assertEqual(src.calls.count(0), 2)
 
 
 class PdfTests(Tmp):

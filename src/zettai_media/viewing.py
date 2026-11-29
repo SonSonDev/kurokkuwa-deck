@@ -221,18 +221,24 @@ class PdfSource(PageSource):
 # --- loader -------------------------------------------------------------------------------------------------------
 
 class PageLoader:
-    """One worker that decodes the wanted page first, then its neighbours; results are kept in a small LRU cache."""
+    """Workers that decode the wanted page first, then its neighbours; results are kept in a small LRU cache.
 
-    def __init__(self, source: PageSource, max_side: int = 4096, capacity: int = 5):
+    One worker suits pages read from a file; a source that waits on a network (EH) asks for two or more, so pages come in
+    parallel. A page being loaded is never started twice."""
+
+    def __init__(self, source: PageSource, max_side: int = 4096, capacity: int = 5, workers: int = 1):
         self.source, self.max_side, self.capacity = source, max_side, max(1, capacity)
         self._cache: OrderedDict = OrderedDict()
         self._wanted: list[int] = []
+        self._inflight: set = set()                  # keys being loaded right now
         self._lock = threading.Lock()
         self._wake = threading.Event()
         self._stop = False
         self.builds = 0
-        self._thread = threading.Thread(target=self._work, daemon=True, name="pages")
-        self._thread.start()
+        self._threads = [threading.Thread(target=self._work, daemon=True, name=f"pages-{n}") for n in range(max(1, workers))]
+        self._thread = self._threads[0]
+        for t in self._threads:
+            t.start()
 
     def want(self, order: list[int]) -> None:
         """The pages to have, most wanted first; the cache keeps as many as its capacity."""
@@ -252,24 +258,39 @@ class PageLoader:
         with self._lock:
             return any(self.source.key(i) not in self._cache for i in self._wanted[: self.capacity])
 
-    def _next(self):
+    def forget(self, i: int) -> None:
+        """Drop the loaded page (a failed one, to try again): it is loaded again if it is still wanted."""
+        with self._lock:
+            self._cache.pop(self.source.key(i), None)
+        self._wake.set()
+
+    def _claim(self):
+        """The most wanted page nobody has or is loading, marked as being loaded; None when there is nothing to do."""
         with self._lock:
             for i in self._wanted[: self.capacity]:
-                if self.source.key(i) not in self._cache:
-                    return i
+                k = self.source.key(i)
+                if k not in self._cache and k not in self._inflight:
+                    self._inflight.add(k)
+                    return i, k
         return None
 
     def _work(self) -> None:
         while not self._stop:
-            i = self._next()
-            if i is None:
+            claimed = self._claim()
+            if claimed is None:
                 self._wake.wait(0.5)
                 self._wake.clear()
                 continue
-            result = self.source.load(i, self.max_side)
+            i, k = claimed
+            self._wake.set()                              # another worker may take the next page while this one loads
+            try:
+                result = self.source.load(i, self.max_side)
+            except Exception as exc:                  # noqa: BLE001 - a source that raises must not end the worker
+                result = Loaded((1, 1), (), error=str(exc) or type(exc).__name__)
             self.builds += 1
             with self._lock:
-                self._cache[self.source.key(i)] = result
+                self._inflight.discard(k)
+                self._cache[k] = result
                 keep = {self.source.key(j) for j in self._wanted[: self.capacity]}
                 while len(self._cache) > self.capacity:
                     victim = next((k for k in self._cache if k not in keep), next(iter(self._cache)))
@@ -287,4 +308,5 @@ class PageLoader:
     def stop(self) -> None:
         self._stop = True
         self._wake.set()
-        self._thread.join(2)
+        for t in self._threads:
+            t.join(2)

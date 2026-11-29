@@ -65,6 +65,24 @@ class ComicViewerLayer(ImageViewerLayer):
             return self.source.pages_of(self.index)[0]
         return self.index
 
+    def go_to_page(self, page: int) -> bool:
+        """Show the book's page `page` (zero-based) in whatever layout is on: its spread, or the strip at its start."""
+        page = max(0, min(page, self.book.count - 1))
+        if self.strip is not None:
+            self.strip.go_to(page)
+            self._want()
+            return True
+        index = self.source.index_of_page(page) if isinstance(self.source, SpreadSource) else page
+        return self.go(index - self.index) if index != self.index else False
+
+    def retry_page(self) -> None:
+        if self.strip is not None:
+            for i, *_ in self._visible():
+                self.loader.forget(i)
+            self._want()
+            return
+        super().retry_page()
+
     def _rebuild(self) -> None:
         """Start again in the chosen layout, on the page being read."""
         page = self.strip.page if self.strip is not None else self._current_page()   # a strip: the page at its start, so layouts do not drift
