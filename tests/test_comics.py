@@ -96,6 +96,23 @@ class CbzSourceTests(Tmp):
         self.assertEqual(calls[-1][-1], "1.png")
 
 
+class PreviewTests(Tmp):
+    def test_the_first_page_is_the_preview(self):
+        from zettai_explorer.preview import PreviewLimits, build_preview
+        path = self.cbz(extra=[("ComicInfo.xml", "<ComicInfo><Series>Zed</Series></ComicInfo>")])
+        data = build_preview(path, PreviewLimits())
+        self.assertEqual(data.kind, "image")
+        self.assertEqual(data.image[:2], (60, 90))
+        facts = dict(data.info)
+        self.assertEqual((facts["Pages"], facts["Series"]), ("3", "Zed"))
+
+    def test_unreadable_book_and_previews_turned_off(self):
+        from zettai_explorer.preview import PreviewLimits, build_preview
+        (self.r / "bad.cbz").write_bytes(b"nope")
+        self.assertEqual(build_preview(self.r / "bad.cbz", PreviewLimits()).kind, "info")
+        self.assertEqual(build_preview(self.cbz(), PreviewLimits(images=False)).kind, "info")
+
+
 class ProgressTests(Tmp):
     def test_resume_and_restart_rules(self):
         now = [1000.0]

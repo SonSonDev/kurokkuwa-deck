@@ -28,7 +28,7 @@ MAX_PAGE_BYTES = 80 * 1024 * 1024
 MAX_PAGES = 5000
 PROGRESS_KEEP = 400            # books remembered
 FLUSH_SECONDS = 10.0           # at most one write of the progress file per this time while reading
-_INFO_TAGS = ("Series", "Number", "Title", "Writer", "Year")
+_INFO_TAGS = (N_("Series"), N_("Number"), N_("Title"), N_("Writer"), N_("Year"))   # also the names of the XML elements
 _Run = Callable[..., "subprocess.CompletedProcess"]
 
 

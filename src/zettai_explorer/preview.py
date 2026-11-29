@@ -74,6 +74,8 @@ def build_preview(path: str | Path, limits: PreviewLimits = PreviewLimits()) -> 
     sub = f"{format_size(st.st_size)}  ·  {format_date(st.st_mtime)}"
     if kind == "image":
         return _image(path, st, sub, limits)
+    if kind == "comic":
+        return _comic(path, st, sub, limits)
     if kind in media_preview.PREVIEWS and media_preview.tools_for(kind):
         data = _media(path, st, sub, kind, limits)
         if data is not None:
@@ -142,6 +144,26 @@ def _image(path: Path, st: os.stat_result, sub: str, limits: PreviewLimits) -> P
     if fmt:
         info.insert(1, (tr("Format"), fmt))
     return PreviewData("image", path.name, sub, info, [], data)
+
+
+def _comic(path: Path, st: os.stat_result, sub: str, limits: PreviewLimits) -> PreviewData:
+    """A comic book: its first page (the cover) and the facts of the book."""
+    from PIL import Image
+
+    from .comics import CbzSource
+    src = CbzSource(path)
+    if not src.count:
+        info = [(tr("Type"), tr_var(_KIND_NAMES["comic"])), (tr("Size"), format_size(st.st_size))]
+        return PreviewData("info", path.name, sub, info, note=tr("This comic book cannot be opened"))
+    info = [(tr("Pages"), str(src.count)), *((tr_var(k), v) for k, v in src.facts),   # the pane is small: what matters first
+            (tr("Size"), format_size(st.st_size)), *_facts(path, st)[:1]]
+    if not limits.images:
+        return PreviewData("info", path.name, sub, info, note=tr("Picture previews are turned off"))
+    page = src.load(0, limits.thumb_px)
+    if page.error or not page.frames:
+        return PreviewData("info", path.name, sub, info, note=tr("This comic book cannot be opened"))
+    rgba = Image.frombytes("RGB", page.size, page.frames[0]).convert("RGBA")
+    return PreviewData("image", path.name, sub, info, [], (rgba.width, rgba.height, rgba.tobytes()))
 
 
 def _folder(path: Path, st: os.stat_result, limits: PreviewLimits) -> PreviewData:
