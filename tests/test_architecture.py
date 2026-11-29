@@ -1,4 +1,4 @@
-"""The dependency rules of the three packages, enforced: core ← ui ← apps. Pure logic never imports Pygame."""
+"""The dependency rules of the packages, enforced: core ← ui ← media ← apps. Pure logic never imports Pygame."""
 import ast
 import unittest
 from pathlib import Path
@@ -8,7 +8,8 @@ SRC = Path(__file__).resolve().parent.parent / "src"
 ALLOWED = {
     "zettai_core": {"zettai_core"},
     "zettai_ui": {"zettai_core", "zettai_ui", "pygame", "evdev", "PIL"},
-    "zettai_explorer": {"zettai_core", "zettai_ui", "zettai_explorer", "pygame", "PIL"},
+    "zettai_media": {"zettai_core", "zettai_ui", "zettai_media", "pygame", "PIL"},
+    "zettai_explorer": {"zettai_core", "zettai_ui", "zettai_media", "zettai_explorer", "pygame", "PIL"},
     "zettai_launcher": {"zettai_core", "zettai_ui", "zettai_launcher", "pygame"},
     "zettai_silentfill": {"zettai_core", "zettai_ui", "zettai_silentfill", "pygame"},
 }
@@ -17,6 +18,7 @@ PURE_APP_MODULES = {"browser.py", "listing.py", "filekinds.py", "settings.py", "
 PURE_LAUNCHER_MODULES = {"desktop.py", "state.py", "home.py", "pad.py", "pad_editor.py", "running.py", "windows.py",
                          "actions.py", "paths.py"}
 PURE_SILENTFILL_MODULES = {"client.py", "connection.py", "state.py", "rows.py", "system.py", "worker.py", "actions.py", "localfiles.py", "transfer.py"}
+PURE_MEDIA_MODULES: set[str] = set()   # filled as the pure media modules move into zettai_media
 PURE_UI_MODULES = {"metrics.py", "views.py"}  # no Pygame either, apps' pure logic imports them
 
 
@@ -60,6 +62,8 @@ class ArchitectureTests(unittest.TestCase):
             self.assertNotIn("pygame", imports_of(SRC / "zettai_launcher" / name), name)
         for name in PURE_SILENTFILL_MODULES:
             self.assertNotIn("pygame", imports_of(SRC / "zettai_silentfill" / name), name)
+        for name in PURE_MEDIA_MODULES:
+            self.assertNotIn("pygame", imports_of(SRC / "zettai_media" / name), name)
         for name in PURE_UI_MODULES:
             self.assertNotIn("pygame", imports_of(SRC / "zettai_ui" / name), name)
 

@@ -1,6 +1,6 @@
 # Architecture
 
-Three packages, dependencies only downward. `tests/test_architecture.py` enforces it.
+Packages, dependencies only downward: `zettai_core` ← `zettai_ui` ← `zettai_media` ← the apps. `tests/test_architecture.py` enforces it. `zettai_media` (added 2026-11-29, empty until the media modules move into it step by step, see `docs/MEDIA-APPS.md` section 8) holds what the media apps share.
 
 ```
 src/

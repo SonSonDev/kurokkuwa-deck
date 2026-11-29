@@ -177,8 +177,8 @@ Status is updated in the commit that finishes each step.
 | Step | Content | Status |
 |---|---|---|
 | 0 | Launcher entry **Gallery** (stopgap): `zettai-explorer --gallery`, `gallery` command, `.desktop` | done |
-| A1 | Package `zettai_media` + architecture rule (core ← ui ← media ← apps) | next |
-| A2 | Move the pure helpers: `viewing`, `thumbs`, `filekinds`, `sources` | |
+| A1 | Package `zettai_media` + architecture rule (core ← ui ← media ← apps) | done |
+| A2 | Move the pure helpers: `viewing`, `thumbs`, `filekinds`, `sources` | next |
 | A3 | Move comics: `comics`, `comic_strip`, `comic_viewer` | |
 | A4 | Move gallery: `gallery`, `gallery_layer`, `image_viewer` | |
 | A5 | Move player: `media_preview`, `player_engine`, `player_audio`, `player_layer`, `playback_progress` | |
