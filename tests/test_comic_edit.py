@@ -1,5 +1,6 @@
 import os
 import tempfile
+import time
 import unittest
 import zipfile
 from pathlib import Path
@@ -93,6 +94,33 @@ class RemovePages(unittest.TestCase):
         os.chmod(self.path, 0o640)
         e.remove_pages(self.path, ["p01.png"])
         self.assertEqual(self.path.stat().st_mode & 0o777, 0o640)
+
+
+class Purge(unittest.TestCase):
+    def setUp(self):
+        self._t = tempfile.TemporaryDirectory()
+        self.r = Path(self._t.name)
+        self.addCleanup(self._t.cleanup)
+        for name, days in (("old.cbz", 40), ("new.cbz", 2), ("notes.txt", 400)):
+            f = self.r / name
+            f.write_bytes(b"x")
+            os.utime(f, (time.time() - days * 86400,) * 2)
+
+    def names(self):
+        return sorted(p.name for p in self.r.iterdir())
+
+    def test_deletes_only_old_comics(self):
+        self.assertEqual(e.purge_backups(self.r, "month"), 1)
+        self.assertEqual(self.names(), ["new.cbz", "notes.txt"])
+
+    def test_week_and_forever(self):
+        self.assertEqual(e.purge_backups(self.r, "never"), 0)
+        self.assertEqual(self.names(), ["new.cbz", "notes.txt", "old.cbz"])
+        self.assertEqual(e.purge_backups(self.r, "week"), 1)
+
+    def test_missing_folder_and_unknown_choice(self):
+        self.assertEqual(e.purge_backups(self.r / "none", "month"), 0)
+        self.assertEqual(e.purge_backups(self.r, "bogus"), 0)
 
 
 if __name__ == "__main__":

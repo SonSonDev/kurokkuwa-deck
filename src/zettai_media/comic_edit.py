@@ -10,11 +10,17 @@ import os
 import re
 import shutil
 import tempfile
+import time
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from zettai_core import log as _log
+from zettai_core.paths import shared_data_dir
+
 from .comics import page_names
+
+log = _log.get(__name__)
 
 # Reason codes of a refusal (the interface maps each one to a translated sentence).
 NOT_ZIP, NOT_WRITABLE, NO_SUCH_PAGE, NO_PAGE_LEFT, NO_SPACE, FAILED = (
@@ -112,3 +118,30 @@ def _with_page_count(xml: bytes, count: int) -> bytes:
     text = xml.decode("utf-8", "surrogateescape")
     text = re.sub(r"(<PageCount>)\s*\d+\s*(</PageCount>)", rf"\g<1>{count}\g<2>", text)
     return text.encode("utf-8", "surrogateescape")
+
+
+KEEP_DAYS = {"week": 7, "month": 30, "quarter": 90, "never": None}      # the values of the `comics.backup_keep` setting
+
+
+def backup_folder() -> Path:
+    return shared_data_dir() / "comic-backups"
+
+
+def purge_backups(folder: Path, keep: str, now: float | None = None) -> int:
+    """Delete the copies in `folder` older than the `comics.backup_keep` choice `keep`; returns how many went.
+
+    Only files directly inside the folder are touched, and only comic files (never anything else the owner may have put there)."""
+    days = KEEP_DAYS.get(keep)
+    folder = Path(folder)
+    if days is None or not folder.is_dir():
+        return 0
+    limit = (time.time() if now is None else now) - days * 86400
+    gone = 0
+    for f in folder.iterdir():
+        try:
+            if f.is_file() and not f.is_symlink() and f.suffix.lower() == ".cbz" and f.stat().st_mtime < limit:
+                f.unlink()
+                gone += 1
+        except OSError as exc:
+            log.warning("cannot purge %s: %s", f, exc)
+    return gone

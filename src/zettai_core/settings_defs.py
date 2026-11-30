@@ -256,6 +256,21 @@ REGISTRY.add(S(_Comics + "preload", "number", N_("Pages loaded ahead"),
                N_("Neighbouring pages prepared in the background so the next one appears at once."), 1,
                minimum=0, maximum=4, step=1, unit=N_("pages"), advanced=True, section=N_("Pages")))
 
+REGISTRY.group(Group("comic_edit", N_("Comic editing"),
+                     N_("Removing pages from a comic (CBZ only), and the copies kept before it."), order=35, category="media"))
+
+_ComicEdit = "comic_edit."
+REGISTRY.add(S(_ComicEdit + "confirm", "toggle", N_("Confirm before removing pages"),
+               N_("Asks first when pages are removed from a comic; off removes them at once."), True))
+REGISTRY.add(S(_ComicEdit + "backup", "toggle", N_("Keep a copy before removing"),
+               N_("The comic is copied to the backup folder before pages are removed from it, so they can be restored."), True))
+REGISTRY.add(S(_ComicEdit + "backup_keep", "choice", N_("Keep the copies for"),
+               N_("Older copies are deleted when the app starts; the folder is comic-backups in the shared data folder."), "month", (
+                   C("week", N_("One week"), N_("Copies older than seven days are deleted.")),
+                   C("month", N_("One month"), N_("Copies older than thirty days are deleted.")),
+                   C("quarter", N_("Three months"), N_("Copies older than ninety days are deleted.")),
+                   C("never", N_("Forever"), N_("Nothing is deleted: the folder grows with every removal.")))))
+
 REGISTRY.group(Group("playback", N_("Playback"),
                      N_("How sounds and videos play inside the explorer."), order=40, category="media"))
 

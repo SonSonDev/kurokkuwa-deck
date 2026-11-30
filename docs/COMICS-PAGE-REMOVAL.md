@@ -1,6 +1,6 @@
 # Comics — removing pages from a comic (proposal, to review before any code)
 
-Status: **approved**, R1 done (`comic_edit.py`, `tests/test_comic_edit.py`). Open points below took the recommended answers. Fits milestone C (Comics app) and the existing comic viewer.
+Status: **approved**, R1 and R2 done (`comic_edit.py`, `tests/test_comic_edit.py`). Open points below took the recommended answers. Fits milestone C (Comics app) and the existing comic viewer.
 
 ## 1. Goal
 Select several pages of a comic and remove them from the file in one go (scans, ads, duplicates, credits pages).
@@ -38,9 +38,10 @@ Two ways in, one confirmation:
 - If the cover page was removed, the cover is recomputed.
 
 ## 6. Settings (organised, with reasonable defaults)
-Category Comics > group "Editing":
+Category Media > group "Comic editing" (a group of its own: Comics already holds the most settings allowed):
 - *Keep a backup before removing pages*: on (default).
-- *Backup folder*: `~/.local/share/zettai/comic-backups` (default), editable with the folder picker.
+- *Backup folder*: fixed, `comic-backups` in the shared data folder (`comic_edit.backup_folder()`). The registry has no
+  folder setting kind yet; it becomes a setting if the picker is wired to one.
 - *Keep backups for*: 30 days, then the oldest are purged at start (or "never").
 - *Confirm before removing*: on (default).
 
@@ -55,7 +56,7 @@ Category Comics > group "Editing":
 | Step | Content |
 |---|---|
 | R1 | `comic_edit.remove_pages` + tests (no interface) — done |
-| R2 | Settings and backup purge |
+| R2 | Settings (`comic_edit.backup`, `comic_edit.backup_keep`, `comic_edit.confirm`) and backup purge (`purge_backups`, to be called when the app starts) — done |
 | R3 | Page grid layer with multi-selection, wired to the viewer |
 | R4 | Post-removal refresh (progress, index, thumbnails) |
 | R5 | Entry from the shelf, catalogs, screenshots at four sizes, docs |
