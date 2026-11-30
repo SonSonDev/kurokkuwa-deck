@@ -96,6 +96,7 @@ Explorer ──"Open with"──▶ comics PATH | gallery PATH | player PATH | v
 **Comics** — home: "Continue reading" row (progress bars), then covers by series; filters All / Unread / Reading / Finished;
 sort by title, recent, added. A strip of facts for the selection (series, number, pages, progress). Reader: the existing
 comic viewer. Keys: open, mark read/unread, add folder (pick), show in explorer.
+The Comics app is a **library** (rail, series, tags, collections, manual order, a vault later): proposal in `COMICS-LIBRARY.md`, which replaces this paragraph once approved.
 Removing pages from a comic (multi-selection): `COMICS-PAGE-REMOVAL.md` (pure module done, interface with the app).
 
 **Gallery** — home: the existing wall with sections (day, month, folder) and a rail of albums (favourites, tags, folders);

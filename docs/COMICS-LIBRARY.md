@@ -1,0 +1,139 @@
+# Comics — a library, not a file viewer (proposal, to review before any code)
+
+Status: **proposal**, written 2026-11-30. Nothing started. Replaces the "C1 shelf" paragraph of `MEDIA-APPS.md` section 6
+and builds on its sections 3 to 5 (shared index, scanner, pick mode). Page removal (`COMICS-PAGE-REMOVAL.md`) plugs into it.
+
+## 1. What the owner asked
+1. Comics is a **library dedicated to comics**, with an excellent UX, yet consistent with the other apps.
+2. The owner can **tag, sort, organise and order** comics.
+3. A **vault** will come later (restrict access to some files, folders, applications): propose a clean, efficient,
+   unobtrusive UX for it and **build Comics so that adding it later is cheap**.
+
+## 2. Principles
+- **Nothing about files on screen**: no paths, no folder tree, no extensions. The unit is a comic, then a series.
+  (The explorer stays the place to move and rename files; Comics can hand a comic over to it: "Show in explorer".)
+- **Pick up and read in two presses**: the home screen answers "what do I read now?" before anything else.
+- **Everything with the buttons**: D-pad moves, A opens, B goes back, Y opens the actions menu, X is the launcher's
+  (see `~/docs/ETAT-INTERFACES.md`). Every action is also in the menu, remappable, with contextual help on demand.
+- **Adaptive**: wide (landscape), compact (800x480), portrait; the layout follows the window, never fixed sizes.
+- **Options over guesses**: what cannot be judged without the device (cover size, density, default sort) is a setting.
+- **The index is a cache, the owner's choices are data**: rescanning must never lose a tag, a custom order or a
+  collection; those live in tables the scanner never touches.
+
+## 3. Screens
+```
+Home ─A→ Series ─A→ Comic sheet ─A→ Reader (existing) ─P→ Page grid (existing)
+ │ rail: Library · Series · Tags · Collections · Recent ·(later: Vault)
+ └ Y: actions menu        Select (Space/X+A): organise several at once
+```
+**Home** (wide): a side **rail** (Library, Series, Tags, Collections, Recent), a top row **Continue reading** (covers with a
+progress bar, most recent first, A resumes at once), then the **shelf** of the chosen view. Compact: the rail becomes a
+title bar you cycle with L / R; portrait: two columns of covers. A thin strip under the shelf shows the focused comic
+(series, number, pages, progress, tags).
+**Series page**: header (cover, title, count read / total, tags), the issues in reading order, "Continue" button first.
+**Comic sheet** (a light layer, not a screen): big cover, facts, tags, collections it is in, buttons Read / Start over /
+Mark read / Tags… / Add to… / Pages… (the grid) / Show in explorer. Skippable: a setting makes A on a comic read at once.
+**Reader**: the existing one; B returns to where you came from; "next issue" at the end of a comic.
+**Views** (rail entries): *Library* (everything, grouped by series or flat), *Series*, *Tags* (the tag cloud as a list with
+counts; A opens the comics with that tag; several tags combine, AND by default, a toggle for OR), *Collections*,
+*Recent* (opened, added), and filters on any view: All / Unread / Reading / Finished.
+
+## 4. Tags, sort, organise, order
+- **Tags**: the same vocabulary as the explorer (`#word`, the `holiday -draft` edit syntax already written, one dialog).
+  Tag one comic, a selection, or a whole series. Tag names complete as you type; a tag can be renamed or merged.
+  **Decision**: move `zettai_explorer/library.py` (favourites, tags, SQLite, migrations, export/import) to
+  `zettai_media` unchanged, so a tag means the same thing in the explorer, the gallery and Comics. The explorer keeps
+  importing it from there; the tests move with it.
+- **Favourites** (★) are the same table: a view "Favourites" in the rail.
+- **Sort** (a menu, remembered per view, direction toggle): title, series then number (default for a series), recently
+  added, recently read, progress, page count, rating (later), **custom order**.
+- **Organise**: *Select* mode (Space, then move), then the actions: Tag, Add to collection, Mark read/unread, Set series,
+  Set number, Remove from library (hides it: the file is untouched; "Move to trash" is a different, confirmed action).
+  Series are inferred (ComicInfo.xml, then folder, then file name); the owner can **override** series, number and title of
+  a comic, or merge two series. Overrides are kept apart from the scan results.
+- **Collections** (reading lists): named, ordered lists of comics from any series (e.g. "To read", "Summer 2026"). A
+  collection has a **manual order**: in order mode (Y → Reorder) a comic is *grabbed* with A, moved with the D-pad, dropped
+  with A; B cancels. The same mode orders the issues of a series when the numbers are wrong ("custom order").
+- **Smart views** (later, not v1): saved filters ("unread and tagged #sci-fi").
+- **Page removal** is an action of the comic sheet and the reader, as already built.
+
+## 5. Data (shared `media.db`, new migrations; the scanner only writes `items`)
+```
+overrides(path PRIMARY KEY, series, number, title)             -- the owner's corrections of the scan
+collections(id, name, kind, position)  collection_items(collection_id, path, position)
+view_state(view, sort, direction, filter, group)                -- the sort and filter last used per view
+```
+Tags and favourites: `library.db` as today, moved with its module. Paths are the key everywhere, as already in the
+index and in the explorer's library; the explorer's move/rename already updates them (`moved`), and Comics must call the
+same function when the owner moves a comic. Progress stays in `progress`.
+
+## 6. Code shape (consistent with `docs/NEW-APP.md`)
+Package `zettai_comics` like Silent Fill and the launcher: `actions.py` (actions, contexts, menu groups: 3 to 7
+rubriques), `catalogue.py` (**pure**: queries, grouping, sorting, filtering, overrides, collections; no Pygame),
+`state.py` (one pure state per screen), `shelf.py` (view models), `screen.py` (geometry), `app.py` (window, loop).
+New skin hooks with defaults and contract tests: `paint_shelf_tile` (cover, title, progress, badges), `paint_rail`,
+`paint_comic_sheet`. Settings group "Comics app": cover size, density, series grouping on/off, sheet or read at once, default
+sort. French catalogue, screenshots at the four sizes for every skin, headless tests, temporary folders only.
+
+## 7. The vault (later) — UX proposal
+**Concept.** A vault is a **lock on things** (a comic, a series, a folder, a tag, a collection, an application). While
+locked, those things are **simply not there**: no tile, no count, no cover, no recent entry, no search hit, no notification
+line, no progress row. Unlocked for a while, they appear like everything else (with a discreet mark, a setting can turn
+the mark off). No padlock icons scattered over locked areas, no "locked" placeholders: nothing to look at, nothing to ask.
+**Putting something in.** The same *Organise* menu: "Put in the vault". A rule is stronger than a one-off: lock a folder
+(everything below it), or a **tag** (a comic tagged `#private` is locked, whoever tagged it), or a collection. The
+launcher can lock an application entry the same way; the explorer a folder.
+**Unlocking without being annoyed**
+- **One code for the whole device**, entered **with the buttons**: a sequence of 4 to 8 presses among D-pad, A, B, X, Y
+  (fast, no keyboard, hard to watch). A passphrase on the keyboard is an alternative setting.
+- **Where**: a discreet gesture opens the prompt anywhere (a chord such as Select + Start held, remappable; also in the
+  actions menu under "Vault"). A wrong code says nothing more than "no" and waits longer each time.
+- **How long**: unlocked **for the session of the device**, shared by all Zettai apps (one small state file in
+  `$XDG_RUNTIME_DIR`, so unlocking in the launcher unlocks Comics too), and re-locked by: manual "Lock now" (one chord),
+  an idle time (setting, default 10 minutes of no input), the screen locking or the machine sleeping, and optionally when
+  leaving the app. Reading a comic never interrupts itself: the lock applies at the next list or app launch.
+- **Opening a locked thing directly** (`comics FILE`, "Open with" from the explorer): the prompt appears once, then the
+  comic opens; refusing opens nothing and says nothing about what it was.
+- **Emergency**: "Lock now" also clears what is on screen at once (covers, thumbnails in memory).
+**What it is, honestly.** Version 1 is an **access gate in the Zettai apps** (hide and ask), not encryption: the files stay
+readable from a shell or another program. That is enough against a person who borrows the console, not against someone
+who copies the SD card. A **hard vault** (files encrypted at rest, mounted on unlock, with `gocryptfs` or `fscrypt`) is a
+separate, later decision with its own packages and risks; the design below keeps both open.
+
+## 8. Building Comics so that the vault fits later (seams, cheap now)
+1. **One door to the data.** Everything that shows a comic goes through `Catalogue`, which takes a `Gate` (default
+   `OpenGate`: everything visible). Later a `VaultGate` answers `visible(path)` and `locked_paths()`. No screen queries the
+   index directly (a test enforces it).
+2. **Derived data goes through the same door**: counts, "continue reading", recent, search, tag lists, collection sizes
+   and the series covers are computed from what the gate lets through, so nothing leaks through a total.
+3. **Caches are keyed so they can be dropped**: thumbnails and covers of a locked item are neither shown nor kept
+   readable; `ThumbCache` gets `forget(paths)` (also used when a file is deleted), called when the vault locks.
+4. **Every entry point checks the gate**: opening a path from the command line, from the explorer, from a collection,
+   a tag or a bookmark all call `gate.check(path)`; there is exactly one function that opens a comic.
+5. **Locks are data, not code**: a future table `locks(kind, key)` (kind: path prefix, tag, collection, app id) read by
+   `VaultGate`; adding it is one more migration. Comics does not write it yet.
+6. **Lock state is a shared module**, `zettai_core.vault` (pure: code check, unlocked-until, idle timer), so the launcher
+   and the explorer use the same one; Comics only calls `is_unlocked()` through the gate.
+7. **Nothing the vault hides may appear in logs, toasts, the window title or the recent-files menus.**
+
+## 9. Milestones (no durations promised; each ends with tests green, screenshots, docs, a small commit)
+| | Content | Visible result |
+|---|---|---|
+| L0 | Move `library.py` to `zettai_media` (explorer unchanged) | none |
+| L1 | `zettai_comics` skeleton, `Catalogue` + `Gate` seam, shelf of covers from the index, scanner and enrichment running, reader opened from the shelf | a shelf you can read from |
+| L2 | Home: Continue reading row, rail, filters, sort menu, series page, comic sheet, `comics PATH`, launcher entry, pick mode for folders | the library screen |
+| L3 | Tags and favourites (dialogs, tag view, multi-select tagging), overrides (series, number, title) | tag and correct |
+| L4 | Collections and manual order (grab and move), views remembered | organise and order |
+| L5 | Page removal wired into the sheet and the reader (R5), purge of old copies at start | clean up books |
+| L6 | Polish: French, four sizes for every skin, settings, device validation notes | |
+| later | Vault (own proposal review, then `zettai_core.vault`, `VaultGate`, `locks` table, prompts) | |
+
+## 10. Points to decide
+1. **Rail + shelf** home (recommended) or a single scrolling page of sections?
+2. **Comic sheet** before reading (recommended, with a setting to skip it) or read at once by default?
+3. **Move `library.py` into `zettai_media`** so tags are shared by every app (recommended)?
+4. **Series overrides**: kept in `overrides` (recommended) or written into the file's `ComicInfo.xml` (touches the files)?
+5. **Remove from library** only hides the comic (recommended); deleting the file stays the explorer's job and goes to the trash.
+6. **Vault unlock**: a button sequence as the main method (recommended) with the passphrase as an option?
+7. **Vault scope in version 1**: a hide-and-ask gate in the Zettai apps (recommended), the hard vault left for later?
+8. Anything to leave out of the first release (smart views, ratings, PDF in Comics)?
