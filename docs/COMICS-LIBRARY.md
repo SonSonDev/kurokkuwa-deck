@@ -52,6 +52,13 @@ counts; A opens the comics with that tag; several tags combine, AND by default, 
   - *Tags view*: two levels, namespaces first (with counts, plus "no namespace"), A opens its values, A again the comics.
   - *Filtering*: `artist:mimo` or a whole namespace (`artist:*`, "any artist"); several filters combine (AND, toggle for OR).
   - *On a comic*: the sheet shows its tags grouped by namespace; the shelf strip shows the first ones.
+  - *Colour of a namespace*: each namespace has a colour, shown as a small band or dot on its tags (chips, tag view, sheet,
+    shelf strip). It is a **palette slot** (eight named slots), never a raw RGB value: each skin paints the slots with colours
+    it has checked for contrast (the contract tests cover every skin and variant), so a colour is always readable and fits the
+    look; a monochrome skin renders slots as intensities or marks. The name is always written too: colour never carries the
+    meaning alone. Without any setup every namespace already has one (the usual ones have fixed defaults, others get a slot
+    from a stable hash of their name); the owner changes it from the namespace's Y menu (choose among the eight, or reset).
+    A setting turns colours off. Stored in a small `namespace_colours(namespace, slot)` table of the library (one migration).
   - *Managing*: rename or merge a value **or a whole namespace** (`artist:` to `author:`), same confirmations as below.
   - *From the file* (a setting, off by default): suggest tags from `ComicInfo.xml` (Writer, Penciller → `artist:`,
     Genre → `genre:`, Characters → `character:`, LanguageISO → `language:`), accepted with one press, never applied silently.
