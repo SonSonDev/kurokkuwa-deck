@@ -4,6 +4,7 @@ from zettai_core.actions import Action, Context, action as _a
 MEDIA_CONTEXTS: dict[str, Context] = {
     "viewer": Context("global", "Viewer"),
     "comic": Context("viewer", "Comic book"),
+    "pages": Context("list", "Pages of a comic"),
     "folders": Context("list", "Folders to scan"),
 }
 
@@ -29,6 +30,14 @@ MEDIA_ACTIONS: tuple[Action, ...] = (
     _a("comic.layout", "Next page layout", "comic", "l"),
     _a("comic.direction", "Switch the reading direction", "comic", "d"),
     _a("comic.pairing", "Pair the pages differently", "comic", "c"),
+    _a("comic.pages", "All the pages…", "comic", "p"),
+    # --- the grid of a comic's pages: look, select, remove
+    _a("pages.open", "Read from this page", "pages", "enter"),
+    _a("pages.select", "Select", "pages", "space"),
+    _a("pages.select_all", "Select all", "pages", "ctrl+a"),
+    _a("pages.invert", "Invert the selection", "pages", "ctrl+i"),
+    _a("pages.to_end", "Select from here to the end", "pages", "e"),
+    _a("pages.remove", "Remove the pages…", "pages", "delete"),
     # --- choosing the folders a media app scans
     _a("folders.toggle", "Choose or leave out this folder", "folders", "enter"),
     _a("folders.add", "Add a folder…", "folders", "a", "insert"),

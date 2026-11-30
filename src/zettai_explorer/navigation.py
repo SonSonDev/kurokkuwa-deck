@@ -23,6 +23,7 @@ from zettai_media.gallery_layer import GalleryLayer, GalleryServices
 from .trash_screen import trash_layer
 from .text_editor import TextEditorLayer, can_edit
 from .viewers import viewer_for
+from zettai_media.comic_pages_layer import open_page_grid
 from .browser import OpenFile
 
 from .browser import BrowserState
@@ -232,12 +233,15 @@ class NavController:
             return
         if self.store is not None:
             layer = viewer_for(effect.entry, self.browser.entries if entries is None else entries, self.store.get, self._edit, self.edit_image, self.store.set,
-                               progress=self.progress_store() if self.progress_store else None)
+                               progress=self.progress_store() if self.progress_store else None, on_pages=self._open_pages)
             if layer is not None:
                 self.host.push(layer)
                 return
         problem = opener.open_default(effect.entry.path, self.spawn)
         self.notify(tr("Opening “{name}”", name=effect.entry.name) if not problem else tr("Could not open: {reason}", reason=problem))
+
+    def _open_pages(self, viewer) -> None:
+        open_page_grid(viewer, self.store.get, self.host, self.notify)
 
     def _open_with(self) -> None:
         b = self.browser

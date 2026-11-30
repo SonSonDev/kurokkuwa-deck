@@ -33,8 +33,10 @@ class ComicViewerLayer(ImageViewerLayer):
     loader_workers = 1            # a book read over a network (EH) sets 2 or more: pages are fetched in parallel
 
     def __init__(self, book: CbzSource, settings: Callable[[str], object], progress: ReadingProgress | None,
-                 put: Callable[[str, object], object] | None = None):
+                 put: Callable[[str, object], object] | None = None, on_pages: Callable[["ComicViewerLayer"], None] | None = None):
+        """`on_pages(viewer)` opens the grid of pages (the app provides it, it needs the layer stack); None: no such action."""
         self.book, self.progress, self.put, self.key = book, progress, put, str(book.path)
+        self.on_pages = on_pages
         self.layout = settings("comics.layout")
         self.rtl = settings("comics.direction") == "rtl"
         self.cover = bool(settings("comics.cover"))
@@ -84,6 +86,19 @@ class ComicViewerLayer(ImageViewerLayer):
         self._lag.duration = self._seconds("comics.smooth_scroll")
         self._lag.push(moved, self._now())
 
+    def current_page(self) -> int:
+        return self._current_page()
+
+    def book_changed(self, page: int) -> None:
+        """The file was rewritten (pages removed): read it again and carry on from `page`."""
+        fresh = CbzSource(self.book.path)
+        if not fresh.count:
+            return
+        fresh.default_mode = self.book.default_mode
+        self.book = fresh
+        self._note(page)
+        self._rebuild(page)
+
     def _current_page(self) -> int:
         if self.strip is not None:
             return self.strip.current(self.viewport.w, self.viewport.h)
@@ -110,9 +125,10 @@ class ComicViewerLayer(ImageViewerLayer):
             return
         super().retry_page()
 
-    def _rebuild(self) -> None:
-        """Start again in the chosen layout, on the page being read."""
-        page = self.strip.page if self.strip is not None else self._current_page()   # a strip: the page at its start, so layouts do not drift
+    def _rebuild(self, page: int | None = None) -> None:
+        """Start again in the chosen layout, on `page` or the page being read."""
+        if page is None:
+            page = self.strip.page if self.strip is not None else self._current_page()   # a strip: the page at its start, so layouts do not drift
         self.loader.stop()
         self.source, self.index, self.loader = self._make(page)
         self._pages, self._surfaces, self._pieces, self._left, self._fitted = {}, {}, {}, {}, {}
@@ -284,7 +300,10 @@ class ComicViewerLayer(ImageViewerLayer):
 
     # --- actions
     def handle(self, action: str) -> str | None:
-        if action == "comic.layout":
+        if action == "comic.pages":
+            if self.on_pages is not None:
+                self.on_pages(self)
+        elif action == "comic.layout":
             self.layout = LAYOUTS[(LAYOUTS.index(self.layout) + 1) % len(LAYOUTS)]
             self._remember("comics.layout", self.layout)
             self._rebuild()

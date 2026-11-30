@@ -1,7 +1,7 @@
 # Decisions (newest first)
 
 ## 2026-11-30 — Removing pages from a comic: rewrite the zip, back up first, CBZ only
-- Choice: `zettai_media.comic_edit.remove_pages` copies the original to a backup folder, writes the other members (not recompressed) to a temporary file, verifies it, then renames it over the book. Pages are named by member name, never by position. `.cbr` / `.cb7` stay read-only. Proposal and remaining steps: `COMICS-PAGE-REMOVAL.md` (R1 and R2 done: the pure module, the settings and the purge of old copies; the page grid comes with the Comics app). Defaults taken for the four open points: backup on, central folder, no conversion for now, reader first.
+- Choice: `zettai_media.comic_edit.remove_pages` copies the original to a backup folder, writes the other members (not recompressed) to a temporary file, verifies it, then renames it over the book. Pages are named by member name, never by position. `.cbr` / `.cb7` stay read-only. Proposal and remaining steps: `COMICS-PAGE-REMOVAL.md` (R1 to R4 done: the pure module, the settings, the purge of old copies, and the page grid in the explorer's comic reader on `P`; the purge call and the shelf entry come with the Comics app). Defaults taken for the four open points: backup on, central folder, no conversion for now, reader first.
 - Back out: delete the module; nothing else depends on it yet. A removed page is restored from the backup copy.
 
 ## 2026-11-30 — No installation of the toolbox: one variable, `ZETTAI_SRC`

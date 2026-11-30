@@ -14,7 +14,7 @@ from .text_viewer import TextViewerLayer
 from zettai_media.viewing import FolderSource, PdfSource, pictures_of
 
 
-def viewer_for(entry, entries, settings, on_edit=None, on_edit_image=None, put=None, progress=None):
+def viewer_for(entry, entries, settings, on_edit=None, on_edit_image=None, put=None, progress=None, on_pages=None):
     """A layer for `entry` (an Entry) or None (`put` saves a setting changed from the viewer's own keys; `progress` is the store where books and films remember their place, None: nowhere). `entries` is what the list shows (the pictures around it become the slideshow)."""
     if not settings("explorer.builtin_viewers"):
         return None
@@ -38,5 +38,5 @@ def viewer_for(entry, entries, settings, on_edit=None, on_edit_image=None, put=N
         comic = CbzSource(Path(entry.path))
         if comic.count:
             comic.default_mode = settings("comics.zoom")
-            return ComicViewerLayer(comic, settings, ReadingProgress(progress) if progress else None, put)
+            return ComicViewerLayer(comic, settings, ReadingProgress(progress) if progress else None, put, on_pages)
     return None

@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from zettai_core import log as _log
+from zettai_core.i18n import N_, tr_var
 from zettai_core.paths import shared_data_dir
 
 from .comics import page_names
@@ -25,6 +26,29 @@ log = _log.get(__name__)
 # Reason codes of a refusal (the interface maps each one to a translated sentence).
 NOT_ZIP, NOT_WRITABLE, NO_SUCH_PAGE, NO_PAGE_LEFT, NO_SPACE, FAILED = (
     "not-zip", "not-writable", "no-such-page", "no-page-left", "no-space", "failed")
+
+
+REASONS = {
+    NOT_ZIP: N_("Only CBZ comics can be edited"),
+    NOT_WRITABLE: N_("This file cannot be written to"),
+    NO_SUCH_PAGE: N_("These pages are no longer in the file"),
+    NO_PAGE_LEFT: N_("A comic needs at least one page"),
+    NO_SPACE: N_("Not enough free space"),
+    FAILED: N_("Could not remove the pages"),
+}
+
+
+def reason_text(code: str) -> str:
+    return tr_var(REASONS.get(code, REASONS[FAILED]))
+
+
+def page_after_removal(pages: list[str], removed, current: int) -> int:
+    """Where to read on once `removed` pages are gone from `pages`: the same page if it stays, else the one before it."""
+    gone = set(removed)
+    if not 0 <= current < len(pages):
+        return 0
+    before = sum(1 for n in pages[:current] if n not in gone)
+    return before if pages[current] not in gone else max(0, before - 1)
 
 
 @dataclass(frozen=True)

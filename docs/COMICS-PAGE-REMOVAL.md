@@ -1,6 +1,6 @@
 # Comics — removing pages from a comic (proposal, to review before any code)
 
-Status: **approved**, R1 and R2 done (`comic_edit.py`, `tests/test_comic_edit.py`). Open points below took the recommended answers. Fits milestone C (Comics app) and the existing comic viewer.
+Status: **approved**, R1 to R4 done (`comic_edit.py`, `tests/test_comic_edit.py`). Open points below took the recommended answers. Fits milestone C (Comics app) and the existing comic viewer.
 
 ## 1. Goal
 Select several pages of a comic and remove them from the file in one go (scans, ads, duplicates, credits pages).
@@ -57,8 +57,8 @@ Category Media > group "Comic editing" (a group of its own: Comics already holds
 |---|---|
 | R1 | `comic_edit.remove_pages` + tests (no interface) — done |
 | R2 | Settings (`comic_edit.backup`, `comic_edit.backup_keep`, `comic_edit.confirm`) and backup purge (`purge_backups`, to be called when the app starts) — done |
-| R3 | Page grid layer with multi-selection, wired to the viewer |
-| R4 | Post-removal refresh (progress, index, thumbnails) |
+| R3 | Page grid layer with multi-selection, wired to the reader (`P`) — done, in the explorer's viewer |
+| R4 | Post-removal refresh — done for the reader (rebuilt on the new file, progress recorded); thumbnails refresh by themselves (the key holds the mtime); the shelf's index row refreshes with the Comics app (C1) |
 | R5 | Entry from the shelf, catalogs, screenshots at four sizes, docs |
 
 ## 9. Points to decide

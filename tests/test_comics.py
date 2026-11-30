@@ -157,6 +157,27 @@ class LayerTests(Tmp):
         self.addCleanup(layer.loader.stop)
         return layer
 
+    def test_the_pages_action_asks_the_app_and_does_nothing_without_one(self):
+        L = self.layer()
+        L.handle("comic.pages")                                              # no app behind: nothing happens
+        asked = []
+        L.on_pages = asked.append
+        L.handle("comic.pages")
+        self.assertEqual(asked, [L])
+
+    def test_after_pages_are_removed_the_reader_shows_the_rewritten_book_from_the_given_page(self):
+        from zettai_media import comic_edit
+        L = self.layer()
+        L.go_to_page(5)
+        res = comic_edit.remove_pages(L.book.path, ["01.png", "02.png", "06.png"])
+        self.assertTrue(res.ok)
+        L.book_changed(comic_edit.page_after_removal([f"{i:02d}.png" for i in range(1, 9)], res.removed, 5))
+        self.assertEqual((L.book.count, L.index), (5, 2))                    # 8 pages - 3; page 06 is gone: back to 05, now the third
+        self.assertEqual(self.progress.page_for(L.key, 5), 2)
+        L.layout = "scroll"                                                  # the other layouts follow the new book too
+        L._rebuild()
+        self.assertEqual((L.book.count, L.strip.page), (5, 2))
+
     def test_the_bars_are_hidden_when_the_comic_opens_if_the_setting_says_so_and_f_brings_them_back(self):
         self.assertTrue(self.layer().bars)                                   # (the test settings leave it off: bars shown as before)
         L = self.layer(**{"comics.fullscreen": True})
