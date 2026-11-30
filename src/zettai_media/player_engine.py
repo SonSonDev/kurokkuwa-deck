@@ -284,9 +284,9 @@ def _reap(proc) -> None:
     """Wait for a killed process and close its pipe (without this every seek would leak a file descriptor)."""
     try:
         proc.wait(timeout=2)
-    except Exception as exc:
-        log.warning("_reap: ignored %s", exc, exc_info=True)
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        log.warning("_reap: the process did not end: %r", exc)
     try:
         proc.stdout.close()
-    except Exception as exc:
-        log.warning("_reap: ignored %s", exc, exc_info=True)
+    except (OSError, AttributeError) as exc:
+        log.debug("_reap: ignored %r", exc)

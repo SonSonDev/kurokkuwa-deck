@@ -6,6 +6,7 @@ once, and is called when a viewer closes. The first time the default store is op
 files before the index existed are imported once; those files are left untouched. Pure: no Pygame."""
 from __future__ import annotations
 
+import sqlite3
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -50,7 +51,8 @@ class ProgressStore:
                 else:
                     self.index.set_progress(path, p.position, p.total, p.finished, p.updated)
             self._last_flush = self._clock()
-        except Exception:                                       # a busy or full disk: the place is simply not remembered this time
+        except (sqlite3.Error, OSError) as exc:                 # a busy or full disk: the place is simply not remembered this time
+            log.debug("flush: %r", exc)
             for path, p in pending.items():
                 self._pending.setdefault(path, p)
 
@@ -100,7 +102,7 @@ def store_for(data_dir: Path | None = None, config_dir: Path | None = None) -> P
         config = Path(config_dir) if config_dir else shared_config_dir()
         try:
             migrate_json_progress(index, config / "reading-progress.json", config / "playback-progress.json")
-        except Exception as exc:                                       # never keep an app from starting over old places
+        except Exception as exc:                                       # noqa: BLE001 - never keep an app from starting over old places
             log.warning("store_for: ignored %s", exc, exc_info=True)
         _stores[data_dir] = ProgressStore(index)
     return _stores[data_dir]

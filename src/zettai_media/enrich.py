@@ -16,6 +16,8 @@ from pathlib import Path
 from .comics import CbzSource
 from .index import KINDS, Item, MediaIndex
 from .media_preview import probe_streams
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 BATCH = 20
 
@@ -42,7 +44,8 @@ def facts_for(kind: str, path: str, probe: Callable[[Path], dict | None] = probe
     if kind == "comics":
         try:
             count = pages(Path(path))
-        except Exception:                                       # noqa: BLE001 - a damaged archive is not an error here
+        except Exception as exc:                                # noqa: BLE001 - a damaged archive is not an error here
+            log.debug("facts_for: %s: %r", path, exc)
             return None
         return {"meta": {"pages": count}} if count else None
     if kind in ("music", "videos"):
@@ -101,6 +104,7 @@ class Enricher:
         try:
             index = MediaIndex(self.index_path)
         except Exception as exc:                               # noqa: BLE001 - reported, never raised in a thread
+            log.warning("enrichment could not open the index", exc_info=True)
             self.error = str(exc)
             return
         try:
@@ -114,7 +118,8 @@ class Enricher:
                     self._one(index, item)
                     if self._pause:
                         time.sleep(self._pause)
-        except Exception as exc:                               # noqa: BLE001
+        except Exception as exc:                               # noqa: BLE001 - reported, never raised in a thread
+            log.warning("enrichment stopped", exc_info=True)
             self.error = str(exc)
         finally:
             index.close()
@@ -122,7 +127,8 @@ class Enricher:
     def _one(self, index: MediaIndex, item: Item) -> None:
         try:
             facts = facts_for(item.kind, item.path, self._probe, self._pages)
-        except Exception:                                       # noqa: BLE001 - one bad file never stops the others
+        except Exception as exc:                                # noqa: BLE001 - one bad file never stops the others
+            log.debug("enrichment: %s: %r", item.path, exc)
             facts = None
         if facts is None:
             self.failed += 1

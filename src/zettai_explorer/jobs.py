@@ -13,6 +13,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from .fileops import Answer, Conflict, Decision, OpResult, Progress
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 
 @dataclass
@@ -57,7 +59,8 @@ class Job:
     def _run(self) -> None:
         try:
             self.result = self._work(JobContext(self._ask, self._report, self.cancel_event))
-        except BaseException as exc:  # a bug in the work must reach the UI as a failed job, not die silently in a thread
+        except BaseException as exc:  # noqa: BLE001 - a bug in the work must reach the UI as a failed job, not die silently in a thread
+            log.warning("job %r failed", self.title, exc_info=True)
             self.error = exc
             self.result = OpResult(failed=[(None, f"{type(exc).__name__}: {exc}")])  # type: ignore[list-item]
 

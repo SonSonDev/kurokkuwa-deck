@@ -15,6 +15,8 @@ from pathlib import Path
 from typing import Callable
 
 from zettai_core.i18n import tr
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 TIMEOUT = 10  # seconds per program call: a damaged file must not hold the preview worker
 
@@ -45,7 +47,8 @@ def _picture(png: bytes, thumb_px: int) -> tuple[int, int, bytes] | None:
             im.thumbnail((thumb_px, thumb_px))
             rgba = im.convert("RGBA")
             return rgba.width, rgba.height, rgba.tobytes()
-    except Exception:  # not a picture after all
+    except Exception as exc:  # noqa: BLE001 - not a picture after all
+        log.debug("_picture: %r", exc)
         return None
 
 

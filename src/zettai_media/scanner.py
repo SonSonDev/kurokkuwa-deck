@@ -104,6 +104,7 @@ class Scanner:
         try:
             index = MediaIndex(self.index_path)
         except Exception as exc:                               # noqa: BLE001 - reported, never raised in a thread
+            log.warning("scan could not open the index", exc_info=True)
             self.error = str(exc)
             return
         try:
@@ -111,7 +112,8 @@ class Scanner:
                 if self._cancel.is_set():
                     return
                 self._scan_root(index, root.rstrip("/") or "/")
-        except Exception as exc:                               # noqa: BLE001
+        except Exception as exc:                               # noqa: BLE001 - reported, never raised in a thread
+            log.warning("scan stopped", exc_info=True)
             self.error = str(exc)
         finally:
             index.close()

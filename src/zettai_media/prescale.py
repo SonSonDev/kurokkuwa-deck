@@ -10,6 +10,8 @@ import threading
 from collections import OrderedDict
 
 from PIL import Image
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 Key = tuple          # whatever names a page and the size wanted, chosen by the caller
 
@@ -91,7 +93,8 @@ class Prescaler:
                     if image.size != size_out:
                         image = image.resize(size_out, Image.Resampling.BILINEAR if smooth else Image.Resampling.NEAREST)
                     out = image.tobytes()
-            except Exception:                                              # a bad page: it stays unscaled (drawn the slower way)
+            except Exception as exc:                                       # noqa: BLE001 - a bad page stays unscaled (drawn the slower way)
+                log.debug("_work: %r", exc)
                 out = None
             with self._cond:
                 self._busy = False

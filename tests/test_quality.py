@@ -4,6 +4,7 @@ Lower a number when you fix some of it (the failure message says when the code i
 never raise one. Reasons for each rule are in docs/AUDIT.md.
 """
 import ast
+import re
 import unittest
 from pathlib import Path
 
@@ -17,7 +18,7 @@ BIG_FILES = {
     "zettai_explorer/fileops.py": 430, "zettai_media/image_viewer.py": 407,
 }
 MAX_SWALLOWED = 2         # only the two `queue.Full` flow-control handlers; the rest log what they survive
-MAX_BROAD = 28            # `except Exception` / bare `except`
+MAX_BROAD = 0             # unjustified `except Exception` / bare `except`: narrow it, or `# noqa: BLE001 - why` (a cleanup that re-raises is fine)
 
 
 def sources():
@@ -64,19 +65,27 @@ class QualityRatchetTests(unittest.TestCase):
             self.assertLess(limit - lines, 40, f"{name} shrank to {lines}: lower its limit ({limit}) to keep the gain")
 
     def test_swallowed_errors_do_not_grow(self):
-        swallowed = broad = 0
+        swallowed = 0
         for _, _, tree in sources():
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ExceptHandler) and len(node.body) == 1 and isinstance(node.body[0], (ast.Pass, ast.Continue)):
+                    swallowed += 1
+        self.assertLessEqual(swallowed, MAX_SWALLOWED, "a new handler swallows an error: log it or narrow it")
+        self.assertGreater(swallowed, MAX_SWALLOWED - 5, f"only {swallowed} swallowing handlers left: lower the ratchet ({MAX_SWALLOWED})")
+
+    def test_a_broad_except_is_either_a_cleanup_that_re_raises_or_justified(self):
+        found = []
+        for path, text, tree in sources():
+            lines = text.split("\n")
             for node in ast.walk(tree):
                 if not isinstance(node, ast.ExceptHandler):
                     continue
-                if len(node.body) == 1 and isinstance(node.body[0], (ast.Pass, ast.Continue)):
-                    swallowed += 1
-                if node.type is None or (isinstance(node.type, ast.Name) and node.type.id in ("Exception", "BaseException")):
-                    broad += 1
-        self.assertLessEqual(swallowed, MAX_SWALLOWED, "a new handler swallows an error: log it or narrow it")
-        self.assertLessEqual(broad, MAX_BROAD, "a new broad `except Exception`: catch what can really happen")
-        for name, count, limit in (("swallowed", swallowed, MAX_SWALLOWED), ("broad", broad, MAX_BROAD)):
-            self.assertGreater(count, limit - 5, f"only {count} {name} handlers left: lower the ratchet ({limit}) to keep the gain")
+                broad = node.type is None or (isinstance(node.type, ast.Name) and node.type.id in ("Exception", "BaseException"))
+                re_raises = isinstance(node.body[-1], ast.Raise)
+                justified = re.search(r"noqa: BLE001 - \S", lines[node.lineno - 1]) is not None
+                if broad and not re_raises and not justified:
+                    found.append(f"{path.relative_to(SRC)}:{node.lineno}")
+        self.assertEqual(found, [], "narrow the exception, or say why on the line: `# noqa: BLE001 - reason`")
 
 
 if __name__ == "__main__":

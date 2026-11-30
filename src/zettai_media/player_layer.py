@@ -20,6 +20,8 @@ from zettai_ui.painter import Painter
 from .media_preview import audio_preview, format_duration
 from .player_engine import MediaInfo, PlayerEngine, probe_media
 from .playback_progress import FLUSH_SECONDS, PlaybackProgress
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 SEEK_SETTLE = 0.25        # seconds without a seek key before the decoders restart at the target
 VOLUME_STEP = 0.1
@@ -82,7 +84,8 @@ class PlayerLayer:
         if info.has_audio:
             try:
                 sink = self._sink_factory() if self._sink_factory else _mixer_sink(int(self.get("playback.audio_buffer") or 4096))
-            except Exception as exc:     # no sound card, busy device: play the picture anyway
+            except Exception as exc:     # noqa: BLE001 - no sound card, busy device, any driver error: play the picture anyway
+                log.warning("no sound: %r", exc)
                 self.note = tr("No sound: {reason}", reason=str(exc) or type(exc).__name__)
         width = int(self.get("playback.video_size"))
         self.engine = PlayerEngine(self.path, info, sink, max_size=(width, width), fps=float(self.get("playback.video_fps")),

@@ -19,6 +19,8 @@ from zettai_core.i18n import N_, tr, tr_var, trn
 from zettai_media import media_preview
 from zettai_media.filekinds import kind_of
 from zettai_core.sorting import natural_key
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 TEXT_KINDS = {"text", "markdown", "html"}
 _KIND_NAMES = {"image": N_("Picture"), "video": N_("Video"), "audio": N_("Audio"), "pdf": N_("PDF document"), "comic": N_("Comic book"),
@@ -138,7 +140,8 @@ def _image(path: Path, st: os.stat_result, sub: str, limits: PreviewLimits) -> P
             im.thumbnail((limits.thumb_px, limits.thumb_px))
             rgba = im.convert("RGBA")
             data = (rgba.width, rgba.height, rgba.tobytes())
-    except Exception:  # an unreadable or unsupported picture (or a missing Pillow) is not an error of ours: no thumbnail
+    except Exception as exc:  # noqa: BLE001 - an unreadable or unsupported picture (or a missing Pillow) is no error of ours: no thumbnail
+        log.debug("_image: %s: %r", path, exc)
         return PreviewData("info", path.name, sub, info, note=tr("This picture cannot be previewed"))
     info.insert(0, (tr("Dimensions"), f"{width} × {height}"))
     if fmt:
@@ -258,7 +261,8 @@ class PreviewManager:
                 key = self._key(path, limits)
                 try:
                     data = build_preview(path, limits)
-                except Exception as exc:  # a bug must show as "no preview", never kill the thread
+                except Exception as exc:  # noqa: BLE001 - a bug must show as "no preview", never kill the thread
+                    log.warning("preview of %s failed", path, exc_info=True)
                     data = PreviewData("error", path.name, note=f"{type(exc).__name__}: {exc}")
                 with self._lock:
                     self._cache[key] = data

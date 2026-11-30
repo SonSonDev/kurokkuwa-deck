@@ -58,7 +58,8 @@ class TrackballReader:
             self._evdev = evdev
         try:
             dev = self._find()
-        except Exception as exc:  # never let a device problem reach the interface
+        except Exception as exc:  # noqa: BLE001 - never let a device problem (evdev raises many kinds) reach the interface
+            log.warning("trackball: %r", exc)
             self.status = tr("unavailable: {error}", error=exc)
             return False
         if dev is None:

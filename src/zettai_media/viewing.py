@@ -18,6 +18,8 @@ from PIL import Image, ImageOps
 from zettai_core.i18n import N_
 
 from .filekinds import kind_of
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 MIN_SCALE, MAX_SCALE = 0.05, 16.0
 MODES = ("fit", "width", "actual", "custom")
@@ -285,6 +287,7 @@ class PageLoader:
             try:
                 result = self.source.load(i, self.max_side)
             except Exception as exc:                  # noqa: BLE001 - a source that raises must not end the worker
+                log.debug("load of page %s failed: %r", i, exc)
                 result = Loaded((1, 1), (), error=str(exc) or type(exc).__name__)
             self.builds += 1
             with self._lock:

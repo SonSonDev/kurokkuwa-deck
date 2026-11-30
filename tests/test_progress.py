@@ -1,5 +1,6 @@
 """The progress store (places of books and films in the shared index) and the one-time import of the old JSON files."""
 import json
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -80,6 +81,20 @@ class StoreTests(Tmp):
         self.clock.now += 20
         store.flush()
         self.assertEqual(index.progress("/a").position, 1)          # written when the disk works again
+
+    def test_a_busy_database_loses_nothing_and_never_raises(self):
+        index = self.index()
+        store = ProgressStore(index, self.clock)
+        original = index.set_progress
+
+        def busy(*a, **k):
+            raise sqlite3.OperationalError("database is locked")      # another app is writing the shared index
+        index.set_progress = busy
+        store.put("/a", 1, 9)                                       # must not raise
+        index.set_progress = original
+        self.clock.now += 20
+        store.flush()
+        self.assertEqual(index.progress("/a").position, 1)
 
 
 class MigrationTests(Tmp):
