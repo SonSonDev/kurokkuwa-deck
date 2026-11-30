@@ -3,6 +3,7 @@
 ## 2026-11-30 — The Tags view, namespace colours and tag management (L3, step 3)
 - Choice: a two-level list in the rail (`tagbrowser.py`, pure), drawn by `screen.draw_tag_list`; the counts come from the comics the gate lets through, not from every file the explorer tagged. A namespace colour is a palette slot painted by the skin (`Skin.tag_colour`, 8 slots; a monochrome skin such as Phosphor varies brightness); `tests/test_skins_contract.py` checks each slot is readable (contrast ≥ 3) and that the eight differ, in every skin and variant. The colour is chosen by cycling (`C`) rather than from a picker: one button, the result visible at once on the row.
 - Renaming, merging and deleting act on the shared `library.db`, so they reach every file carrying the tag, in the explorer too. Delete asks first (Cancel by default); the names say what is touched.
+- A row « No {namespace} » ends the second level: the comics that carry no tag of that namespace (total of the library minus those that do), found with a negated selector (`-serie:*`, `-sci-fi`); `-:*` is « no plain tag ». It stands for comics, so rename, merge and delete refuse it (deleting from that row must never take the namespace away).
 - Found by looking at the picture, not by the tests: with no comic on the shelf the « No comics yet » message hid the Tags view. A test now checks the list is drawn.
 - Back out: `git revert`; tags and colours stay in `library.db` (the colours table is ignored by older versions).
 

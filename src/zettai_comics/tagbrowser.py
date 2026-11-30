@@ -14,7 +14,7 @@ from zettai_media import tagging
 
 @dataclass(frozen=True)
 class TagRow:
-    kind: str                   # "ns" (a namespace), "all" (every tag of it) or "tag"
+    kind: str                   # "ns" (a namespace), "all" (every tag of it), "tag", or "none" (the comics without a tag of it)
     label: str
     hint: str                   # "3 tags · 12 comics"
     slot: int | None            # palette slot of the namespace; None: no colour
@@ -25,15 +25,16 @@ class TagRow:
 class TagBrowser:
     def __init__(self):
         self.groups: list[tagging.NamespaceRow] = []
+        self.total = 0                      # comics in the library: those without any tag of a namespace are total - its comics
         self.chosen: dict[str, int] = {}
         self.space: str | None = None       # the namespace opened (level 2); None: level 1
         self.cursor = 0
         self.top = 0
 
-    def set_data(self, groups: Sequence[tagging.NamespaceRow], chosen: dict[str, int]) -> None:
+    def set_data(self, groups: Sequence[tagging.NamespaceRow], chosen: dict[str, int], total: int = 0) -> None:
         """New data; the cursor stays on the same row when it still exists, else on its neighbour."""
         keep = self.current
-        self.groups, self.chosen = list(groups), dict(chosen)
+        self.groups, self.chosen, self.total = list(groups), dict(chosen), total
         if self.space is not None and not any(g.namespace == self.space for g in self.groups):
             self.space = None                                  # the namespace was emptied meanwhile
         rows = self.rows()
@@ -55,8 +56,13 @@ class TagBrowser:
         if self.space:
             out.append(TagRow("all", tr("All of {namespace}", namespace=self.space), trn("{n} comic", "{n} comics", group.comics),
                               slot, f"{self.space}:*", group.comics))
-        return out + [TagRow("tag", tagging.split_tag(name)[1] if self.space else name, str(count), slot, name, count)
-                      for name, count in group.tags]
+        out += [TagRow("tag", tagging.split_tag(name)[1] if self.space else name, str(count), slot, name, count)
+                for name, count in group.tags]
+        without = self.total - group.comics
+        if without > 0:                                        # the comics that have no tag here: found by asking for none of them
+            label = tr("No {namespace}", namespace=self.space) if self.space else tr("No plain tag")
+            out.append(TagRow("none", label, trn("{n} comic", "{n} comics", without), slot, f"-{self.space}:*", without))
+        return out
 
     @property
     def current(self) -> TagRow | None:
@@ -104,6 +110,8 @@ class TagBrowser:
             return []
         if row.kind == "tag":
             return [row.name]
+        if row.kind == "none":
+            return []                                          # it stands for comics, not for tags: nothing to rename or delete
         group = next((g for g in self.groups if g.namespace == (row.name if row.kind == "ns" else self.space)), None)
         return [n for n, _ in group.tags] if group else []
 

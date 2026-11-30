@@ -36,6 +36,25 @@ class Browsing(unittest.TestCase):
         self.b.move("nav.down")
         self.assertEqual(self.b.open(), "artist:mimo")
 
+    def test_a_none_row_counts_the_comics_without_a_tag_of_the_namespace(self):
+        self.b.set_data(groups(), {}, total=20)
+        self.b.cursor = 1                                                     # serie: 12 of the 20 comics have one
+        self.b.open()
+        last = self.b.rows()[-1]
+        self.assertEqual((last.kind, last.label, last.name, last.comics, last.hint), ("none", "No serie", "-serie:*", 8, "8 comics"))
+        self.b.move("nav.last")
+        self.assertEqual(self.b.tags_under_cursor(), [])                      # it stands for comics: nothing to rename or delete
+
+    def test_no_none_row_when_every_comic_has_a_tag_there_or_the_total_is_unknown(self):
+        self.b.set_data(groups(), {}, total=12)
+        self.b.cursor = 1
+        self.b.open()
+        self.assertNotIn("none", [r.kind for r in self.b.rows()])
+        self.b.back()
+        self.b.set_data(groups(), {})                                          # total unknown: no row either
+        self.b.open()
+        self.assertNotIn("none", [r.kind for r in self.b.rows()])
+
     def test_the_plain_tags_open_without_an_all_row(self):
         self.b.cursor = 2
         self.b.open()

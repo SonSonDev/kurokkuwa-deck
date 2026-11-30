@@ -41,7 +41,7 @@ from zettai_ui.views import FooterView
 from .actions import ACTIONS, CONTEXTS, MENU_GROUPS
 from .catalogue import Catalogue, Gate
 from .jobs import LibraryJobs
-from .screen import VIEW_NAMES, draw_shelf
+from .screen import VIEW_NAMES, draw_shelf, filter_label
 from .shelf_actions import FILTER_NAMES, ShelfActions
 from .state import ShelfState
 from .tag_actions import TagActions
@@ -115,7 +115,7 @@ class App(TagActions, ShelfActions, AppShell):
         """Read the shelf again from the catalogue (the focus stays on the same comic)."""
         s, cat = self.state, self.catalogue
         if s.view == "tags":
-            s.browser.set_data(cat.tag_rows(), cat.colours())
+            s.browser.set_data(cat.tag_rows(), cat.colours(), cat.total())
             s.set_data([], [])
             return
         if s.view == "recent":
@@ -200,7 +200,7 @@ class App(TagActions, ShelfActions, AppShell):
             out.append(s.browser.title)
         if s.filter != "all":
             out.append(tr_var(FILTER_NAMES[s.filter]))
-        out += ["#" + t for t in s.tags]
+        out += [filter_label(t) for t in s.tags]
         return tuple(out)
 
     def _cover(self, path: str) -> pygame.Surface | None:

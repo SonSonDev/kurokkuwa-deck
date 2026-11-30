@@ -30,6 +30,14 @@ class Band:
     title: str = ""
 
 
+def filter_label(selector: str) -> str:
+    """How a tag filter reads in the top bar: `#serie:berserk`, `#artist:*`, or « No artist » for `-artist:*`."""
+    if selector.startswith("-") and selector.endswith(":*"):
+        space = selector[1:-2]
+        return tr("No {namespace}", namespace=space) if space else tr("No plain tag")
+    return "#" + selector
+
+
 def shelf_columns(width: int, cell_w: int) -> int:
     return max(1, width // max(1, cell_w))
 

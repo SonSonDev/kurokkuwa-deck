@@ -195,6 +195,21 @@ class TagTests(unittest.TestCase):
         self.assertEqual((cat.tags_of("/c/1.cbz"), cat.complete("ar"), cat.colours(), cat.tag_rows()), ([], "ar", {}, []))
 
 
+class NegatedFilters(unittest.TestCase):
+    def test_a_minus_asks_for_the_absence(self):
+        from zettai_comics.catalogue import _tagged
+        e = Entry("/x", "x", 0, "new", 0.0, 0.0, ("artist:mimo", "sci-fi"))
+        self.assertTrue(_tagged(e, ["artist:*", "sci-fi"]))
+        self.assertFalse(_tagged(e, ["-artist:*"]))
+        self.assertTrue(_tagged(e, ["-parody:*"]))
+        self.assertFalse(_tagged(e, ["-sci-fi"]))
+        self.assertTrue(_tagged(e, ["-sci-fo", "artist:mimo"]))
+        self.assertTrue(_tagged(e, [":*"]))                                    # a plain tag exists
+        self.assertFalse(_tagged(e, ["-:*"]))
+        self.assertTrue(_tagged(Entry("/y", "y", 0, "new", 0.0, 0.0, ("artist:a",)), ["-:*"]))
+        self.assertTrue(_tagged(Entry("/z", "z", 0, "new", 0.0, 0.0), ["-artist:*"]))
+
+
 class StateTests(unittest.TestCase):
     def state(self, n=7, cont=2, cols=3):
         s = ShelfState()
@@ -665,12 +680,48 @@ class ShelfTests(AppCase):
         self.open_tags(app)
         self.assertEqual([r.name for r in app.state.browser.rows()], ["artist", "serie", ""])
         self.press(app, "down", "enter")                                      # the serie namespace
-        self.assertEqual([r.label for r in app.state.browser.rows()], ["All of serie", "berserk", "vinland"])
+        self.assertEqual([r.label for r in app.state.browser.rows()], ["All of serie", "berserk", "vinland", "No serie"])
         self.assertEqual(app._crumbs(), ("Tags", "serie"))
         self.press(app, "down", "enter")                                      # serie:berserk: back to the shelf, filtered
         self.assertEqual((app.state.view, app.state.tags), ("library", ["serie:berserk"]))
         self.assertEqual([e.title for e in app.state.entries], ["Series 01", "Series 02", "Series 03"])
         self.assertEqual(app._crumbs()[-1], "#serie:berserk")
+
+    def test_the_none_row_shows_the_comics_without_any_tag_of_the_namespace(self):
+        app = self.make()
+        self.settle(app)
+        self.tagged_library(app)                                              # serie on four of the six comics
+        self.open_tags(app)
+        self.press(app, "down", "enter", "end")                               # the last row of the serie namespace
+        row = app.state.browser.current
+        self.assertEqual((row.kind, row.label, row.hint, row.name), ("none", "No serie", "2 comics", "-serie:*"))
+        self.press(app, "enter")
+        self.assertEqual((app.state.view, app.state.tags), ("library", ["-serie:*"]))
+        self.assertEqual([e.title for e in app.state.entries], ["Series 05", "Series 06"])
+        self.assertEqual(app._crumbs()[-1], "No serie")
+
+    def test_the_none_row_of_the_plain_tags_and_its_limits(self):
+        app = self.make()
+        self.settle(app)
+        self.tagged_library(app)                                              # sci-fi on one comic only
+        self.open_tags(app)
+        self.press(app, "end", "enter", "end")                                # (no namespace), then its last row
+        self.assertEqual(app.state.browser.current.label, "No plain tag")
+        self.press(app, "enter")
+        self.assertEqual(len(app.state.entries), 5)
+        self.press(app, "v", "end", "delete")                                 # back in the Tags view, on the none row: nothing is deleted
+        self.assertFalse(app.layers)
+        self.assertIn("no tag here", app._toast)
+        self.assertEqual(len(app.catalogue.entries(tags=("serie:berserk",))), 3)
+
+    def test_the_none_row_is_hidden_when_every_comic_has_a_tag_of_the_namespace(self):
+        app = self.make()
+        self.settle(app)
+        app.catalogue.tag([e.path for e in app.state.entries], ["all:yes"])
+        app.refresh()
+        self.open_tags(app)
+        self.press(app, "enter")
+        self.assertEqual([r.kind for r in app.state.browser.rows()], ["all", "tag"])
 
     def test_the_tags_view_is_drawn_even_when_no_comic_is_on_the_shelf(self):
         from unittest import mock

@@ -20,6 +20,9 @@ class TagActions:
         if self.state.view != "tags" or row is None:
             self.toast(tr("Open the Tags view first (V)"))
             return
+        if row.kind == "none":
+            self.toast(tr("This row stands for the comics that have no tag here"))
+            return
         {"tags.rename": self._ask_rename, "tags.merge": self._ask_merge, "tags.delete": self._ask_delete,
          "tags.colour": self._next_colour}[action](row)
 

@@ -56,10 +56,18 @@ class Entry:
 
 
 def _tagged(entry: Entry, selectors) -> bool:
-    """Every selector matches one of the comic's tags: a tag name, or `artist:*` for any tag of a namespace."""
+    """Every selector holds for the comic. A selector is a tag name, `artist:*` (any tag of a namespace; `:*`: any tag without one),
+    or either of them behind a minus (`-artist:*`: no tag of that namespace; `-sci-fi`: not that tag)."""
     names = {t.lower() for t in entry.tags}
     spaces = {tagging.split_tag(t)[0].lower() for t in entry.tags}
-    return all((s[:-2].lower() in spaces) if s.endswith(":*") else s.lower() in names for s in selectors)
+
+    def holds(selector: str) -> bool:
+        want = not selector.startswith("-") or selector == "-"
+        body = selector[1:] if selector.startswith("-") and selector != "-" else selector
+        found = (body[:-2].lower() in spaces) if body.endswith(":*") else body.lower() in names
+        return found == want
+
+    return all(holds(s) for s in selectors)
 
 
 def _wanted(entry, filter: str) -> bool:
