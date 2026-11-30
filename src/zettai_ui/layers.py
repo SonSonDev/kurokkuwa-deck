@@ -15,11 +15,11 @@ from zettai_core.i18n import tr
 from zettai_core.keymap import Keymap, format_chord
 from zettai_core.keymap_editor import KeymapEditor
 
+from .layerstack import CLOSE
 from .metrics import scroll_to
 from .painter import Painter
 from .views import HelpRow, MenuRow
 
-CLOSE = "close"
 _STEPS = {"nav.up": -1, "nav.down": 1, "nav.scroll_up": -1, "nav.scroll_down": 1, "nav.first": -10 ** 9, "nav.last": 10 ** 9}
 
 

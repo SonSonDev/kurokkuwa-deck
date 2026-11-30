@@ -22,7 +22,8 @@ from zettai_core.paths import app_config_dir, migrate_config, shared_cache_dir, 
 from zettai_ui.display import detect_ppi, hide_pointer
 from zettai_core.settings_store import SettingsStore
 from zettai_ui.input import chord_from_event, held_modifiers, wheel_chord
-from zettai_ui.layers import CLOSE, HelpLayer, KeymapLayer, MenuItem, MenuLayer
+from zettai_ui.layerstack import LayerStack
+from zettai_ui.layers import HelpLayer, KeymapLayer, MenuItem, MenuLayer
 from zettai_ui.settings_layer import SettingsLayer
 from zettai_ui.trackball_input import TrackballInput, route_ball_steps, trackball_test_layer
 from zettai_ui.actionmenu import actions_menu
@@ -105,7 +106,7 @@ class App:
         self.preview = PreviewManager(self._preview_limits)
         self._pv_target: tuple[str, float] | None = None   # (path under the cursor, when it got there)
         self._drew_loading_preview = False                 # the last frame showed "loading": one more is needed when it arrives
-        self.layers: list = []
+        self.layers = LayerStack()
         self.trash = trash or Trash()
         try:
             self.library = Library(self.shared_dir / "library.db")
@@ -222,7 +223,7 @@ class App:
 
     @property
     def context(self) -> str:
-        return self.layers[-1].context if self.layers else "browser"
+        return self.layers.context("browser")
 
     # --- thumbnails and the picture wall
     def thumbs_cache(self) -> ThumbCache:
@@ -362,9 +363,8 @@ class App:
 
     def on_chord(self, chord: str) -> None:
         self.dirty = True
-        top = self.layers[-1] if self.layers else None
-        if top is not None and top.wants_raw_keys:
-            top.raw_chord(chord)
+        if self.layers.wants_raw_keys():
+            self.layers.raw_chord(chord)
             self._reap_layers()
             return
         action = self.keymap.resolve(self.context, chord)
@@ -373,19 +373,13 @@ class App:
 
     def on_text(self, text: str) -> None:
         """Typed characters (Pygame TEXTINPUT) go to the layer that edits text, if any."""
-        top = self.layers[-1] if self.layers else None
-        if top is not None and getattr(top, "accepts_text", False):
-            top.type_text(text)
+        if self.layers.accepts_text():
+            self.layers.type_text(text)
             self.dirty = True
 
-    def _reap_layers(self) -> None:
-        """Remove layers that closed themselves (a dialog confirmed or cancelled by a raw key) and run their follow-up."""
-        for layer in [l for l in self.layers if getattr(l, "closed", False)]:
-            self.layers.remove(layer)
-            self.dirty = True
-            self._adopt_background(layer)
-            if getattr(layer, "after_close", None):
-                layer.after_close()
+    def _reap_layers(self) -> bool:
+        """Remove the layers that ended themselves (the picker, once its child answered) and adopt what they left behind."""
+        return self.layers.reap(self._adopt_background)
 
     @property
     def exit_code(self) -> int:
@@ -394,7 +388,7 @@ class App:
 
     def run_action(self, action: str) -> None:
         self.dirty = True
-        top = self.layers[-1] if self.layers else None
+        top = self.layers.top
         if action == "pick.confirm" and self.picker is None:
             return                                           # only meaningful when another app asked the explorer to choose
         if self.picker is not None and top is None and self.picker.intercept(action, self.browser, self.toast):
@@ -433,12 +427,7 @@ class App:
         elif action.startswith("media."):
             self._media_action(action)
         elif top is not None:
-            if top.handle(action) == CLOSE or getattr(top, "closed", False):
-                self.layers.remove(top)
-                self._adopt_background(top)
-                if getattr(top, "after_close", None):
-                    top.after_close()
-                self._reap_layers()                  # a dialog may have closed the layer below it (the editor after "Discard")
+            self.layers.dispatch(action, self._adopt_background)     # also reaps what the dialog closed below it (the editor after "Discard")
         elif action == "browser.sort":
             self.layers.append(self._sort_menu())
         elif action == "browser.layout":
@@ -522,7 +511,7 @@ class App:
 
     def on_ball(self, steps) -> None:
         """Trackball steps become actions through the keymap (so they are remappable and depend on the context)."""
-        if route_ball_steps(steps, self.keymap, self.context, self.layers[-1] if self.layers else None, self.run_action):
+        if route_ball_steps(steps, self.keymap, self.context, self.layers.top, self.run_action):
             self.dirty = True
 
     # --- layers
@@ -691,7 +680,7 @@ class App:
                 self.dirty = True
             self._tick_background()
             self.on_ball(self.ball.poll(held_modifiers(), active=pygame.key.get_focused()))
-            if self.layers and getattr(self.layers[-1], "live", False):
+            if self.layers.is_live():
                 self.dirty = True
             if self._toast and time.monotonic() > self._toast_until:
                 self.dirty = True

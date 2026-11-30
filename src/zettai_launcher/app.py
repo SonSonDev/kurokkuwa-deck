@@ -27,7 +27,8 @@ from zettai_core.settings_store import SettingsStore
 from zettai_ui.input import chord_from_event, held_modifiers, lone_modifier, wheel_chord
 from zettai_ui.homeview import draw_home, home_viewport
 from zettai_ui.dialogs import choice_layer
-from zettai_ui.layers import CLOSE, HelpLayer, KeymapLayer, MenuItem, MenuLayer
+from zettai_ui.layerstack import LayerStack
+from zettai_ui.layers import HelpLayer, KeymapLayer, MenuItem, MenuLayer
 from zettai_ui.settings_layer import SettingsLayer
 from zettai_ui.trackball_input import TrackballInput, route_ball_steps, trackball_test_layer
 from zettai_ui.metrics import Viewport, make_metrics, scroll_to
@@ -82,7 +83,7 @@ class LauncherApp:
         self.pad_ctx: str | None = None
         self.pad_raw = False
         self.pad_store = PadStore(self.paths.pad, on_change=self._pad_apply)
-        self.layers: list = []
+        self.layers = LayerStack()
         self.running_flag, self.dirty, self.focused = True, True, True
         self.asking_quit = False
         self._toast, self._toast_until, self._toast_app = "", 0.0, ""
@@ -148,7 +149,7 @@ class LauncherApp:
     # --- helpers
     @property
     def context(self) -> str:
-        return self.layers[-1].context if self.layers else "home"
+        return self.layers.context("home")
 
     def viewport(self) -> Viewport:
         return home_viewport(self.skin, self.metrics)
@@ -201,8 +202,7 @@ class LauncherApp:
             self._key_event(ev)
 
     def _key_event(self, ev: pygame.event.Event) -> None:
-        top = self.layers[-1] if self.layers else None
-        capturing = top is not None and top.wants_raw_keys
+        capturing = self.layers.wants_raw_keys()
         mod = lone_modifier(ev)
         if capturing and mod:  # a modifier alone counts only when released without another key (Ctrl+C stays possible)
             if ev.type == pygame.KEYDOWN:
@@ -220,10 +220,9 @@ class LauncherApp:
 
     def on_chord(self, chord: str) -> None:
         self.dirty = True
-        top = self.layers[-1] if self.layers else None
-        if top is not None and top.wants_raw_keys:
-            top.raw_chord(chord)
-            self._reap_layers()
+        if self.layers.wants_raw_keys():
+            self.layers.raw_chord(chord)
+            self.layers.reap()
             return
         action = self.keymap.resolve(self.context, chord)
         if action:
@@ -231,22 +230,13 @@ class LauncherApp:
 
     def on_text(self, text: str) -> None:
         """Typed characters (Pygame TEXTINPUT) go to the layer that edits text, if any."""
-        top = self.layers[-1] if self.layers else None
-        if top is not None and getattr(top, "accepts_text", False):
-            top.type_text(text)
+        if self.layers.accepts_text():
+            self.layers.type_text(text)
             self.dirty = True
-
-    def _reap_layers(self) -> None:
-        """Remove layers that closed themselves (a dialog confirmed or cancelled by a raw key) and run their follow-up."""
-        for layer in [l for l in self.layers if getattr(l, "closed", False)]:
-            self.layers.remove(layer)
-            self.dirty = True
-            if getattr(layer, "after_close", None):
-                layer.after_close()
 
     def run_action(self, action: str) -> None:
         self.dirty = True
-        top = self.layers[-1] if self.layers else None
+        top = self.layers.top
         if action == "app.quit":
             self.ask_quit("app.quit action (Ctrl+Q)")
         elif action == "app.help":
@@ -281,11 +271,8 @@ class LauncherApp:
             self._apply_appearance()
             self._save(lambda: self.appearance.save(self.paths.shared / "appearance.json"), tr("appearance"))
             self._set_toast(tr("Interface size: {percent} %", percent=round(self.appearance.ui_scale * 100)))
-        elif top is not None:
-            if top.handle(action) == CLOSE or getattr(top, "closed", False):
-                self.layers.remove(top)
-                if getattr(top, "after_close", None):
-                    top.after_close()
+        elif self.layers:
+            self.layers.dispatch(action)
         else:
             self._home_action(action)
 
@@ -343,7 +330,7 @@ class LauncherApp:
 
     def on_ball(self, steps) -> None:
         """Trackball steps become actions through the keymap (so they are remappable and depend on the context)."""
-        if route_ball_steps(steps, self.keymap, self.context, self.layers[-1] if self.layers else None, self.run_action):
+        if route_ball_steps(steps, self.keymap, self.context, self.layers.top, self.run_action):
             self.dirty = True
 
     def activate(self, app: AppEntry) -> None:
@@ -502,7 +489,7 @@ class LauncherApp:
             for ev in pygame.event.get():
                 self.handle_event(ev)
             self.on_ball(self.ball.poll(held_modifiers(), active=self.focused))
-            if self.layers and getattr(self.layers[-1], "live", False):
+            if self.layers.is_live():
                 self.dirty = True
             if signals.get("home"):
                 signals["home"] = False

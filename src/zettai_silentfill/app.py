@@ -23,7 +23,8 @@ from zettai_ui import skins
 from zettai_ui.dialogs import TextInputLayer, choice_layer
 from zettai_ui.display import detect_ppi, hide_pointer
 from zettai_ui.input import chord_from_event, held_modifiers, wheel_chord
-from zettai_ui.layers import CLOSE, HelpLayer, KeymapLayer, MenuItem, MenuLayer
+from zettai_ui.layerstack import LayerStack
+from zettai_ui.layers import HelpLayer, KeymapLayer, MenuItem, MenuLayer
 from zettai_ui.metrics import make_metrics
 from zettai_ui.painter import Painter
 from zettai_ui.settings_layer import SettingsLayer
@@ -81,7 +82,7 @@ class App:
         self.uploader = Worker("silentfill-upload")                  # its own thread: a big upload must not hold up the list and the previews
         self.transfer: TransferJob | None = None
         self.state = ListState()
-        self.layers: list = []
+        self.layers = LayerStack()
         self.running, self.dirty = True, True
         self._toast, self._toast_until = "", 0.0
         self._last_refresh = 0.0
@@ -127,7 +128,7 @@ class App:
 
     @property
     def context(self) -> str:
-        return self.layers[-1].context if self.layers else "items"
+        return self.layers.context("items")
 
     def push(self, layer) -> None:
         self.layers.append(layer)
@@ -273,9 +274,8 @@ class App:
         elif ev.type in (pygame.VIDEORESIZE, pygame.WINDOWRESIZED, pygame.WINDOWSIZECHANGED):
             self._apply_appearance()
         elif ev.type == pygame.TEXTINPUT:
-            top = self.layers[-1] if self.layers else None
-            if top is not None and getattr(top, "accepts_text", False):
-                top.type_text(ev.text)
+            if self.layers.accepts_text():
+                self.layers.type_text(ev.text)
                 self.dirty = True
         elif ev.type == pygame.MOUSEWHEEL:
             chord = wheel_chord(ev)
@@ -289,29 +289,21 @@ class App:
 
     def on_chord(self, chord: str) -> None:
         self.dirty = True
-        top = self.layers[-1] if self.layers else None
-        if top is not None and top.wants_raw_keys:
-            top.raw_chord(chord)
-            self._reap_layers()
+        if self.layers.wants_raw_keys():
+            self.layers.raw_chord(chord)
+            self.layers.reap()
             return
         action = self.keymap.resolve(self.context, chord)
         if action:
             self.run_action(action)
 
-    def _reap_layers(self) -> None:
-        for layer in [l for l in self.layers if getattr(l, "closed", False)]:
-            self.layers.remove(layer)
-            self.dirty = True
-            if getattr(layer, "after_close", None):
-                layer.after_close()
-
     def on_ball(self, steps) -> None:
-        if route_ball_steps(steps, self.keymap, self.context, self.layers[-1] if self.layers else None, self.run_action):
+        if route_ball_steps(steps, self.keymap, self.context, self.layers.top, self.run_action):
             self.dirty = True
 
     def run_action(self, action: str) -> None:
         self.dirty = True
-        top = self.layers[-1] if self.layers else None
+        top = self.layers.top
         if action == "app.quit":
             self.running = False
         elif action == "app.help":
@@ -340,12 +332,8 @@ class App:
             self._apply_appearance()
             self._save_appearance()
             self.toast(tr("Interface size: {percent} %", percent=round(self.appearance.ui_scale * 100)))
-        elif top is not None:
-            if top.handle(action) == CLOSE or getattr(top, "closed", False):
-                self.layers.remove(top)
-                if getattr(top, "after_close", None):
-                    top.after_close()
-                self._reap_layers()
+        elif self.layers:
+            self.layers.dispatch(action)
         elif action == "nav.cancel" and self.transfer is not None:
             self.transfer.cancel.set()
             self.toast(tr("Cancelling the transfer…"))
