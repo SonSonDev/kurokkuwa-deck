@@ -44,11 +44,12 @@ from .jobs import LibraryJobs
 from .screen import VIEW_NAMES, draw_shelf
 from .shelf_actions import FILTER_NAMES, ShelfActions
 from .state import ShelfState
+from .tag_actions import TagActions
 
 APP_NAME = "zettai-comics"
 
 
-class App(ShelfActions, AppShell):
+class App(TagActions, ShelfActions, AppShell):
     def __init__(self, screen: pygame.Surface, *, cfg_dir: Path | None = None, shared_dir: Path | None = None,
                  data_dir: Path | None = None, cache_dir: Path | None = None, home: Path | None = None,
                  ppi: float | None = None, use_default_keys: bool = False, gate: Gate | None = None, scan: bool = True):
@@ -113,6 +114,10 @@ class App(ShelfActions, AppShell):
     def refresh(self) -> None:
         """Read the shelf again from the catalogue (the focus stays on the same comic)."""
         s, cat = self.state, self.catalogue
+        if s.view == "tags":
+            s.browser.set_data(cat.tag_rows(), cat.colours())
+            s.set_data([], [])
+            return
         if s.view == "recent":
             entries = cat.recent(s.filter, s.tags)
         elif s.view == "favourites":
@@ -191,6 +196,8 @@ class App(ShelfActions, AppShell):
     def _crumbs(self) -> tuple[str, ...]:
         s = self.state
         out = [tr_var(VIEW_NAMES[s.view])]
+        if s.view == "tags" and s.browser.title:
+            out.append(s.browser.title)
         if s.filter != "all":
             out.append(tr_var(FILTER_NAMES[s.filter]))
         out += ["#" + t for t in s.tags]
@@ -215,12 +222,13 @@ class App(ShelfActions, AppShell):
         skin.paint_background(p)
         bar_h = skin.viewer_bar_h(m)                         # a slim bar like the gallery's: the covers get the room
         n = len(self.state.entries)
-        skin.paint_viewer_bar(p, pygame.Rect(0, 0, m.width, bar_h), " · ".join((tr("Comics"), *self._crumbs())),
-                              trn("{n} comic", "{n} comics", n))
+        count = trn("{n} comic", "{n} comics", n) if self.state.view != "tags" else \
+            trn("{n} tag", "{n} tags", sum(g.values for g in self.state.browser.groups))
+        skin.paint_viewer_bar(p, pygame.Rect(0, 0, m.width, bar_h), " · ".join((tr("Comics"), *self._crumbs())), count)
         body = pygame.Rect(0, bar_h, m.width, max(1, m.height - bar_h - lay.footer_h))
         size = self._size()
         cell_w, cell_h = skin.shelf_cell(m, size)
-        if self.state.entries or self.state.continuing:
+        if self.state.view == "tags" or self.state.entries or self.state.continuing:       # (the Tags view is a list: no comics needed)
             self._wanted = draw_shelf(p, body, self.state, size, self._cover)
             self._rows_on_screen = max(1, body.h // max(1, cell_h))
             self.covers.want(self._wanted, bucket_for(cell_w))

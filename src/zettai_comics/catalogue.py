@@ -171,6 +171,25 @@ class Catalogue:
     def colours(self) -> dict[str, int]:
         return self.library.colours() if self.library is not None else {}
 
+    # --- managing the tag vocabulary (it is shared with the explorer: a change reaches every file carrying the tag)
+    def set_colour(self, namespace: str, slot: int | None) -> None:
+        if self.library is not None:
+            self.library.set_colour(namespace, slot)
+
+    def rename_tag(self, old: str, new: str) -> None:
+        """Rename a tag; when `new` exists already the two merge."""
+        if self.library is not None:
+            tagging.merge_tag(self.library, old, new)
+
+    def rename_namespace(self, old: str, new: str) -> None:
+        if self.library is not None:
+            tagging.rename_namespace(self.library, old, new)
+
+    def delete_tags(self, names: list[str]) -> None:
+        if self.library is not None:
+            for name in names:
+                self.library.delete_tag(name)
+
     # --- changing it
     def mark(self, path: str, finished: bool) -> None:
         item = self.index.item(path)

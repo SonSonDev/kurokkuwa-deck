@@ -8,14 +8,16 @@ from dataclasses import dataclass
 import pygame
 
 from zettai_core.i18n import N_, tr, tr_var
+from zettai_ui.metrics import scroll_to
 from zettai_ui.painter import Painter
+from zettai_ui.views import MenuRow
 
 from .state import VIEWS, ShelfState
 
 AHEAD_ROWS = 2                                   # rows each way whose covers are prepared before they scroll into view
 RAIL_MIN_UNITS = 640                             # the rail of views needs a wide window (the uConsole in landscape is about 690 units)
 RAIL_UNITS = 96
-VIEW_NAMES = {"library": N_("Library"), "recent": N_("Recent"), "favourites": N_("Favourites")}
+VIEW_NAMES = {"library": N_("Library"), "tags": N_("Tags"), "recent": N_("Recent"), "favourites": N_("Favourites")}
 
 
 @dataclass(frozen=True)
@@ -61,6 +63,33 @@ def _focus_band(items: list[Band], state: ShelfState) -> Band | None:
     return next((b for b in items if b.kind == "grid" and b.first <= state.cursor < b.first + b.count), None)
 
 
+def draw_tag_list(p: Painter, area: pygame.Rect, state: ShelfState) -> None:
+    """The Tags view: namespaces, or the tags of one, as rows with the colour of their namespace on the left."""
+    skin, m = p.skin, p.m
+    b = state.browser
+    rows = b.rows()
+    if not rows:
+        skin.paint_message(p, area, tr("No tags yet"), tr("Tag comics with the T key"))
+        return
+    head_h = skin.gallery_header_h(m) if b.space is not None else 0
+    if head_h:
+        skin.paint_gallery_header(p, pygame.Rect(area.x, area.y, area.w, head_h), b.title, len(rows))
+    row_h = m.px(skin.layer_row_u)
+    body = pygame.Rect(area.x, area.y + head_h, area.w, area.h - head_h)
+    visible = max(1, body.h // row_h)
+    b.top = scroll_to(b.top, b.cursor, visible, len(rows))
+    for i in range(visible):
+        idx = b.top + i
+        if idx >= len(rows):
+            break
+        r = rows[idx]
+        rect = pygame.Rect(body.x, body.y + i * row_h, body.w, row_h)
+        skin.paint_menu_row(p, rect, MenuRow(r.label, r.hint, None, state.zone == "grid" and idx == b.cursor))
+        if r.slot is not None:
+            p.fill(pygame.Rect(rect.x, rect.y + m.px(2), m.px(5), rect.h - m.px(4)), skin.tag_colour(r.slot))
+    skin.paint_scrollbar(p, body, b.top, visible, len(rows))
+
+
 def draw_shelf(p: Painter, area: pygame.Rect, state: ShelfState, size: str,
                cover_of: Callable[[str], "pygame.Surface | None"]) -> list[str]:
     """Paint the shelf (and the rail) in `area`; returns the paths whose covers are wanted, those on screen first."""
@@ -73,6 +102,9 @@ def draw_shelf(p: Painter, area: pygame.Rect, state: ShelfState, size: str,
         if state.zone == "rail":
             p.border(rail.inflate(-m.px(4), -m.px(4)), skin.palette.accent, 2)
         area = pygame.Rect(area.x, area.y, area.w - rail_w, area.h)
+    if state.view == "tags":
+        draw_tag_list(p, area, state)
+        return []
     cell = skin.shelf_cell(m, size)
     head_h = skin.gallery_header_h(m)
     cols = shelf_columns(area.w, cell[0])

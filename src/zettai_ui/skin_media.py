@@ -4,6 +4,7 @@ A mixin of `Skin` (kept apart so `skin.py` stays short). Every hook has a workin
 type and units, so a new skin gets them for free; a skin may override any of them. Plain view data in, pixels out."""
 from __future__ import annotations
 
+import colorsys
 import math
 from typing import TYPE_CHECKING
 
@@ -11,6 +12,18 @@ import pygame
 
 if TYPE_CHECKING:
     from .painter import Painter  # noqa: F401  (used in string annotations)
+
+
+def _lum(c) -> float:
+    def lin(v: int) -> float:
+        v /= 255
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2])
+
+
+def _ratio(a, b) -> float:
+    la, lb = _lum(a), _lum(b)
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
 
 
 class MediaHooks:
@@ -70,6 +83,27 @@ class MediaHooks:
             y = rect.y + i * line_h
             on = start + i == current
             p.text(t, "small", pal.accent if on else pal.dim, (rect.x + m.px(6), y), bold=on, max_w=rect.w - m.px(10), mode="middle")
+
+    # --- tags: the colour of a namespace is one of eight palette slots, painted here so every skin keeps its look and its contrast
+    tag_slots = 8
+    tag_colours_mono = False          # a single-colour skin (a terminal) tells the slots apart by brightness, not by hue
+
+    def tag_colour(self, slot: "int | None"):
+        """The colour of a palette slot (None: a tag without namespace, which has none). Readable on the skin's background."""
+        pal = self.palette
+        if slot is None:
+            return pal.dim
+        slot %= self.tag_slots
+        if self.tag_colours_mono:
+            return tuple(round(pal.bg[i] + (pal.accent[i] - pal.bg[i]) * (0.55 + 0.45 * slot / (self.tag_slots - 1))) for i in range(3))
+        dark = sum(pal.bg) < 384
+        lightness = 0.7 if dark else 0.34
+        while True:
+            r, g, b = colorsys.hls_to_rgb((0.02 + slot / self.tag_slots) % 1.0, lightness, 0.62)
+            colour = (round(r * 255), round(g * 255), round(b * 255))
+            if _ratio(colour, pal.bg) >= 3.0 or not 0.12 < lightness < 0.92:
+                return colour
+            lightness += 0.05 if dark else -0.05
 
     # --- shelf: covers with a caption (the Comics library)
     shelf_tile_u = {"small": 58, "medium": 84, "large": 120}   # width of a cover, in units; the height follows from COVER_RATIO

@@ -244,7 +244,7 @@ class StateTests(unittest.TestCase):
         s.move("nav.left")
         self.assertEqual(s.zone, "rail")
         self.assertTrue(s.move("nav.down"))
-        self.assertEqual((s.view, s.zone, s.row_visible), ("recent", "rail", False))
+        self.assertEqual((s.view, s.zone, s.row_visible), ("tags", "rail", False))
         s.move("nav.up")
         self.assertEqual(s.view, "library")
         s.move("nav.right")
@@ -257,7 +257,7 @@ class StateTests(unittest.TestCase):
 
     def test_views_cycle(self):
         s = self.state()
-        self.assertEqual([s.step_view(1) and s.view for _ in range(3)], ["recent", "favourites", "library"])
+        self.assertEqual([s.step_view(1) and s.view for _ in range(4)], ["tags", "recent", "favourites", "library"])
 
     def test_empty(self):
         s = ShelfState()
@@ -415,7 +415,7 @@ class ShelfTests(AppCase):
     def test_the_recent_view_lists_what_was_opened(self):
         app = self.make()
         self.settle(app)
-        self.press(app, "v")
+        self.press(app, "v", "v")
         self.assertEqual((app.state.view, app.state.entries), ("recent", []))
         app.catalogue.mark(app.catalogue.entries()[2].path, True)
         app.refresh()
@@ -628,7 +628,7 @@ class ShelfTests(AppCase):
         self.settle(app)
         self.press(app, "right", "ctrl+d")
         self.assertEqual([e.title for e in app.state.entries if e.favourite], ["Series 02"])
-        self.press(app, "v", "v")
+        self.press(app, "v", "v", "v")
         self.assertEqual((app.state.view, [e.title for e in app.state.entries]), ("favourites", ["Series 02"]))
         self.press(app, "ctrl+d")
         self.assertEqual(app.state.entries, [])
@@ -645,7 +645,146 @@ class ShelfTests(AppCase):
         self.new_tag(app, "artist", "mimo")
         self.press(app, "escape")
         sheet = self.open_sheet(app)
-        self.assertIn("artist: mimo", __import__("zettai_comics.sheet", fromlist=["facts_for"]).facts_for(sheet.entry))
+        self.assertIn(("artist", "mimo"), __import__("zettai_comics.sheet", fromlist=["tag_groups"]).tag_groups(sheet.entry))
+
+    def tagged_library(self, app):
+        e = app.state.entries
+        app.catalogue.tag([e[0].path, e[1].path, e[2].path], ["serie:berserk"])
+        app.catalogue.tag([e[3].path], ["serie:vinland", "artist:mimo"])
+        app.catalogue.tag([e[0].path], ["sci-fi"])
+        app.refresh()
+
+    def open_tags(self, app):
+        self.press(app, "v")
+        self.assertEqual(app.state.view, "tags")
+
+    def test_the_tags_view_lists_namespaces_then_tags_then_shows_the_comics(self):
+        app = self.make()
+        self.settle(app)
+        self.tagged_library(app)
+        self.open_tags(app)
+        self.assertEqual([r.name for r in app.state.browser.rows()], ["artist", "serie", ""])
+        self.press(app, "down", "enter")                                      # the serie namespace
+        self.assertEqual([r.label for r in app.state.browser.rows()], ["All of serie", "berserk", "vinland"])
+        self.assertEqual(app._crumbs(), ("Tags", "serie"))
+        self.press(app, "down", "enter")                                      # serie:berserk: back to the shelf, filtered
+        self.assertEqual((app.state.view, app.state.tags), ("library", ["serie:berserk"]))
+        self.assertEqual([e.title for e in app.state.entries], ["Series 01", "Series 02", "Series 03"])
+        self.assertEqual(app._crumbs()[-1], "#serie:berserk")
+
+    def test_the_tags_view_is_drawn_even_when_no_comic_is_on_the_shelf(self):
+        from unittest import mock
+        app = self.make()
+        self.settle(app)
+        self.open_tags(app)
+        self.assertEqual(app.state.entries, [])
+        with mock.patch("zettai_comics.screen.draw_tag_list") as drawn:
+            app.draw()
+        self.assertTrue(drawn.called)
+
+    def test_escape_goes_up_a_level_in_the_tags_view(self):
+        app = self.make()
+        self.settle(app)
+        self.tagged_library(app)
+        self.open_tags(app)
+        self.press(app, "enter", "escape")
+        self.assertIsNone(app.state.browser.space)
+        self.press(app, "enter", "left")                                      # left does the same
+        self.assertIsNone(app.state.browser.space)
+
+    def test_left_at_the_first_level_goes_to_the_rail(self):
+        app = self.make()
+        self.settle(app)
+        self.open_tags(app)
+        app.draw()                                                            # the screen says the rail is there
+        self.press(app, "left")
+        self.assertEqual(app.state.zone, "rail")
+        self.press(app, "right")
+        self.assertEqual(app.state.zone, "grid")
+
+    def test_a_whole_namespace_is_a_filter(self):
+        app = self.make()
+        self.settle(app)
+        self.tagged_library(app)
+        self.open_tags(app)
+        self.press(app, "enter", "enter")                                     # artist, then « All of artist »
+        self.assertEqual(app.state.tags, ["artist:*"])
+        self.assertEqual([e.title for e in app.state.entries], ["Series 04"])
+
+    def test_the_colour_of_a_namespace_cycles_and_comes_back_to_the_usual_one(self):
+        app = self.make()
+        self.settle(app)
+        self.tagged_library(app)
+        self.open_tags(app)
+        self.press(app, "down")                                               # serie: no chosen colour yet
+        seen = []
+        for _ in range(9):
+            self.press(app, "c")
+            seen.append(app.catalogue.colours().get("serie"))
+        self.assertEqual(seen, [0, 1, 2, 3, 4, 5, 6, 7, None])
+        self.press(app, "down", "down", "c")                                  # plain tags have no colour
+        self.assertEqual(app.catalogue.colours(), {})
+
+    def test_renaming_a_tag_and_a_namespace_and_merging_on_a_name_that_exists(self):
+        app = self.make()
+        self.settle(app)
+        self.tagged_library(app)
+        self.open_tags(app)
+        self.press(app, "down", "f2")                                         # the namespace serie
+        dialog = app.layers.top
+        dialog.field.set("series", select="end")
+        dialog.raw_chord("enter")
+        app.tick()
+        self.assertEqual(app.state.browser.space, None)
+        self.assertEqual({t for e in app.catalogue.entries() for t in e.tags}, {"series:berserk", "series:vinland", "artist:mimo", "sci-fi"})
+        self.press(app, "enter", "down", "f2")                                # series:berserk
+        dialog = app.layers.top
+        dialog.field.set("series:vinland", select="end")                      # a name that exists: the two merge
+        dialog.raw_chord("enter")
+        app.tick()
+        self.assertEqual(sorted(e.title for e in app.catalogue.entries(tags=("series:vinland",))),
+                         ["Series 01", "Series 02", "Series 03", "Series 04"])
+        self.assertNotIn("series:berserk", {t for e in app.catalogue.entries() for t in e.tags})
+
+    def test_merging_deleting_and_the_prompts_that_ask_first(self):
+        app = self.make()
+        self.settle(app)
+        self.tagged_library(app)
+        self.open_tags(app)
+        self.press(app, "down", "enter", "down", "alt+m")                      # serie:berserk into...
+        choice = app.layers.top
+        names = [r.label for r in choice._rows()]
+        choice.cursor = names.index("serie:vinland")
+        self.press(app, "enter")
+        self.assertEqual(len(app.catalogue.entries(tags=("serie:vinland",))), 4)
+        self.press(app, "delete")                                              # asks first: cancel is the default
+        choice = app.layers.top
+        self.assertEqual(choice.cursor, 0)
+        self.press(app, "escape")
+        self.assertEqual(len(app.catalogue.entries(tags=("serie:vinland",))), 4)
+        self.press(app, "delete")
+        app.layers.top.cursor = 1                                              # Delete
+        self.press(app, "enter")
+        self.assertEqual(app.catalogue.entries(tags=("serie:vinland",)), [])
+
+    def test_the_tag_actions_need_the_tags_view(self):
+        app = self.make()
+        self.settle(app)
+        self.press(app, "f2")
+        self.assertFalse(app.layers)
+        self.assertIn("Tags view", app._toast)
+
+    def test_the_gate_keeps_a_hidden_comics_tags_out_of_the_list(self):
+        class Hide:
+            def visible(self, path):
+                return not path.endswith("Series 04.cbz")
+        app = self.make(gate=Hide())
+        self.settle(app)
+        app.library.tag([str(self.r / "home" / "Comics" / "Series 04.cbz")], ["secret:x"])
+        app.library.tag([str(self.r / "home" / "Comics" / "Series 01.cbz")], ["open:y"])
+        app.refresh()
+        self.open_tags(app)
+        self.assertEqual([r.name for r in app.state.browser.rows()], ["open"])
 
     def test_an_empty_library_says_where_to_start(self):
         for f in (self.r / "home" / "Comics").iterdir():
@@ -687,7 +826,7 @@ class DrawingTests(AppCase):
                         app.state.zone = "rail"
                         app.draw()
                         app.state.zone = "grid"
-                        app.state.show_view("recent")
+                        app.state.show_view("tags")
                         app.refresh()
                         app.draw()
                         app.state.show_view("library")

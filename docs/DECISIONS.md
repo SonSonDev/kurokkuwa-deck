@@ -1,5 +1,11 @@
 # Decisions (newest first)
 
+## 2026-11-30 — The Tags view, namespace colours and tag management (L3, step 3)
+- Choice: a two-level list in the rail (`tagbrowser.py`, pure), drawn by `screen.draw_tag_list`; the counts come from the comics the gate lets through, not from every file the explorer tagged. A namespace colour is a palette slot painted by the skin (`Skin.tag_colour`, 8 slots; a monochrome skin such as Phosphor varies brightness); `tests/test_skins_contract.py` checks each slot is readable (contrast ≥ 3) and that the eight differ, in every skin and variant. The colour is chosen by cycling (`C`) rather than from a picker: one button, the result visible at once on the row.
+- Renaming, merging and deleting act on the shared `library.db`, so they reach every file carrying the tag, in the explorer too. Delete asks first (Cancel by default); the names say what is touched.
+- Found by looking at the picture, not by the tests: with no comic on the shelf the « No comics yet » message hid the Tags view. A test now checks the list is drawn.
+- Back out: `git revert`; tags and colours stay in `library.db` (the colours table is ignored by older versions).
+
 ## 2026-11-30 — Comics: no guessed series, and tags edited with a checklist
 - Owner: « on va retirer ça et j'utiliserai le tag `serie:berserk` » and « je n'aime pas du tout la manière dont on ajoute ou retire les tags ».
 - Choice: removed the series guessed from file names/folders (Series view, series page, `SeriesEntry`, the series sort, the planned overrides). `Entry` has no series or number; a cover shows its title and its progress or page count. The scanner still fills `series` and `number` in the shared index (other apps and the index are untouched); Comics ignores them. Tags are added and removed with a **checklist** (`tagpicker.py`): A toggles a tag for all the comics aimed at, « some of them » for a mixed selection, a last row makes a new tag (namespace from a list, then the value typed with completion). Offered alternatives the owner did not pick: namespace/value as two lists, an improved text field.

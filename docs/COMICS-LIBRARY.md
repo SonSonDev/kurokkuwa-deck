@@ -10,7 +10,13 @@ and builds on its sections 3 to 5 (shared index, scanner, pick mode). Page remov
   as numbers). The Tags view (next) lists `serie` → `berserk` → its comics and takes the place of the Series view.
 - **Tags are added and removed with a checklist, not typed**: A checks or unchecks a tag for the comics aimed at (« some of
   them » when a selection is mixed); the last row makes a new tag in two steps (namespace from a list, then the value typed
-  with Tab completion). Filtering by tag (`G`) is still typed for now; the Tags view will replace it.
+  with Tab completion).
+- **The Tags view** (rail, `V`) is done: a two-level list (namespaces, then the tags of one, after « All of serie »), each row
+  with the colour of its namespace; Enter on a tag or on « All of … » shows those comics on the shelf (`#serie:berserk` in the
+  bar); Esc or left goes up a level. Managing: `F2` rename a tag or a whole namespace (an existing name merges), `Alt+M` merge
+  into another tag (a list), `Delete` (asks first, Cancel by default), `C` next colour of the namespace (cycles the eight slots
+  then back to the usual one); all also in the Actions menu, section Tags. Filtering by tag in the Library view is still `G`
+  (typed). Not yet: protecting a tag that is a vault rule (no vault yet).
 
 ## 1. What the owner asked
 1. Comics is a **library dedicated to comics**, with an excellent UX, yet consistent with the other apps.

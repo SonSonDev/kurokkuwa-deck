@@ -62,6 +62,8 @@ class ShelfActions:
             self._favourite(self._targets())
         elif action == "shelf.filter_tags":
             self._ask_tag_filter()
+        elif action.startswith("tags."):
+            self.run_tag_action(action)
 
     # --- settings read here
     def _sort(self) -> str:
@@ -80,6 +82,13 @@ class ShelfActions:
         s = self.state
         if s.zone == "rail":
             s.move("nav.right")
+            return
+        if s.view == "tags":
+            selector = s.browser.open()                      # a namespace opens; a tag shows its comics on the shelf
+            if selector:
+                s.tags = [selector]
+                s.show_view("library")
+                self.refresh()
             return
         e = s.current
         if e is not None:
@@ -102,7 +111,7 @@ class ShelfActions:
 
         self.push(ComicSheetLayer(entry, SheetActions(read, mark, lambda path: self.open_comic(path, grid=True), self._reveal,
                                                       lambda path: self._ask_tags([path]), lambda path: self._favourite([path])),
-                                  self.covers.cache))
+                                  self.covers.cache, self.catalogue.colours()))
 
     def _reveal(self, path: str) -> None:
         problem = reveal_in_explorer(path, self._popen)
@@ -110,7 +119,9 @@ class ShelfActions:
             self.toast(tr("Could not open the explorer: {reason}", reason=problem))
 
     def _back(self) -> None:
-        """Esc on the shelf: clears a selection; nothing else (the shelf is the home of the app)."""
+        """Esc on the shelf: goes up a level in the Tags view, and clears a selection; nothing else (the shelf is the home)."""
+        if self.state.view == "tags":
+            self.state.browser.back()
         self.state.selected.clear()
 
     # --- sorting and folders

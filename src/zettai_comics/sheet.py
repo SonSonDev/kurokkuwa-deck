@@ -67,17 +67,20 @@ def facts_for(e: Entry) -> list[str]:
         lines.append(tr("Reading: {percent}%", percent=round(e.fraction * 100)))
     else:
         lines.append(tr("Not read yet"))
-    for space, values in tagging.grouped(list(e.tags)):
-        lines.append((space + ": " if space else "") + ", ".join(values))
     return lines
+
+
+def tag_groups(e: Entry) -> list[tuple[str, str]]:
+    """(namespace, "value, value") for each namespace of the comic's tags; the plain tags last with an empty namespace."""
+    return [(space, ", ".join(values)) for space, values in tagging.grouped(list(e.tags))]
 
 
 class ComicSheetLayer:
     context = "dialog"
     wants_raw_keys = False
 
-    def __init__(self, entry: Entry, actions: SheetActions, covers: ThumbCache):
-        self.entry, self.actions, self.covers = entry, actions, covers
+    def __init__(self, entry: Entry, actions: SheetActions, covers: ThumbCache, colours: dict[str, int] | None = None):
+        self.entry, self.actions, self.covers, self.colours = entry, actions, covers, colours or {}
         self.rows = rows_for(entry)
         self.cursor = 0
         self.closed = False
@@ -159,6 +162,12 @@ class ComicSheetLayer:
         y = side.y
         for line in facts_for(self.entry):
             p.text(line, "body", skin.palette.text, (side.x, y), max_w=side.w, mode="middle")
+            y += p.line_h("body") + m.px(2)
+        for space, values in tag_groups(self.entry):
+            x = side.x
+            if space:
+                x = p.text(space + ":", "body", skin.tag_colour(tagging.namespace_slot(space, self.colours)), (x, y), bold=True).right + m.px(6)
+            p.text(values, "body", skin.palette.text, (x, y), max_w=max(1, side.right - x), mode="middle")
             y += p.line_h("body") + m.px(2)
         y += pad // 2
         row_h = m.px(skin.layer_row_u)

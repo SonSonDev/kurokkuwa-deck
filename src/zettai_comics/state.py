@@ -7,8 +7,9 @@ continue row."""
 from __future__ import annotations
 
 from .catalogue import FILTERS, Entry
+from .tagbrowser import TagBrowser
 
-VIEWS = ("library", "recent", "favourites")
+VIEWS = ("library", "tags", "recent", "favourites")
 
 
 class ShelfState:
@@ -18,6 +19,7 @@ class ShelfState:
         self.filter = "all"
         self.view = "library"
         self.tags: list[str] = []          # the tag filter: tag names, or `artist:*` (a whole namespace); all of them must match
+        self.browser = TagBrowser()        # the Tags view, a two-level list instead of a grid of covers
         self.selected: set[str] = set()    # tiles picked for an action on several (by the path of their cover)
         self.rail = False                  # set by the screen: the rail of views is shown (wide screens)
         self.zone = "grid"                 # "continue", "grid" or "rail"
@@ -62,6 +64,8 @@ class ShelfState:
         """Move the focus; True when the view changed (the app reads the new one)."""
         if self.zone == "rail":
             return self._in_rail(action)
+        if self.view == "tags":
+            return self._in_tags(action, page_rows)
         items, cols = self._items(), max(1, self.columns)
         if not items:
             return False
@@ -79,10 +83,19 @@ class ShelfState:
             self.cursor = len(items) - 1
         return False
 
+    def _in_tags(self, action: str, page_rows: int) -> bool:
+        """The Tags view is a list: up/down move, left goes up a level (then to the rail), Enter is handled by the app."""
+        if action == "nav.left":
+            if not self.browser.back() and self.rail:
+                self.zone = "rail"
+        else:
+            self.browser.move(action, max(1, page_rows * 3))
+        return False
+
     def _in_rail(self, action: str) -> bool:
         if action in ("nav.up", "nav.down"):
             return self.step_view(1 if action == "nav.down" else -1)
-        if action == "nav.right" and self.entries:
+        if action == "nav.right" and (self.entries or self.view == "tags"):
             self.zone, self.cursor = "grid", 0
         return False
 

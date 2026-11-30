@@ -90,6 +90,17 @@ class SkinContract(unittest.TestCase):
         self.for_each_skin(check)
 
     # --- readability
+    def test_the_tag_colours_are_readable_and_distinct(self):
+        """The eight palette slots a tag namespace can take: each readable on the background, all different from one another."""
+        def check(sk):
+            colours = [sk.tag_colour(i) for i in range(sk.tag_slots)]
+            for i, c in enumerate(colours):
+                self.assertGreaterEqual(contrast_ratio(c, sk.palette.bg), 3.0, f"slot {i} on the background")
+            self.assertEqual(len(set(colours)), sk.tag_slots, "the slots must differ")
+            self.assertEqual(sk.tag_colour(sk.tag_slots + 2), sk.tag_colour(2), "a slot number wraps round")
+            self.assertEqual(sk.tag_colour(None), sk.palette.dim)
+        self.for_each_skin(check)
+
     def test_contrast(self):
         def check(skin):
             p = skin.palette
