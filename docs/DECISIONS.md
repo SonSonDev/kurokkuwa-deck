@@ -1,5 +1,13 @@
 # Decisions (newest first)
 
+## 2026-11-30 — The launcher asks before quitting
+- Problem: unexpected session ends (twice with exit code 0) while trying browsers; Ctrl+Q, Alt+F4 or the Quit entry ended the
+  whole session at once, and the cause could not be told apart from a crash.
+- Choice: every voluntary way out asks first (`LauncherApp.ask_quit`, a `choice_layer`, focus on « Stay »). A second request
+  while the question is open quits at once, so a compositor that insists (shutdown, display lost) is never blocked. It is a
+  setting, `launcher.confirm_quit`, on by default.
+- Back out: set it off in Settings → Launcher, or revert the commit.
+
 ## 2026-11-30 — Parallel test runner
 - Problem: the whole suite (1234 tests) takes ~290 s on the CM4 through `unittest discover`, so it was run rarely and a
   run was once killed; most of the time is the skin contract tests (every skin x variant x size).

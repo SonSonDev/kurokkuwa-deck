@@ -327,6 +327,9 @@ REGISTRY.add(S(_Launcher + "background", "choice", N_("Apps kept in the backgrou
                    C("6", N_("6 apps"), N_("For switching between many apps; uses more memory.")),
                    C("8", N_("8 apps"), N_("The most; the device may slow down.")))))
 
+REGISTRY.add(S(_Launcher + "confirm_quit", "toggle", N_("Ask before quitting"),
+               N_("Leaving the home screen ends the whole session, so a question comes first (Ctrl+Q, Alt+F4 or the Quit entry)."), True))
+
 REGISTRY.group(Group("silentfill", N_("Silent Fill"),
                      N_("The client of your Silent Fill drive: how it lays out the list and keeps it fresh."), order=20, category="apps"))
 

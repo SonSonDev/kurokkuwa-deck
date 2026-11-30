@@ -66,12 +66,34 @@ class LauncherAppTests(unittest.TestCase):
         self.assertEqual(len(self.app.running.entries), 1)
         self.assertEqual(self.win.calls[-1], ("focus", "app_id:alpha-app"))
 
-    def test_quit_entry_and_ctrl_q(self):
-        self.press("end", "enter")
+    def test_quit_asks_first_and_staying_keeps_the_launcher_running(self):
+        self.press("end", "enter")                     # the Quit entry
+        self.assertTrue(self.app.running_flag)
+        self.assertEqual(len(self.app.layers), 1)      # a question, not an exit
+        self.press("enter")                            # the focus starts on the safe choice: stay
+        self.assertTrue(self.app.running_flag)
+        self.assertEqual(self.app.layers, [])
+
+    def test_quit_confirmed_with_ctrl_q_and_the_entry(self):
+        self.press("end", "enter", "down", "enter")
         self.assertFalse(self.app.running_flag)
         app = self.make()
         app.on_chord("ctrl+q")
+        self.assertTrue(app.running_flag)
+        app.on_chord("down")
+        app.on_chord("enter")
         self.assertFalse(app.running_flag)
+
+    def test_a_second_close_request_while_asking_quits_at_once(self):
+        self.app.handle_event(pygame.event.Event(pygame.QUIT))
+        self.assertTrue(self.app.running_flag)
+        self.app.handle_event(pygame.event.Event(pygame.QUIT))        # the compositor insists (shutdown, display gone)
+        self.assertFalse(self.app.running_flag)
+
+    def test_the_question_can_be_turned_off(self):
+        self.app.settings_store.set("launcher.confirm_quit", False)
+        self.app.on_chord("ctrl+q")
+        self.assertFalse(self.app.running_flag)
 
     def test_hide_and_restore_through_the_hidden_screen(self):
         self.press("h")

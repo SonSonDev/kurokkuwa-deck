@@ -27,6 +27,7 @@ from zettai_ui.icons import find_icon
 from zettai_core.settings_store import SettingsStore
 from zettai_ui.input import chord_from_event, held_modifiers, lone_modifier, wheel_chord
 from zettai_ui.homeview import draw_home, home_viewport
+from zettai_ui.dialogs import choice_layer
 from zettai_ui.layers import CLOSE, HelpLayer, KeymapLayer, MenuItem, MenuLayer
 from zettai_ui.settings_layer import SettingsLayer
 from zettai_ui.trackball_input import TrackballInput, route_ball_steps, trackball_test_layer
@@ -82,6 +83,7 @@ class LauncherApp:
         self.pad_store = PadStore(self.paths.pad, on_change=self._pad_apply)
         self.layers: list = []
         self.running_flag, self.dirty, self.focused = True, True, True
+        self.asking_quit = False
         self._toast, self._toast_until, self._toast_app = "", 0.0, ""
         self._pending_mod: str | None = None
         self._last_poll, self._last_minute = 0.0, ""
@@ -156,9 +158,25 @@ class LauncherApp:
         print(f"launcher quit: {reason}", file=sys.stderr, flush=True)
         self.running_flag = False
 
+    def ask_quit(self, reason: str) -> None:
+        """Leaving the home screen ends the session, so ask first (a setting); a repeated request while asking quits at once."""
+        if self.asking_quit or not self.settings_store.get("launcher.confirm_quit"):
+            self.quit(reason)
+            return
+        self.asking_quit = True
+
+        def chosen(index: int) -> None:
+            self.asking_quit = False
+            if index == 1:
+                self.quit(reason)
+
+        self.layers.append(choice_layer(tr("Quit"), [tr("Leave the launcher? The session ends with it.")],
+                                        [tr("Stay"), tr("Quit")], chosen, cancel_index=0, default=0))
+        self.dirty = True
+
     def handle_event(self, ev: pygame.event.Event) -> None:
         if ev.type == pygame.QUIT:
-            self.quit("window closed by the compositor (pygame.QUIT: Alt+F4, or the display went away)")
+            self.ask_quit("window closed by the compositor (pygame.QUIT: Alt+F4, or the display went away)")
         elif ev.type == pygame.WINDOWFOCUSLOST:
             self.focused = False
             if self.pad_ctx == "launcher":   # at once, not at the next poll: the launcher's L/R keys must not reach the app in front
@@ -228,7 +246,7 @@ class LauncherApp:
         self.dirty = True
         top = self.layers[-1] if self.layers else None
         if action == "app.quit":
-            self.quit("app.quit action (Ctrl+Q)")
+            self.ask_quit("app.quit action (Ctrl+Q)")
         elif action == "app.help":
             if isinstance(top, HelpLayer):
                 self.layers.pop()
@@ -328,7 +346,7 @@ class LauncherApp:
 
     def activate(self, app: AppEntry) -> None:
         if app.special == "quit":
-            self.quit("Quit entry activated")
+            self.ask_quit("Quit entry activated")
         elif app.special == "hidden":
             self.layers.append(hidden_layer(self.home, self.launch))
         else:
