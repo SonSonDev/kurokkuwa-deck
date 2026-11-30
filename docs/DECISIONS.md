@@ -5,6 +5,7 @@
 - **Every screen reads comics through `Catalogue`, and every comic goes through a `Gate`** (`OpenGate` today): the vault will be one more gate, so totals, rows, search and covers hide the same things. One function opens a comic (`App.open_comic`), which asks the gate first. A test checks that a hiding gate removes a comic from the shelf, the filters, the continue row, the total, and from marking and opening.
 - Skin hooks: the gallery's and the new shelf's (`paint_shelf_tile`, `shelf_cell`) now live in `zettai_ui/skin_media.py` (a mixin of `Skin`) because `skin.py` was at its size limit; behaviour unchanged. Unread comics carry no mark (most of a new library is unread: a mark on each is noise); a bar shows progress, a tick the finished ones.
 - Covers come from the first page through `CoverCache(ThumbCache)`: same worker, same on-disk cache.
+- Cover sizes (units of width): small 58, **medium 84 (default)**, large 120 — raised the same day after the first try on the device (they were 44 / 62 / 88); at 1280x720 medium shows 8 covers per row, large about 6.
 - Back out: delete `zettai_comics`, `covers.py`, `skin_media.py` (moving the gallery hooks back into `skin.py`) and the settings group `comics_library`.
 
 ## 2026-11-30 — The favourites and tags library moves to `zettai_media`

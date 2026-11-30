@@ -71,7 +71,7 @@ class MediaHooks:
             p.text(t, "small", pal.accent if on else pal.dim, (rect.x + m.px(6), y), bold=on, max_w=rect.w - m.px(10), mode="middle")
 
     # --- shelf: covers with a caption (the Comics library)
-    shelf_tile_u = {"small": 44, "medium": 62, "large": 88}   # width of a cover, in units; the height follows from COVER_RATIO
+    shelf_tile_u = {"small": 58, "medium": 84, "large": 120}   # width of a cover, in units; the height follows from COVER_RATIO
     COVER_RATIO = 1.5                                        # a comic cover is about two thirds as wide as it is high
 
     def shelf_cell(self, m, size: str) -> tuple[int, int]:
