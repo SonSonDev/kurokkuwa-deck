@@ -9,14 +9,43 @@ from unittest import mock
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
+from zettai_core.actions import Action, Context
 from zettai_core.appearance import Appearance
 from zettai_core.keymap import Keymap
 from zettai_ui.layers import MenuLayer
+from zettai_ui.layerstack import LayerStack
 from zettai_ui.shell import SCALE_MAX, SCALE_MIN, AppShell
 from zettai_ui.skin import skin_class, skin_keys
 
 
+CONTEXTS = {"global": Context(None, "App"), "screen": Context("global", "Screen")}
+ACTIONS = (Action("s.open", "Open", "screen", ("enter",)), Action("s.up", "Up", "screen", ("wheel+up",)),
+           Action("g.help", "Help", "global", ("f1",)))
+
+
+class Capturing:
+    """A layer that reads keys itself, like the shortcut editor while it captures."""
+    context, wants_raw_keys, accepts_text, closed = "screen", True, True, False
+
+    def __init__(self):
+        self.chords, self.typed = [], []
+
+    def raw_chord(self, chord):
+        self.chords.append(chord)
+
+    def type_text(self, text):
+        self.typed.append(text)
+
+    def handle(self, action):
+        return None
+
+    def draw(self, p):
+        pass
+
+
 class Bare(AppShell):
+    context = "screen"
+
     def __init__(self, folder: Path):
         pygame.display.init()
         self.screen = pygame.display.set_mode((800, 480))
@@ -25,7 +54,13 @@ class Bare(AppShell):
         self.shared_dir = folder
         self.keymap_path = folder / "keymap.json"
         self.use_default_keys = False
+        self.keymap = Keymap(ACTIONS, CONTEXTS)
+        self.layers = LayerStack()
+        self.ran = []
         self._apply_appearance()
+
+    def run_action(self, action):
+        self.ran.append(action)
 
 
 class ShellTests(unittest.TestCase):
@@ -96,6 +131,83 @@ class ShellTests(unittest.TestCase):
         self.app.use_default_keys = True
         self.app._save_keymap(km)
         km.save.assert_not_called()
+
+
+def key(code, kind=pygame.KEYDOWN):
+    return pygame.event.Event(kind, key=code, mod=0)
+
+
+class EventTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.app = Bare(Path(tmp.name))
+
+    def test_a_key_press_runs_the_action_the_keymap_gives_it_in_the_current_context(self):
+        self.app.handle_event(key(pygame.K_RETURN))
+        self.assertEqual(self.app.ran, ["s.open"])
+
+    def test_a_key_release_does_nothing(self):
+        self.app.handle_event(key(pygame.K_RETURN, pygame.KEYUP))
+        self.assertEqual(self.app.ran, [])
+
+    def test_the_wheel_is_a_chord_like_any_other(self):
+        self.app.handle_event(pygame.event.Event(pygame.MOUSEWHEEL, x=0, y=1))
+        self.assertEqual(self.app.ran, ["s.up"])
+
+    def test_closing_the_window_stops_the_app_unless_the_app_asks_first(self):
+        self.app.handle_event(pygame.event.Event(pygame.QUIT))
+        self.assertFalse(self.app.running)
+
+        class Asking(Bare):
+            def on_quit_request(self):
+                self.asked = True
+        asking = Asking(Path(tempfile.mkdtemp()))
+        asking.handle_event(pygame.event.Event(pygame.QUIT))
+        self.assertTrue(asking.asked and asking.running)
+
+    def test_resizing_the_window_rebuilds_the_metrics_for_the_new_size(self):
+        before = self.app.metrics
+        self.app.screen = pygame.display.set_mode((640, 400))
+        self.app.handle_event(pygame.event.Event(pygame.VIDEORESIZE, w=640, h=400, size=(640, 400)))
+        self.assertNotEqual(self.app.metrics, before)
+
+    def test_a_capturing_layer_gets_the_keys_and_the_keymap_is_bypassed(self):
+        layer = self.app.layers.push(Capturing())
+        self.app.handle_event(key(pygame.K_RETURN))
+        self.assertEqual((layer.chords, self.app.ran), (["enter"], []))
+
+    def test_typed_text_goes_to_the_layer_that_edits_text(self):
+        layer = self.app.layers.push(Capturing())
+        self.app.handle_event(pygame.event.Event(pygame.TEXTINPUT, text="é"))
+        self.assertEqual(layer.typed, ["é"])
+        self.app.layers.clear()
+        self.app.handle_event(pygame.event.Event(pygame.TEXTINPUT, text="x"))          # nobody edits: ignored
+
+    def test_a_modifier_alone_counts_when_released_while_capturing_but_not_with_another_key(self):
+        layer = self.app.layers.push(Capturing())
+        self.app.handle_event(key(pygame.K_LCTRL))
+        self.assertEqual(layer.chords, [])
+        self.app.handle_event(key(pygame.K_LCTRL, pygame.KEYUP))
+        self.assertEqual(layer.chords, ["ctrl"])
+        self.app.handle_event(key(pygame.K_LCTRL))
+        self.app.handle_event(key(pygame.K_c))                                        # Ctrl+C: the lone Ctrl is dropped
+        self.app.handle_event(key(pygame.K_LCTRL, pygame.KEYUP))
+        self.assertEqual(layer.chords, ["ctrl", "c"])
+
+    def test_a_layer_that_ended_itself_on_a_raw_key_is_removed(self):
+        layer = self.app.layers.push(Capturing())
+
+        def end(chord):
+            layer.closed = True
+        layer.raw_chord = end
+        self.app.handle_event(key(pygame.K_RETURN))
+        self.assertEqual(self.app.layers, [])
+
+    def test_the_trackball_notes_the_key_press_when_the_app_has_one(self):
+        self.app.ball = mock.Mock()
+        self.app.handle_event(key(pygame.K_RETURN))
+        self.app.ball.note_key.assert_called_once()
 
 
 if __name__ == "__main__":

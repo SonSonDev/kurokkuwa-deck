@@ -22,14 +22,14 @@ from zettai_core.settings_store import SettingsStore
 from zettai_ui import skins
 from zettai_ui.dialogs import TextInputLayer, choice_layer
 from zettai_ui.display import detect_ppi, hide_pointer
-from zettai_ui.input import chord_from_event, held_modifiers, wheel_chord
+from zettai_ui.input import held_modifiers
 from zettai_ui.layerstack import LayerStack
 from zettai_ui.shell import AppShell
 from zettai_ui.layers import HelpLayer, KeymapLayer, MenuItem, MenuLayer
 from zettai_ui.painter import Painter
 from zettai_ui.settings_layer import SettingsLayer
 from zettai_ui.skin import next_variant
-from zettai_ui.trackball_input import TrackballInput, route_ball_steps, trackball_test_layer
+from zettai_ui.trackball_input import TrackballInput, trackball_test_layer
 
 from .actions import ACTIONS, CONTEXTS
 from .client import ApiError, Item, SilentFillClient, normalise_origin
@@ -240,39 +240,6 @@ class App(AppShell):
         return preview_view(item, image=image, snippet=snippet, loading=waiting)
 
     # --- events
-    def handle_event(self, ev: pygame.event.Event) -> None:
-        if ev.type == pygame.QUIT:
-            self.running = False
-        elif ev.type in (pygame.VIDEORESIZE, pygame.WINDOWRESIZED, pygame.WINDOWSIZECHANGED):
-            self._apply_appearance()
-        elif ev.type == pygame.TEXTINPUT:
-            if self.layers.accepts_text():
-                self.layers.type_text(ev.text)
-                self.dirty = True
-        elif ev.type == pygame.MOUSEWHEEL:
-            chord = wheel_chord(ev)
-            if chord:
-                self.on_chord(chord)
-        elif ev.type == pygame.KEYDOWN:
-            self.ball.note_key()
-            chord = chord_from_event(ev)
-            if chord:
-                self.on_chord(chord)
-
-    def on_chord(self, chord: str) -> None:
-        self.dirty = True
-        if self.layers.wants_raw_keys():
-            self.layers.raw_chord(chord)
-            self.layers.reap()
-            return
-        action = self.keymap.resolve(self.context, chord)
-        if action:
-            self.run_action(action)
-
-    def on_ball(self, steps) -> None:
-        if route_ball_steps(steps, self.keymap, self.context, self.layers.top, self.run_action):
-            self.dirty = True
-
     def run_action(self, action: str) -> None:
         self.dirty = True
         top = self.layers.top

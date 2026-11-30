@@ -1,22 +1,31 @@
-"""What every Zettai app does the same way: the look, the interface size, the notice line and the saved shortcuts.
+"""What every Zettai app does the same way: the look, the interface size, the notice line, the saved shortcuts and how
+window events become actions.
 
 An app subclasses `AppShell` and provides:
   screen, ppi, appearance, use_default_keys   set in its own `__init__`
+  keymap, layers (a `LayerStack`)             the shortcuts and the modal layers
   shared_dir                                  the folder holding `appearance.json` (shared by every app)
   keymap_path                                 where this app saves its shortcuts
-and gets `_apply_appearance`, `_set_look`, `_look_menu`, `scale_ui`, `toast` and `_save_keymap`. It keeps `skin`, `metrics`
-and `dirty` up to date; the draw loop reads `skin`/`metrics` and calls `current_toast()`.
+  context                                     property: the shortcut context of the screen below the layers
+  run_action(action)                          what an action does in this app
+and gets `_apply_appearance`, `_set_look`, `_look_menu`, `scale_ui`, `toast`, `_save_keymap`, and `handle_event` with
+`on_chord`, `on_text`, `on_ball`, `on_wheel`, `on_quit_request`. It keeps `skin`, `metrics` and `dirty` up to date; the draw
+loop reads `skin`/`metrics` and calls `current_toast()`. An app that needs more overrides the hook and calls `super()`.
 """
 from __future__ import annotations
 
 import time
 
+import pygame
+
 from zettai_core.i18n import tr
 from zettai_core.keymap import Keymap
 
+from .input import chord_from_event, lone_modifier, wheel_chord
 from .layers import MenuItem, MenuLayer
 from .metrics import make_metrics
 from .skin import make_skin, skin_class, skin_keys
+from .trackball_input import route_ball_steps
 
 SCALE_STEP = 0.1
 SCALE_MIN, SCALE_MAX = 0.6, 2.0
@@ -27,6 +36,9 @@ class AppShell:
     _toast = ""
     _toast_until = 0.0
     dirty = True
+    running = True
+    ball = None                  # the trackball reader, when the app has one
+    _pending_mod = None          # a modifier pressed alone while a layer captures keys
 
     # --- look
     def _apply_appearance(self) -> None:
@@ -83,3 +95,68 @@ class AppShell:
     def _save_keymap(self, km: Keymap) -> None:
         if not self.use_default_keys:           # `--default-keys` is a recovery run: do not overwrite the saved shortcuts
             km.save(self.keymap_path)
+
+    # --- window events -> actions
+    def handle_event(self, ev: pygame.event.Event) -> None:
+        if ev.type == pygame.QUIT:
+            self.on_quit_request()
+        elif ev.type in (pygame.VIDEORESIZE, pygame.WINDOWRESIZED, pygame.WINDOWSIZECHANGED):
+            self._apply_appearance()
+        elif ev.type == pygame.TEXTINPUT:
+            self.on_text(ev.text)
+        elif ev.type == pygame.MOUSEWHEEL:
+            self.on_wheel(ev)
+        elif ev.type in (pygame.KEYDOWN, pygame.KEYUP):
+            self._key_event(ev)
+
+    def on_quit_request(self) -> None:
+        """The window was asked to close (Alt+F4, or the display went away)."""
+        self.running = False
+
+    def on_wheel(self, ev: pygame.event.Event) -> None:
+        """A wheel, or the trackball's firmware scroll mode (Fn + ball), is a chord like any other."""
+        chord = wheel_chord(ev)
+        if chord:
+            self.on_chord(chord)
+
+    def _key_event(self, ev: pygame.event.Event) -> None:
+        mod = lone_modifier(ev)
+        if mod and self.layers.wants_raw_keys():   # a modifier alone counts only when released without another key (Ctrl+C stays possible)
+            if ev.type == pygame.KEYDOWN:
+                self._pending_mod = mod
+            elif self._pending_mod == mod:
+                self._pending_mod = None
+                self.on_chord(mod)
+            return
+        if ev.type == pygame.KEYDOWN:
+            if self.ball is not None:
+                self.ball.note_key()
+            self._pending_mod = None
+            chord = chord_from_event(ev)
+            if chord:
+                self.on_chord(chord)
+
+    def on_chord(self, chord: str) -> None:
+        self.dirty = True
+        if self.layers.wants_raw_keys():
+            self.layers.raw_chord(chord)
+            self._reap_layers()
+            return
+        action = self.keymap.resolve(self.context, chord)
+        if action:
+            self.run_action(action)
+
+    def _reap_layers(self) -> None:
+        """Remove the layers that ended themselves; an app that must adopt what they leave behind overrides this."""
+        self.layers.reap()
+
+    def on_text(self, text: str) -> None:
+        """Typed characters (Pygame TEXTINPUT) go to the layer that edits text, if any."""
+        if self.layers.accepts_text():
+            self.layers.type_text(text)
+            self.dirty = True
+
+    def on_ball(self, steps) -> None:
+        """Trackball steps become actions through the keymap (so they are remappable and depend on the context)."""
+        if route_ball_steps(steps, self.keymap, self.context, self.layers.top, self.run_action):
+            self.dirty = True

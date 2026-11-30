@@ -21,12 +21,12 @@ from zettai_core.formatting import format_date, format_size
 from zettai_core.paths import app_config_dir, migrate_config, shared_cache_dir, shared_config_dir, shared_data_dir
 from zettai_ui.display import detect_ppi, hide_pointer
 from zettai_core.settings_store import SettingsStore
-from zettai_ui.input import chord_from_event, held_modifiers, wheel_chord
+from zettai_ui.input import held_modifiers
 from zettai_ui.layerstack import LayerStack
 from zettai_ui.shell import AppShell
 from zettai_ui.layers import HelpLayer, KeymapLayer, MenuItem, MenuLayer
 from zettai_ui.settings_layer import SettingsLayer
-from zettai_ui.trackball_input import TrackballInput, route_ball_steps, trackball_test_layer
+from zettai_ui.trackball_input import TrackballInput, trackball_test_layer
 from zettai_ui.actionmenu import actions_menu
 from zettai_ui.framerate import frame_rate
 from zettai_ui.metrics import Viewport
@@ -317,39 +317,6 @@ class App(AppShell):
         return waiting or self._drew_loading_preview      # the preview may have arrived since the "loading" frame was drawn
 
     # --- events
-    def handle_event(self, ev: pygame.event.Event) -> None:
-        if ev.type == pygame.QUIT:
-            self.running = False
-        elif ev.type in (pygame.VIDEORESIZE, pygame.WINDOWRESIZED, pygame.WINDOWSIZECHANGED):
-            self._apply_appearance()
-        elif ev.type == pygame.TEXTINPUT:
-            self.on_text(ev.text)
-        elif ev.type == pygame.MOUSEWHEEL:  # a wheel, or the trackball's firmware scroll mode (Fn + ball)
-            chord = wheel_chord(ev)
-            if chord:
-                self.on_chord(chord)
-        elif ev.type == pygame.KEYDOWN:
-            self.ball.note_key()
-            chord = chord_from_event(ev)
-            if chord:
-                self.on_chord(chord)
-
-    def on_chord(self, chord: str) -> None:
-        self.dirty = True
-        if self.layers.wants_raw_keys():
-            self.layers.raw_chord(chord)
-            self._reap_layers()
-            return
-        action = self.keymap.resolve(self.context, chord)
-        if action:
-            self.run_action(action)
-
-    def on_text(self, text: str) -> None:
-        """Typed characters (Pygame TEXTINPUT) go to the layer that edits text, if any."""
-        if self.layers.accepts_text():
-            self.layers.type_text(text)
-            self.dirty = True
-
     def _reap_layers(self) -> bool:
         """Remove the layers that ended themselves (the picker, once its child answered) and adopt what they left behind."""
         return self.layers.reap(self._adopt_background)
@@ -476,11 +443,6 @@ class App(AppShell):
     def remove(self, layer) -> None:
         if layer in self.layers:
             self.layers.remove(layer)
-            self.dirty = True
-
-    def on_ball(self, steps) -> None:
-        """Trackball steps become actions through the keymap (so they are remappable and depend on the context)."""
-        if route_ball_steps(steps, self.keymap, self.context, self.layers.top, self.run_action):
             self.dirty = True
 
     # --- layers

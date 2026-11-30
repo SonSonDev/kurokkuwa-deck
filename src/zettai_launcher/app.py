@@ -24,14 +24,14 @@ from zettai_ui import skins
 from zettai_ui.display import detect_ppi, hide_pointer
 from zettai_ui.icons import find_icon
 from zettai_core.settings_store import SettingsStore
-from zettai_ui.input import chord_from_event, held_modifiers, lone_modifier, wheel_chord
+from zettai_ui.input import held_modifiers
 from zettai_ui.homeview import draw_home, home_viewport
 from zettai_ui.dialogs import choice_layer
 from zettai_ui.layerstack import LayerStack
 from zettai_ui.shell import AppShell
 from zettai_ui.layers import HelpLayer, KeymapLayer, MenuItem, MenuLayer
 from zettai_ui.settings_layer import SettingsLayer
-from zettai_ui.trackball_input import TrackballInput, route_ball_steps, trackball_test_layer
+from zettai_ui.trackball_input import TrackballInput, trackball_test_layer
 from zettai_ui.metrics import Viewport, make_metrics, scroll_to
 from zettai_ui.painter import Painter
 from zettai_ui.skin import make_skin, next_variant
@@ -174,10 +174,11 @@ class LauncherApp(AppShell):
                                         [tr("Stay"), tr("Quit")], chosen, cancel_index=0, default=0))
         self.dirty = True
 
+    def on_quit_request(self) -> None:
+        self.ask_quit("window closed by the compositor (pygame.QUIT: Alt+F4, or the display went away)")
+
     def handle_event(self, ev: pygame.event.Event) -> None:
-        if ev.type == pygame.QUIT:
-            self.ask_quit("window closed by the compositor (pygame.QUIT: Alt+F4, or the display went away)")
-        elif ev.type == pygame.WINDOWFOCUSLOST:
+        if ev.type == pygame.WINDOWFOCUSLOST:
             self.focused = False
             if self.pad_ctx == "launcher":   # at once, not at the next poll: the launcher's L/R keys must not reach the app in front
                 self.pad_ctx = "default"
@@ -187,49 +188,8 @@ class LauncherApp(AppShell):
             if self.pad_ctx != "launcher":
                 self.pad_ctx = "launcher"
                 self._pad_apply()
-        elif ev.type in (pygame.VIDEORESIZE, pygame.WINDOWRESIZED, pygame.WINDOWSIZECHANGED):
-            self._apply_appearance()
-        elif ev.type == pygame.TEXTINPUT:
-            self.on_text(ev.text)
-        elif ev.type == pygame.MOUSEWHEEL:  # a wheel, or the trackball's firmware scroll mode (Fn + ball)
-            chord = wheel_chord(ev)
-            if chord:
-                self.on_chord(chord)
-        elif ev.type in (pygame.KEYDOWN, pygame.KEYUP):
-            self._key_event(ev)
-
-    def _key_event(self, ev: pygame.event.Event) -> None:
-        capturing = self.layers.wants_raw_keys()
-        mod = lone_modifier(ev)
-        if capturing and mod:  # a modifier alone counts only when released without another key (Ctrl+C stays possible)
-            if ev.type == pygame.KEYDOWN:
-                self._pending_mod = mod
-            elif self._pending_mod == mod:
-                self._pending_mod = None
-                self.on_chord(mod)
-            return
-        if ev.type == pygame.KEYDOWN:
-            self.ball.note_key()
-            self._pending_mod = None
-            chord = chord_from_event(ev)
-            if chord:
-                self.on_chord(chord)
-
-    def on_chord(self, chord: str) -> None:
-        self.dirty = True
-        if self.layers.wants_raw_keys():
-            self.layers.raw_chord(chord)
-            self.layers.reap()
-            return
-        action = self.keymap.resolve(self.context, chord)
-        if action:
-            self.run_action(action)
-
-    def on_text(self, text: str) -> None:
-        """Typed characters (Pygame TEXTINPUT) go to the layer that edits text, if any."""
-        if self.layers.accepts_text():
-            self.layers.type_text(text)
-            self.dirty = True
+        else:
+            super().handle_event(ev)
 
     def run_action(self, action: str) -> None:
         self.dirty = True
@@ -316,11 +276,6 @@ class LauncherApp(AppShell):
     def _settings_action(self, action: str) -> None:
         if action == "trackball.test":
             self.layers.append(trackball_test_layer(self.ball))
-
-    def on_ball(self, steps) -> None:
-        """Trackball steps become actions through the keymap (so they are remappable and depend on the context)."""
-        if route_ball_steps(steps, self.keymap, self.context, self.layers.top, self.run_action):
-            self.dirty = True
 
     def activate(self, app: AppEntry) -> None:
         if app.special == "quit":
