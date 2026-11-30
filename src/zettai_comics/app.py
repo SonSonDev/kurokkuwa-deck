@@ -40,6 +40,7 @@ from zettai_ui.views import FooterView
 
 from .actions import ACTIONS, CONTEXTS, MENU_GROUPS
 from .catalogue import Catalogue, Gate
+from .collection_actions import CollectionActions
 from .jobs import LibraryJobs
 from .screen import VIEW_NAMES, draw_shelf, filter_label
 from .shelf_actions import FILTER_NAMES, ShelfActions
@@ -49,7 +50,7 @@ from .tag_actions import TagActions
 APP_NAME = "zettai-comics"
 
 
-class App(TagActions, ShelfActions, AppShell):
+class App(CollectionActions, TagActions, ShelfActions, AppShell):
     def __init__(self, screen: pygame.Surface, *, cfg_dir: Path | None = None, shared_dir: Path | None = None,
                  data_dir: Path | None = None, cache_dir: Path | None = None, home: Path | None = None,
                  ppi: float | None = None, use_default_keys: bool = False, gate: Gate | None = None, scan: bool = True):
@@ -118,7 +119,15 @@ class App(TagActions, ShelfActions, AppShell):
             s.browser.set_data(cat.tag_rows(), cat.colours(), cat.total())
             s.set_data([], [])
             return
-        if s.view == "recent":
+        if s.view == "collections":
+            s.clist.set_data(cat.collection_rows())
+            if s.collection is not None and all(c.id != s.collection for c in s.clist.items):
+                s.close_collection()                          # it was deleted meanwhile
+            if s.collection is None:
+                s.set_data([], [])
+                return
+            entries = cat.collection_entries(s.collection, s.filter, s.tags)
+        elif s.view == "recent":
             entries = cat.recent(s.filter, s.tags)
         elif s.view == "favourites":
             entries = cat.favourites(s.filter, s.tags)
@@ -198,6 +207,8 @@ class App(TagActions, ShelfActions, AppShell):
         out = [tr_var(VIEW_NAMES[s.view])]
         if s.view == "tags" and s.browser.title:
             out.append(s.browser.title)
+        if s.view == "collections" and s.collection is not None:
+            out.append(s.collection_name)
         if s.filter != "all":
             out.append(tr_var(FILTER_NAMES[s.filter]))
         out += [filter_label(t) for t in s.tags]
@@ -222,13 +233,16 @@ class App(TagActions, ShelfActions, AppShell):
         skin.paint_background(p)
         bar_h = skin.viewer_bar_h(m)                         # a slim bar like the gallery's: the covers get the room
         n = len(self.state.entries)
-        count = trn("{n} comic", "{n} comics", n) if self.state.view != "tags" else \
-            trn("{n} tag", "{n} tags", sum(g.values for g in self.state.browser.groups))
+        count = trn("{n} comic", "{n} comics", n)
+        if self.state.view == "tags":
+            count = trn("{n} tag", "{n} tags", sum(g.values for g in self.state.browser.groups))
+        elif self.state.is_list:
+            count = trn("{n} collection", "{n} collections", len(self.state.clist.items))
         skin.paint_viewer_bar(p, pygame.Rect(0, 0, m.width, bar_h), " · ".join((tr("Comics"), *self._crumbs())), count)
         body = pygame.Rect(0, bar_h, m.width, max(1, m.height - bar_h - lay.footer_h))
         size = self._size()
         cell_w, cell_h = skin.shelf_cell(m, size)
-        if self.state.view == "tags" or self.state.entries or self.state.continuing:       # (the Tags view is a list: no comics needed)
+        if self.state.is_list or self.state.entries or self.state.continuing:                # (a list view needs no comics)
             self._wanted = draw_shelf(p, body, self.state, size, self._cover)
             self._rows_on_screen = max(1, body.h // max(1, cell_h))
             self.covers.want(self._wanted, bucket_for(cell_w))

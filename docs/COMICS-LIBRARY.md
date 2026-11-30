@@ -18,6 +18,14 @@ and builds on its sections 3 to 5 (shared index, scanner, pick mode). Page remov
   then back to the usual one); all also in the Actions menu, section Tags. Filtering by tag in the Library view is still `G`
   (typed; it also accepts a minus: `-artist:*` is no artist, `-sci-fi` not that tag). Not yet: protecting a tag that is a vault rule (no vault yet).
 
+- **Collections (L4) are done**: a view in the rail (list of collections with their counts and a « New collection… » row; Enter
+  opens one, Esc leaves it). `A` adds the comic under the focus, or the selection, to a collection chosen from a list (or a new
+  one); the sheet has the same row. Inside a collection `R` carries the focused comic (arrows move it, A drops it and writes
+  the order, B puts it back), `Delete` takes the selection out (the comics stay in the library), `F2` renames the collection.
+  On the list, `F2` renames and `Delete` deletes a collection (asks first). A comic may be in several collections. They live in
+  `library.db` (migration 3) so moving or deleting a file in the explorer is followed, and the library export carries them. The
+  gate hides comics from a collection and from its count, and a hidden comic keeps its place behind the shown ones.
+
 ## 1. What the owner asked
 1. Comics is a **library dedicated to comics**, with an excellent UX, yet consistent with the other apps.
 2. The owner can **tag, sort, organise and order** comics.

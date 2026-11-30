@@ -7,9 +7,10 @@ continue row."""
 from __future__ import annotations
 
 from .catalogue import FILTERS, Entry
+from .collectionlist import CollectionList
 from .tagbrowser import TagBrowser
 
-VIEWS = ("library", "tags", "recent", "favourites")
+VIEWS = ("library", "collections", "tags", "recent", "favourites")
 
 
 class ShelfState:
@@ -20,6 +21,10 @@ class ShelfState:
         self.view = "library"
         self.tags: list[str] = []          # the tag filter: tag names, or `artist:*` (a whole namespace); all of them must match
         self.browser = TagBrowser()        # the Tags view, a two-level list instead of a grid of covers
+        self.clist = CollectionList()      # the Collections view: the list of collections, until one is opened
+        self.collection: int | None = None # the collection opened (its comics are the grid, in its own order)
+        self.collection_name = ""
+        self.grab: str | None = None       # the comic being moved inside a collection (path of its cover)
         self.selected: set[str] = set()    # tiles picked for an action on several (by the path of their cover)
         self.rail = False                  # set by the screen: the rail of views is shown (wide screens)
         self.zone = "grid"                 # "continue", "grid" or "rail"
@@ -28,6 +33,11 @@ class ShelfState:
         self.scroll = 0                    # pixels scrolled, kept by the screen so the focus stays in view
 
     # --- data
+    @property
+    def is_list(self) -> bool:
+        """The screen is a list (tags, collections), not a grid of covers."""
+        return self.view == "tags" or (self.view == "collections" and self.collection is None)
+
     @property
     def row_visible(self) -> bool:
         return self.filter == "all" and bool(self.continuing) and self.view == "library"
@@ -64,8 +74,8 @@ class ShelfState:
         """Move the focus; True when the view changed (the app reads the new one)."""
         if self.zone == "rail":
             return self._in_rail(action)
-        if self.view == "tags":
-            return self._in_tags(action, page_rows)
+        if self.is_list:
+            return self._in_list(action, page_rows)
         items, cols = self._items(), max(1, self.columns)
         if not items:
             return False
@@ -83,19 +93,20 @@ class ShelfState:
             self.cursor = len(items) - 1
         return False
 
-    def _in_tags(self, action: str, page_rows: int) -> bool:
-        """The Tags view is a list: up/down move, left goes up a level (then to the rail), Enter is handled by the app."""
+    def _in_list(self, action: str, page_rows: int) -> bool:
+        """The Tags and Collections views are lists: up/down move, left goes up a level (then to the rail), Enter is the app's."""
+        tags = self.view == "tags"
         if action == "nav.left":
-            if not self.browser.back() and self.rail:
+            if not (tags and self.browser.back()) and self.rail:
                 self.zone = "rail"
         else:
-            self.browser.move(action, max(1, page_rows * 3))
+            (self.browser if tags else self.clist).move(action, max(1, page_rows * 3))
         return False
 
     def _in_rail(self, action: str) -> bool:
         if action in ("nav.up", "nav.down"):
             return self.step_view(1 if action == "nav.down" else -1)
-        if action == "nav.right" and (self.entries or self.view == "tags"):
+        if action == "nav.right" and (self.entries or self.is_list):
             self.zone, self.cursor = "grid", 0
         return False
 
@@ -136,5 +147,33 @@ class ShelfState:
     def show_view(self, view: str) -> None:
         self.view, self.cursor, self.scroll = view, 0, 0
         self.selected.clear()
+        self.collection, self.collection_name, self.grab = None, "", None
         if self.zone == "continue":
             self.zone = "grid"
+
+    # --- collections
+    def open_collection(self, collection_id: int, name: str) -> None:
+        self.collection, self.collection_name, self.cursor, self.scroll, self.zone = collection_id, name, 0, 0, "grid"
+        self.selected.clear()
+
+    def close_collection(self) -> None:
+        self.collection, self.collection_name, self.grab, self.cursor, self.scroll = None, "", None, 0, 0
+        self.selected.clear()
+
+    def reorder_move(self, action: str) -> bool:
+        """While a comic is grabbed in a collection: the arrows carry it along the grid (it swaps places with its neighbours).
+        True when it moved. Only the order in memory changes; the app writes it when the comic is dropped."""
+        if self.grab is None or not self.entries:
+            return False
+        i = next((k for k, e in enumerate(self.entries) if e.path == self.grab), None)
+        if i is None:
+            return False
+        step = {"nav.left": -1, "nav.right": 1, "nav.up": -max(1, self.columns), "nav.down": max(1, self.columns)}.get(action)
+        if step is None:
+            return False
+        j = min(max(i + step, 0), len(self.entries) - 1)
+        if j == i:
+            return False
+        self.entries[i], self.entries[j] = self.entries[j], self.entries[i]
+        self.cursor = j
+        return True

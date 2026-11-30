@@ -112,7 +112,8 @@ class OnALibrary(unittest.TestCase):
             db.commit()
             db.close()
             lib = Library(path)
-            self.assertEqual((lib.version, [n for n, _ in lib.all_tags()]), (2, []))     # (a tag with no comic is not listed)
+            from zettai_media.library import MIGRATIONS
+            self.assertEqual((lib.version, [n for n, _ in lib.all_tags()]), (len(MIGRATIONS), []))     # (a tag with no comic is not listed)
             lib.set_colour("artist", 2)
             self.assertEqual(lib.colours(), {"artist": 2})
             lib.close()

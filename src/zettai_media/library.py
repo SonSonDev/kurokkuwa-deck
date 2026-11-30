@@ -29,6 +29,14 @@ MIGRATIONS: tuple[str, ...] = (
     """
     CREATE TABLE namespace_colours (namespace TEXT PRIMARY KEY COLLATE NOCASE, slot INTEGER NOT NULL);
     """,
+    # 3: collections (reading lists): named, with the files in an order the owner chose (see collections.py)
+    """
+    CREATE TABLE collections (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, position INTEGER NOT NULL DEFAULT 0,
+                              created REAL NOT NULL);
+    CREATE TABLE collection_items (collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+                                   path TEXT NOT NULL, position INTEGER NOT NULL, PRIMARY KEY (collection_id, path));
+    CREATE INDEX collection_items_by_path ON collection_items(path);
+    """,
 )
 
 
@@ -226,23 +234,23 @@ class Library:
             for old, new in pairs:
                 if old == new:
                     continue
-                for table in ("favourites", "file_tags"):
+                for table in ("favourites", "file_tags", "collection_items"):
                     self._rename_in(table, old, new)
                 self._rename_in("excluded", old, new)
 
     def _rename_in(self, table: str, old: str, new: str) -> None:
-        conflict = "OR REPLACE" if table != "file_tags" else "OR IGNORE"
+        conflict = "OR IGNORE" if table in ("file_tags", "collection_items") else "OR REPLACE"
         self.db.execute(f"UPDATE {conflict} {table} SET path = ? WHERE path = ?", (new, old))
         self.db.execute(f"UPDATE {conflict} {table} SET path = ? || substr(path, ?) WHERE path LIKE ? ESCAPE '\\'",
                         (new, len(old) + 1, _like_prefix(old)))
-        if table == "file_tags":              # rows that could not move because the target had them already
-            self.db.execute("DELETE FROM file_tags WHERE path = ? OR path LIKE ? ESCAPE '\\'", (old, _like_prefix(old)))
+        if table in ("file_tags", "collection_items"):      # rows that could not move because the target had them already
+            self.db.execute(f"DELETE FROM {table} WHERE path = ? OR path LIKE ? ESCAPE '\\'", (old, _like_prefix(old)))
 
     def forget(self, paths: Iterable[str]) -> None:
         """Drop everything stored for deleted items (and for what was inside them)."""
         with self.db:
             for p in paths:
-                for table in ("favourites", "file_tags", "excluded"):
+                for table in ("favourites", "file_tags", "excluded", "collection_items"):
                     self.db.execute(f"DELETE FROM {table} WHERE path = ? OR path LIKE ? ESCAPE '\\'", (p, _like_prefix(p)))
             self._drop_unused_tags()
 
@@ -258,8 +266,9 @@ class Library:
         tags: dict[str, list[str]] = {}
         for path, name in self.db.execute("SELECT f.path, t.name FROM file_tags f JOIN tags t ON t.id = f.tag_id ORDER BY f.path, t.name"):
             tags.setdefault(path, []).append(name)
+        from . import collections as col                                # (it builds on this module: imported here, not at the top)
         return {"format": "zettai-library", "version": EXPORT_VERSION, "favourites": self.favourites(), "tags": tags,
-                "excluded": self.excluded()}
+                "excluded": self.excluded(), "collections": [{"name": c.name, "paths": col.paths(self, c.id)} for c in col.all_collections(self)]}
 
     def export_json(self, path: str | Path) -> None:
         tmp = str(path) + ".zettai-part"
@@ -286,6 +295,14 @@ class Library:
             if isinstance(p, str) and p.startswith("/"):
                 self.exclude(p)
                 count += 1
+        from . import collections as col
+        for entry in data.get("collections") or []:
+            if isinstance(entry, dict) and isinstance(entry.get("name"), str) and isinstance(entry.get("paths"), list):
+                name = col.clean_name(entry["name"])
+                found = next((c.id for c in col.all_collections(self) if c.name.lower() == name.lower()), None) or col.create(self, name)
+                if found is not None:
+                    col.add(self, found, [p for p in entry["paths"] if isinstance(p, str) and p.startswith("/")])
+                    count += 1
         return count, ""
 
     def import_json(self, path: str | Path) -> tuple[int, str]:

@@ -24,7 +24,9 @@ FILTER_NAMES = {"all": N_("All"), "unread": N_("Unread"), "reading": N_("Reading
 class ShelfActions:
     def run_shelf_action(self, action: str) -> None:
         s = self.state
-        if action == "nav.cancel":
+        if s.grab is not None:
+            self.run_grab_action(action)                     # a comic is being carried: only the arrows, A and B count
+        elif action == "nav.cancel":
             self._back()
         elif action.startswith("nav."):
             if s.move(action, self._page_rows()):
@@ -62,7 +64,9 @@ class ShelfActions:
             self._favourite(self._targets())
         elif action == "shelf.filter_tags":
             self._ask_tag_filter()
-        elif action.startswith("tags."):
+        elif action in ("shelf.collect", "shelf.reorder"):
+            self._ask_collect(self._targets()) if action == "shelf.collect" else self._start_reorder()
+        elif action.startswith(("tags.", "manage.")):
             self.run_tag_action(action)
 
     # --- settings read here
@@ -82,6 +86,9 @@ class ShelfActions:
         s = self.state
         if s.zone == "rail":
             s.move("nav.right")
+            return
+        if s.view == "collections" and s.collection is None:
+            self._open_collection_row()
             return
         if s.view == "tags":
             selector = s.browser.open()                      # a namespace opens; a tag shows its comics on the shelf
@@ -110,7 +117,8 @@ class ShelfActions:
             self.toast(tr("Marked as read") if finished else tr("Marked as unread"))
 
         self.push(ComicSheetLayer(entry, SheetActions(read, mark, lambda path: self.open_comic(path, grid=True), self._reveal,
-                                                      lambda path: self._ask_tags([path]), lambda path: self._favourite([path])),
+                                                      lambda path: self._ask_tags([path]), lambda path: self._favourite([path]),
+                                                      lambda path: self._ask_collect([path])),
                                   self.covers.cache, self.catalogue.colours()))
 
     def _reveal(self, path: str) -> None:
@@ -122,6 +130,9 @@ class ShelfActions:
         """Esc on the shelf: goes up a level in the Tags view, and clears a selection; nothing else (the shelf is the home)."""
         if self.state.view == "tags":
             self.state.browser.back()
+        elif self.state.view == "collections" and self.state.collection is not None:
+            self.state.close_collection()
+            self.refresh()
         self.state.selected.clear()
 
     # --- sorting and folders

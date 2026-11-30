@@ -17,7 +17,7 @@ from .state import VIEWS, ShelfState
 AHEAD_ROWS = 2                                   # rows each way whose covers are prepared before they scroll into view
 RAIL_MIN_UNITS = 640                             # the rail of views needs a wide window (the uConsole in landscape is about 690 units)
 RAIL_UNITS = 96
-VIEW_NAMES = {"library": N_("Library"), "tags": N_("Tags"), "recent": N_("Recent"), "favourites": N_("Favourites")}
+VIEW_NAMES = {"library": N_("Library"), "collections": N_("Collections"), "tags": N_("Tags"), "recent": N_("Recent"), "favourites": N_("Favourites")}
 
 
 @dataclass(frozen=True)
@@ -71,31 +71,34 @@ def _focus_band(items: list[Band], state: ShelfState) -> Band | None:
     return next((b for b in items if b.kind == "grid" and b.first <= state.cursor < b.first + b.count), None)
 
 
-def draw_tag_list(p: Painter, area: pygame.Rect, state: ShelfState) -> None:
-    """The Tags view: namespaces, or the tags of one, as rows with the colour of their namespace on the left."""
+def draw_list(p: Painter, area: pygame.Rect, state: ShelfState) -> None:
+    """The Tags and Collections views: rows (the colour of a tag's namespace on the left), a heading inside a namespace."""
     skin, m = p.skin, p.m
-    b = state.browser
-    rows = b.rows()
+    tags = state.view == "tags"
+    source = state.browser if tags else state.clist
+    rows = source.rows()
     if not rows:
         skin.paint_message(p, area, tr("No tags yet"), tr("Tag comics with the T key"))
         return
-    head_h = skin.gallery_header_h(m) if b.space is not None else 0
+    title = source.title if tags else ""
+    head_h = skin.gallery_header_h(m) if title else 0
     if head_h:
-        skin.paint_gallery_header(p, pygame.Rect(area.x, area.y, area.w, head_h), b.title, len(rows))
+        skin.paint_gallery_header(p, pygame.Rect(area.x, area.y, area.w, head_h), title, len(rows))
     row_h = m.px(skin.layer_row_u)
     body = pygame.Rect(area.x, area.y + head_h, area.w, area.h - head_h)
     visible = max(1, body.h // row_h)
-    b.top = scroll_to(b.top, b.cursor, visible, len(rows))
+    source.top = scroll_to(source.top, source.cursor, visible, len(rows))
     for i in range(visible):
-        idx = b.top + i
+        idx = source.top + i
         if idx >= len(rows):
             break
         r = rows[idx]
         rect = pygame.Rect(body.x, body.y + i * row_h, body.w, row_h)
-        skin.paint_menu_row(p, rect, MenuRow(r.label, r.hint, None, state.zone == "grid" and idx == b.cursor))
-        if r.slot is not None:
-            p.fill(pygame.Rect(rect.x, rect.y + m.px(2), m.px(5), rect.h - m.px(4)), skin.tag_colour(r.slot))
-    skin.paint_scrollbar(p, body, b.top, visible, len(rows))
+        skin.paint_menu_row(p, rect, MenuRow(r.label, r.hint, None, state.zone == "grid" and idx == source.cursor))
+        slot = getattr(r, "slot", None)
+        if slot is not None:
+            p.fill(pygame.Rect(rect.x, rect.y + m.px(2), m.px(5), rect.h - m.px(4)), skin.tag_colour(slot))
+    skin.paint_scrollbar(p, body, source.top, visible, len(rows))
 
 
 def draw_shelf(p: Painter, area: pygame.Rect, state: ShelfState, size: str,
@@ -110,8 +113,8 @@ def draw_shelf(p: Painter, area: pygame.Rect, state: ShelfState, size: str,
         if state.zone == "rail":
             p.border(rail.inflate(-m.px(4), -m.px(4)), skin.palette.accent, 2)
         area = pygame.Rect(area.x, area.y, area.w - rail_w, area.h)
-    if state.view == "tags":
-        draw_tag_list(p, area, state)
+    if state.is_list:
+        draw_list(p, area, state)
         return []
     cell = skin.shelf_cell(m, size)
     head_h = skin.gallery_header_h(m)
@@ -151,9 +154,10 @@ def draw_shelf(p: Painter, area: pygame.Rect, state: ShelfState, size: str,
             if not on_screen:
                 continue
             focused = state.zone == ("continue" if b.kind == "row" else "grid") and idx == state.cursor
+            carried = e.path == state.grab                                  # the comic being carried is marked like a selected one
             skin.paint_shelf_tile(p, pygame.Rect(area.x + c * cell_w, y, cell_w, b.h), cover_of(e.path), title=e.heading,
                                   subtitle=e.caption, progress=e.fraction, status=e.status, focused=focused,
-                                  selected=e.path in state.selected, favourite=getattr(e, "favourite", False))
+                                  selected=carried or e.path in state.selected, favourite=getattr(e, "favourite", False))
     p.surface.set_clip(clip)
     if total > area.h:
         row_h = max(1, cell[1])

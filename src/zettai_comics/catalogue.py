@@ -10,6 +10,7 @@ from typing import Protocol
 
 from zettai_core.i18n import trn
 from zettai_core.sorting import natural_key
+from zettai_media import collections as col
 from zettai_media import tagging
 from zettai_media.index import Item
 from zettai_media.library import Library
@@ -197,6 +198,49 @@ class Catalogue:
         if self.library is not None:
             for name in names:
                 self.library.delete_tag(name)
+
+    # --- collections: named reading lists in an order the owner chose (through the gate, like everything)
+    def collection_rows(self) -> list[col.Collection]:
+        """The collections, each counting the comics of the library it holds that the gate lets through."""
+        if self.library is None:
+            return []
+        known = {i.path for i in self.index.items("comics")}
+        return [col.Collection(c.id, c.name, sum(1 for p in col.paths(self.library, c.id) if p in known and self.gate.visible(p)))
+                for c in col.all_collections(self.library)]
+
+    def collection_entries(self, collection_id: int, filter: str = "all", tags=()) -> list[Entry]:
+        """The comics of a collection in its own order."""
+        if self.library is None:
+            return []
+        by_path = {e.path: e for e in self.entries(filter, "title", tags)}
+        return [by_path[p] for p in col.paths(self.library, collection_id) if p in by_path]
+
+    def create_collection(self, name: str) -> int | None:
+        return col.create(self.library, name) if self.library is not None else None
+
+    def rename_collection(self, collection_id: int, name: str) -> bool:
+        return col.rename(self.library, collection_id, name) if self.library is not None else False
+
+    def delete_collection(self, collection_id: int) -> None:
+        if self.library is not None:
+            col.delete(self.library, collection_id)
+
+    def add_to_collection(self, collection_id: int, paths: list[str]) -> int:
+        """Returns how many comics were added (those already there, or hidden, are not)."""
+        if self.library is None:
+            return 0
+        return col.add(self.library, collection_id, [p for p in paths if self.gate.visible(p)])
+
+    def remove_from_collection(self, collection_id: int, paths: list[str]) -> None:
+        if self.library is not None:
+            col.remove(self.library, collection_id, [p for p in paths if self.gate.visible(p)])
+
+    def reorder_collection(self, collection_id: int, shown: list[str]) -> None:
+        """Keep the order the owner gave to what the screen shows; comics hidden by the gate stay behind them, in their order."""
+        if self.library is None:
+            return
+        hidden = [p for p in col.paths(self.library, collection_id) if p not in set(shown)]
+        col.set_order(self.library, collection_id, [*shown, *hidden])
 
     # --- changing it
     def mark(self, path: str, finished: bool) -> None:

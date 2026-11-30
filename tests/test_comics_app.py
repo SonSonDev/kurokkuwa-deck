@@ -259,7 +259,7 @@ class StateTests(unittest.TestCase):
         s.move("nav.left")
         self.assertEqual(s.zone, "rail")
         self.assertTrue(s.move("nav.down"))
-        self.assertEqual((s.view, s.zone, s.row_visible), ("tags", "rail", False))
+        self.assertEqual((s.view, s.zone, s.row_visible), ("collections", "rail", False))
         s.move("nav.up")
         self.assertEqual(s.view, "library")
         s.move("nav.right")
@@ -272,7 +272,7 @@ class StateTests(unittest.TestCase):
 
     def test_views_cycle(self):
         s = self.state()
-        self.assertEqual([s.step_view(1) and s.view for _ in range(4)], ["tags", "recent", "favourites", "library"])
+        self.assertEqual([s.step_view(1) and s.view for _ in range(5)], ["collections", "tags", "recent", "favourites", "library"])
 
     def test_empty(self):
         s = ShelfState()
@@ -333,6 +333,14 @@ class AppCase(unittest.TestCase):
     def press(self, app, *chords):
         for c in chords:
             app.on_chord(c)
+
+    def go(self, app, view):
+        """Cycle to a view with V (so the tests do not depend on the order of the rail)."""
+        for _ in range(8):
+            if app.state.view == view:
+                return
+            self.press(app, "v")
+        self.fail(f"no view {view}")
 
 
 class ShelfTests(AppCase):
@@ -430,7 +438,7 @@ class ShelfTests(AppCase):
     def test_the_recent_view_lists_what_was_opened(self):
         app = self.make()
         self.settle(app)
-        self.press(app, "v", "v")
+        self.go(app, "recent")
         self.assertEqual((app.state.view, app.state.entries), ("recent", []))
         app.catalogue.mark(app.catalogue.entries()[2].path, True)
         app.refresh()
@@ -479,7 +487,7 @@ class ShelfTests(AppCase):
             app.draw()
             time.sleep(0.02)
         self.assertIsNotNone(sheet._cover)
-        self.assertEqual([r[0] for r in sheet.rows], ["read", "finished", "tags", "favourite", "pages", "reveal"])
+        self.assertEqual([r[0] for r in sheet.rows], ["read", "finished", "tags", "favourite", "collect", "pages", "reveal"])
         self.press(app, "escape")
         self.assertFalse(app.layers)
 
@@ -643,7 +651,7 @@ class ShelfTests(AppCase):
         self.settle(app)
         self.press(app, "right", "ctrl+d")
         self.assertEqual([e.title for e in app.state.entries if e.favourite], ["Series 02"])
-        self.press(app, "v", "v", "v")
+        self.go(app, "favourites")
         self.assertEqual((app.state.view, [e.title for e in app.state.entries]), ("favourites", ["Series 02"]))
         self.press(app, "ctrl+d")
         self.assertEqual(app.state.entries, [])
@@ -670,7 +678,7 @@ class ShelfTests(AppCase):
         app.refresh()
 
     def open_tags(self, app):
-        self.press(app, "v")
+        self.go(app, "tags")
         self.assertEqual(app.state.view, "tags")
 
     def test_the_tags_view_lists_namespaces_then_tags_then_shows_the_comics(self):
@@ -709,7 +717,8 @@ class ShelfTests(AppCase):
         self.assertEqual(app.state.browser.current.label, "No plain tag")
         self.press(app, "enter")
         self.assertEqual(len(app.state.entries), 5)
-        self.press(app, "v", "end", "delete")                                 # back in the Tags view, on the none row: nothing is deleted
+        self.go(app, "tags")
+        self.press(app, "end", "delete")                                      # back in the Tags view, on the none row: nothing is deleted
         self.assertFalse(app.layers)
         self.assertIn("no tag here", app._toast)
         self.assertEqual(len(app.catalogue.entries(tags=("serie:berserk",))), 3)
@@ -729,7 +738,7 @@ class ShelfTests(AppCase):
         self.settle(app)
         self.open_tags(app)
         self.assertEqual(app.state.entries, [])
-        with mock.patch("zettai_comics.screen.draw_tag_list") as drawn:
+        with mock.patch("zettai_comics.screen.draw_list") as drawn:
             app.draw()
         self.assertTrue(drawn.called)
 
@@ -823,7 +832,7 @@ class ShelfTests(AppCase):
         self.settle(app)
         self.press(app, "f2")
         self.assertFalse(app.layers)
-        self.assertIn("Tags view", app._toast)
+        self.assertIn("view first", app._toast)
 
     def test_the_gate_keeps_a_hidden_comics_tags_out_of_the_list(self):
         class Hide:
@@ -836,6 +845,200 @@ class ShelfTests(AppCase):
         app.refresh()
         self.open_tags(app)
         self.assertEqual([r.name for r in app.state.browser.rows()], ["open"])
+
+    def collection_row(self, app, label):
+        rows = app.state.clist.rows()
+        app.state.clist.cursor = [r.label for r in rows].index(label)
+
+    def make_collection(self, app, name):
+        self.go(app, "collections")
+        app.state.clist.cursor = len(app.state.clist.rows()) - 1                     # « New collection… »
+        self.press(app, "enter")
+        app.layers.top.type_text(name)
+        app.layers.top.raw_chord("enter")
+        app.tick()
+        self.assertFalse(app.layers)
+
+    def collect(self, app, name):
+        """Add the comic under the focus (or the selection) to a collection, chosen by name in the list."""
+        self.press(app, "a")
+        choice = app.layers.top
+        choice.cursor = [r.label for r in choice._rows()].index(name)
+        self.press(app, "enter")
+
+    def test_a_collection_is_made_filled_opened_and_left(self):
+        app = self.make()
+        self.settle(app)
+        self.make_collection(app, "To read")
+        self.assertEqual([(r.kind, r.label, r.hint) for r in app.state.clist.rows()],
+                         [("collection", "To read", "0 comics"), ("new", "New collection…", "")])
+        self.go(app, "library")
+        self.press(app, "s", "s")                                               # the first two comics
+        self.collect(app, "To read")
+        self.assertIn("2 comics added", app._toast)
+        self.assertEqual(app.state.selected, set())
+        self.go(app, "collections")
+        self.assertEqual(app.state.clist.rows()[0].hint, "2 comics")
+        app.state.clist.cursor = 0
+        self.press(app, "enter")
+        self.assertEqual((app.state.collection_name, [e.title for e in app.state.entries]), ("To read", ["Series 01", "Series 02"]))
+        self.assertEqual(app._crumbs(), ("Collections", "To read"))
+        self.press(app, "escape")
+        self.assertIsNone(app.state.collection)
+        self.assertTrue(app.state.is_list)
+
+    def test_a_collection_keeps_the_order_it_was_given_and_a_comic_can_be_in_several(self):
+        app = self.make()
+        self.settle(app)
+        self.make_collection(app, "A")
+        self.make_collection(app, "B")
+        self.go(app, "library")
+        self.press(app, "end", "a")                                              # the last comic first
+        choice = app.layers.top
+        choice.cursor = 0
+        self.press(app, "enter")
+        self.press(app, "home", "a")
+        app.layers.top.cursor = 0
+        self.press(app, "enter")
+        self.press(app, "a")
+        app.layers.top.cursor = 1                                                # also into B
+        self.press(app, "enter")
+        self.go(app, "collections")
+        app.state.clist.cursor = 0
+        self.press(app, "enter")
+        self.assertEqual([e.title for e in app.state.entries], ["Series 06", "Series 01"])      # added order, not alphabetical
+        self.assertEqual([c.count for c in app.catalogue.collection_rows()], [2, 1])
+
+    def test_adding_the_same_comic_twice_says_so(self):
+        app = self.make()
+        self.settle(app)
+        self.make_collection(app, "A")
+        self.go(app, "library")
+        self.collect(app, "A")
+        self.collect(app, "A")
+        self.assertIn("Already in", app._toast)
+
+    def test_carrying_a_comic_to_a_new_place_then_dropping_or_putting_it_back(self):
+        app = self.make()
+        self.settle(app)
+        self.make_collection(app, "A")
+        self.go(app, "library")
+        self.press(app, "ctrl+a")
+        self.collect(app, "A")
+        self.go(app, "collections")
+        app.state.clist.cursor = 0
+        self.press(app, "enter")
+        titles = lambda: [e.title for e in app.state.entries]
+        self.assertEqual(titles()[:3], ["Series 01", "Series 02", "Series 03"])
+        self.press(app, "r")                                                     # pick up the first
+        self.assertEqual(app.state.grab, app.state.entries[0].path)
+        self.press(app, "right", "right")                                        # carry it two places along
+        self.assertEqual(titles()[:3], ["Series 02", "Series 03", "Series 01"])
+        self.assertEqual(app.state.cursor, 2)
+        self.press(app, "escape")                                                # B: nothing was written
+        self.assertEqual((app.state.grab, titles()[:3]), (None, ["Series 01", "Series 02", "Series 03"]))
+        self.press(app, "r", "right", "enter")                                   # drop it after one move
+        self.assertEqual((app.state.grab, titles()[:2]), (None, ["Series 02", "Series 01"]))
+        app.refresh()
+        self.assertEqual(titles()[:2], ["Series 02", "Series 01"])               # written: it survives a re-read
+
+    def test_while_a_comic_is_carried_only_the_arrows_a_and_b_count(self):
+        app = self.make()
+        self.settle(app)
+        self.make_collection(app, "A")
+        self.go(app, "library")
+        self.press(app, "ctrl+a")
+        self.collect(app, "A")
+        self.go(app, "collections")
+        app.state.clist.cursor = 0
+        self.press(app, "enter", "r")
+        self.press(app, "m", "t", "v", "ctrl+d")
+        self.assertFalse(app.layers)
+        self.assertEqual((app.state.view, {e.status for e in app.state.entries}), ("collections", {"new"}))
+
+    def test_reordering_needs_a_whole_collection(self):
+        app = self.make()
+        self.settle(app)
+        self.press(app, "r")                                                     # not in a collection
+        self.assertIsNone(app.state.grab)
+        self.make_collection(app, "A")
+        self.go(app, "library")
+        self.press(app, "ctrl+a")
+        self.collect(app, "A")
+        self.go(app, "collections")
+        app.state.clist.cursor = 0
+        self.press(app, "enter", "]", "r")                                       # a filter is on
+        self.assertIsNone(app.state.grab)
+
+    def test_taking_comics_out_renaming_and_deleting_a_collection(self):
+        app = self.make()
+        self.settle(app)
+        self.make_collection(app, "A")
+        self.go(app, "library")
+        self.press(app, "ctrl+a")
+        self.collect(app, "A")
+        self.go(app, "collections")
+        app.state.clist.cursor = 0
+        self.press(app, "enter", "s", "delete")                                  # inside: Delete takes the selection out
+        self.assertEqual(len(app.state.entries), 5)
+        self.press(app, "f2")                                                    # inside: rename the collection
+        app.layers.top.field.set("Summer", select="end")
+        app.layers.top.raw_chord("enter")
+        app.tick()
+        self.assertEqual(app.state.collection_name, "Summer")
+        self.press(app, "escape")
+        self.assertEqual(app.state.clist.rows()[0].label, "Summer")
+        self.press(app, "delete")                                                # on the list: delete the collection, asking first
+        self.assertEqual(app.layers.top.cursor, 0)
+        self.press(app, "escape")
+        self.assertEqual(len(app.catalogue.collection_rows()), 1)
+        self.press(app, "delete")
+        app.layers.top.cursor = 1
+        self.press(app, "enter")
+        self.assertEqual(app.catalogue.collection_rows(), [])
+        self.assertEqual(len(app.state.entries), 0)
+        self.assertEqual(len(app.catalogue.entries()), 6)                        # the comics themselves stay
+
+    def test_a_name_that_is_taken_is_refused(self):
+        app = self.make()
+        self.settle(app)
+        self.make_collection(app, "A")
+        self.go(app, "collections")
+        app.state.clist.cursor = 1
+        self.press(app, "enter")
+        app.layers.top.type_text("a")
+        app.layers.top.raw_chord("enter")
+        self.assertTrue(app.layers)                                              # the dialog stays, with its message
+        self.assertIn("already", app.layers.top.error)
+
+    def test_the_gate_keeps_a_hidden_comic_out_of_a_collection_and_its_count(self):
+        class Hide:
+            def visible(self, path):
+                return not path.endswith("Series 02.cbz")
+        app = self.make(gate=Hide())
+        self.settle(app)
+        folder = self.r / "home" / "Comics"
+        cid = app.catalogue.create_collection("A")
+        app.library.db.commit()
+        from zettai_media import collections as col
+        col.add(app.library, cid, [str(folder / "Series 01.cbz"), str(folder / "Series 02.cbz"), str(folder / "Series 03.cbz")])
+        self.assertEqual(app.catalogue.collection_rows()[0].count, 2)
+        self.assertEqual([e.title for e in app.catalogue.collection_entries(cid)], ["Series 01", "Series 03"])
+        self.assertEqual(app.catalogue.add_to_collection(cid, [str(folder / "Series 02.cbz")]), 0)     # nor can it be added
+        app.catalogue.reorder_collection(cid, [str(folder / "Series 03.cbz"), str(folder / "Series 01.cbz")])
+        self.assertEqual(col.paths(app.library, cid)[-1], str(folder / "Series 02.cbz"))             # hidden ones stay behind
+
+    def test_the_sheet_adds_to_a_collection(self):
+        app = self.make()
+        self.settle(app)
+        self.make_collection(app, "A")
+        self.go(app, "library")
+        sheet = self.open_sheet(app)
+        self.pick(app, sheet, "collect")
+        choice = app.layers.top
+        choice.cursor = 0
+        self.press(app, "enter")
+        self.assertEqual(app.catalogue.collection_rows()[0].count, 1)
 
     def test_an_empty_library_says_where_to_start(self):
         for f in (self.r / "home" / "Comics").iterdir():

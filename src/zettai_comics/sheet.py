@@ -32,6 +32,7 @@ class SheetActions:
     reveal: Callable[[str], None]
     tags: Callable[[str], None]
     favourite: Callable[[str], None]
+    collect: Callable[[str], None]
 
 
 def reveal_in_explorer(path: str, popen: Callable) -> str:
@@ -52,7 +53,7 @@ def rows_for(e: Entry) -> list[tuple[str, str]]:
     out.append(("unread", tr("Mark as unread")) if e.status == "finished" else ("finished", tr("Mark as read")))
     out += [("tags", tr("Tags…")),
             ("favourite", tr("Remove from the favourites") if e.favourite else tr("Add to the favourites")),
-            ("pages", tr("All the pages…")), ("reveal", tr("Show in the explorer"))]
+            ("collect", tr("Add to a collection…")), ("pages", tr("All the pages…")), ("reveal", tr("Show in the explorer"))]
     return out
 
 
@@ -140,6 +141,8 @@ class ComicSheetLayer:
             self.actions.tags(path)
         elif row_id == "favourite":
             self.actions.favourite(path)
+        elif row_id == "collect":
+            self.actions.collect(path)
 
     # --- drawing
     def draw(self, p: Painter) -> None:

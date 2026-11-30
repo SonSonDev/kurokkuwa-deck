@@ -1,5 +1,10 @@
 # Decisions (newest first)
 
+## 2026-12-01 — Collections with a manual order (L4)
+- Choice: tables `collections` and `collection_items(position)` in the explorer's `library.db` (the owner's data: a rescan never touches them; `Library.moved`/`forget` follow the files; the JSON export carries them), pure helpers in `zettai_media.collections`. In Comics: a Collections view (list, then the grid of one collection in its own order), add with `A`, reorder with a carry mode (R, arrows, A drops, B cancels: only the order in memory changes until the drop, one write), `manage.rename` / `manage.delete` (F2 / Delete) now serve tags and collections according to the view (inside a collection Delete takes comics out, which needs no confirmation as it is undone by adding them back).
+- Reordering is refused under a filter (a partial list cannot define the order of the whole), and the order of comics the gate hides is kept behind the shown ones, so a later vault loses no place.
+- Back out: `git revert`; the tables stay in `library.db` and are ignored by older versions that accept the file.
+
 ## 2026-11-30 — The Tags view, namespace colours and tag management (L3, step 3)
 - Choice: a two-level list in the rail (`tagbrowser.py`, pure), drawn by `screen.draw_tag_list`; the counts come from the comics the gate lets through, not from every file the explorer tagged. A namespace colour is a palette slot painted by the skin (`Skin.tag_colour`, 8 slots; a monochrome skin such as Phosphor varies brightness); `tests/test_skins_contract.py` checks each slot is readable (contrast ≥ 3) and that the eight differ, in every skin and variant. The colour is chosen by cycling (`C`) rather than from a picker: one button, the result visible at once on the row.
 - Renaming, merging and deleting act on the shared `library.db`, so they reach every file carrying the tag, in the explorer too. Delete asks first (Cancel by default); the names say what is touched.

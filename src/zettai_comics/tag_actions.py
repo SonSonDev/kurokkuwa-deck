@@ -16,14 +16,17 @@ SLOTS = 8
 class TagActions:
     def run_tag_action(self, action: str) -> None:
         b = self.state.browser
+        if action in ("manage.rename", "manage.delete") and self.state.view == "collections":
+            self.run_collection_action(action)               # the same two keys manage the collections
+            return
         row = b.current
         if self.state.view != "tags" or row is None:
-            self.toast(tr("Open the Tags view first (V)"))
+            self.toast(tr("Open the Tags view first (V)") if action.startswith("tags.") else tr("Open the Tags or Collections view first (V)"))
             return
         if row.kind == "none":
             self.toast(tr("This row stands for the comics that have no tag here"))
             return
-        {"tags.rename": self._ask_rename, "tags.merge": self._ask_merge, "tags.delete": self._ask_delete,
+        {"manage.rename": self._ask_rename, "tags.merge": self._ask_merge, "manage.delete": self._ask_delete,
          "tags.colour": self._next_colour}[action](row)
 
     def _changed(self, text: str) -> None:
