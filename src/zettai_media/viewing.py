@@ -6,12 +6,11 @@ viewport, in screen pixels. Panning is limited so the picture never leaves the s
 from __future__ import annotations
 
 import io
-import os
 import subprocess
 import threading
 from collections import OrderedDict
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 from PIL import Image, ImageOps

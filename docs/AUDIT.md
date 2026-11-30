@@ -65,7 +65,7 @@ The ten modules above have no test naming them; `jsonstore` (the atomic writer e
 - `eh` takes the toolkit from `zettai-deck` through `PYTHONPATH` (`run.sh`): acceptable until `zettai_core` and `zettai_ui` get their own repository, which findings 1 and 2 make more worthwhile (a stable public surface to version).
 
 ## Suggested order
-1. Quick wins: unused imports, stray `.bak` files, a direct `jsonstore` test, `tools/check_quality.py`.
+1. Quick wins — **done 2026-11-30**: 32 unused imports removed (zettai-deck, zettai-eh, blackbox), stray `.bak` files deleted, `tests/test_jsonstore.py`, `tests/test_quality.py` (ratchet: no unused import, no new file over 400 lines, swallowed handlers at most 59, broad `except` at most 28; lower the numbers as they are fixed), `App.shutdown()` so tests stop every thread (a flaky « Directory not empty » in the gallery tests).
 2. `zettai_core.log` and the sweep of the swallowing handlers.
 3. `zettai_core.worker` and `write_atomic`, used by eh, silentfill, media.
 4. `Layer` / `LayerStack`, then `AppShell`, one app at a time (launcher first: smallest), tests green after each.

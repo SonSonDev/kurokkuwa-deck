@@ -8,7 +8,7 @@ import zipfile
 from collections.abc import Callable
 from pathlib import Path
 
-from .fileops import Cancelled, OpResult, Progress, unique_name
+from .fileops import Cancelled, OpResult, Progress
 
 
 def _walk(paths: list[Path]):

@@ -36,7 +36,7 @@ class LayoutCase(unittest.TestCase):
         self.app = App(self.screen, start_dir=str(self.home), cfg_dir=self.root / "c", shared_dir=self.root / "s", ppi=self.SIZE[2],
                        trash=Trash(self.root / "Trash", uid=1000))
         self.app.settings_store.set("explorer.preview_delay", 0)
-        self.addCleanup(self.app.preview.stop)
+        self.addCleanup(self.app.shutdown)       # no worker thread may still write when the folder is removed
 
     def kinds(self):
         return [g.spec.kind for g in self.app.geometry()]

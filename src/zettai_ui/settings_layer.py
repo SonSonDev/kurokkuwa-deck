@@ -12,12 +12,11 @@ from collections.abc import Callable
 
 import pygame
 
-from zettai_core.i18n import N_, tr, tr_var
+from zettai_core.i18n import tr, tr_var
 from zettai_core.settings_schema import REGISTRY, Registry, Setting
 from zettai_core.settings_store import SettingsStore
 
 from .layers import CLOSE, _layer_frame, _STEPS
-from .metrics import scroll_to
 from .painter import Painter
 from .views import HelpRow
 

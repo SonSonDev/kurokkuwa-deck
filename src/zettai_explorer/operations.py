@@ -12,7 +12,6 @@ import shutil
 import stat
 import subprocess
 import threading
-import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol

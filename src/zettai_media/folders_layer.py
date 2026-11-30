@@ -5,7 +5,6 @@ Esc (B) closes and `on_close` runs, where the app rescans if `folders.changed`. 
 every skin draws it. The folder chooser itself is the explorer in pick mode (`zettai_media.pick_layer`)."""
 from __future__ import annotations
 
-import os
 from collections.abc import Callable
 
 from zettai_core.i18n import tr, trn

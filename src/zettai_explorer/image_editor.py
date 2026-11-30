@@ -13,7 +13,7 @@ from pathlib import Path
 import pygame
 from PIL import Image
 
-from zettai_core.i18n import N_, tr, tr_var, trn
+from zettai_core.i18n import N_, tr, tr_var
 from zettai_ui.dialogs import choice_layer
 from zettai_ui.layers import CLOSE
 from zettai_ui.metrics import scroll_to

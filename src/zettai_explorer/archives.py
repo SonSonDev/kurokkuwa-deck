@@ -13,7 +13,6 @@ Safety, in one place:
 from __future__ import annotations
 
 import os
-import posixpath
 import shutil
 import subprocess
 import tarfile

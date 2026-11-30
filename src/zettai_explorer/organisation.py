@@ -7,7 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from zettai_core.formatting import format_size
-from zettai_core.i18n import N_, tr, tr_var, trn
+from zettai_core.i18n import tr, trn
 from zettai_ui.dialogs import TextInputLayer, choice_layer
 from zettai_ui.layers import CLOSE, ActionListLayer
 from zettai_ui.views import MenuRow

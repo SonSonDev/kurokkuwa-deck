@@ -661,12 +661,16 @@ class App:
         try:
             self._loop(clock)
         finally:
-            self._stop_background()
-            close_stores()                                   # the places of books and films, written for good
-            self.ball.stop()
-            self.preview.stop()
-            if self._thumb_worker:
-                self._thumb_worker.stop()
+            self.shutdown()
+
+    def shutdown(self) -> None:
+        """Stop every thread and write what is pending; also what the tests call so no thread outlives its folder."""
+        self._stop_background()
+        close_stores()                                   # the places of books and films, written for good
+        self.ball.stop()
+        self.preview.stop()
+        if self._thumb_worker:
+            self._thumb_worker.stop()
 
     def _loop(self, clock: pygame.time.Clock) -> None:
         while self.running:

@@ -9,7 +9,6 @@ import threading
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from pathlib import Path
 
 BLOCK = 64 * 1024
 

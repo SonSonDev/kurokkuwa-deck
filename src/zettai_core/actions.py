@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .i18n import tr, tr_var
+from .i18n import tr_var
 
 
 @dataclass(frozen=True)

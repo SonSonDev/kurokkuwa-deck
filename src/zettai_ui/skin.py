@@ -23,7 +23,7 @@ from .views import (AppView, ChartView, Columns, FooterView, HeaderView, HelpRow
                     RowView, StatView)
 
 if TYPE_CHECKING:
-    from .painter import Painter
+    from .painter import Painter  # noqa: F401  (used in a string annotation)
 
 Color = tuple[int, int, int]
 

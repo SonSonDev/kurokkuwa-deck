@@ -12,7 +12,7 @@ from collections.abc import Callable
 
 import pygame
 
-from .player_engine import BYTES_PER_SECOND, CHANNELS, RATE
+from .player_engine import CHANNELS, RATE
 
 BUFFERED_CHUNKS = 6      # 0.6 s of sound waiting in front of the channel
 DEFAULT_DEVICE_BUFFER = 4096   # samples held by the sound card driver (93 ms): 1024 crackled when the processor was busy

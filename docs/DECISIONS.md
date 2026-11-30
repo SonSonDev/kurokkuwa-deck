@@ -1,5 +1,13 @@
 # Decisions (newest first)
 
+## 2026-11-30 — Quality ratchet instead of a linter
+- Problem: no linter is installed on the Pi and the audit (`AUDIT.md`) found debt that nothing stops from growing.
+- Choice: `tests/test_quality.py` (standard library only): no unused import (`# noqa` for a deliberate one), no new file over
+  400 lines and the 9 existing ones may not grow, the number of swallowed and broad `except` handlers may not rise. Each
+  limit must be lowered when the code improves, so gains are kept. `App.shutdown()` is the single stop sequence, also used by
+  the test fixture (a thread still writing made a gallery test fail on cleanup).
+- Back out: delete `tests/test_quality.py`.
+
 ## 2026-11-30 — The launcher asks before quitting
 - Problem: unexpected session ends (twice with exit code 0) while trying browsers; Ctrl+Q, Alt+F4 or the Quit entry ended the
   whole session at once, and the cause could not be told apart from a crash.

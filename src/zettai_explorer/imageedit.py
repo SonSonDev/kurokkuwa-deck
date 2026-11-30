@@ -6,7 +6,7 @@ Operations: rotate (quarter turns), flip, crop (box), resize (scale), adjust (br
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 
 from PIL import Image, ImageEnhance, ImageFilter, ImageOps
