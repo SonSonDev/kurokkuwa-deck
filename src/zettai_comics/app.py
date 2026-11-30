@@ -5,6 +5,7 @@ archives (page counts) run in background threads and the screen refreshes as the
 from __future__ import annotations
 
 import os
+import subprocess
 import time
 from pathlib import Path
 
@@ -20,14 +21,12 @@ from zettai_media.comic_pages_layer import open_page_grid
 from zettai_media.comic_viewer import ComicViewerLayer
 from zettai_media.comics import CbzSource, ReadingProgress
 from zettai_media.covers import CoverCache
-from zettai_media.enrich import Enricher
 from zettai_media.filekinds import kind_of
 from zettai_media.folders import LibraryFolders
 from zettai_media.folders_layer import folders_layer
 from zettai_media.pick import PickRequest
 from zettai_media.pick_layer import PickWaitLayer
 from zettai_media.progress import store_for
-from zettai_media.scanner import Scanner
 from zettai_media.thumbs import ThumbWorker, bucket_for
 from zettai_ui import skins
 from zettai_ui.actionmenu import actions_menu, place_in_groups
@@ -40,16 +39,17 @@ from zettai_ui.layerstack import LayerStack
 from zettai_ui.painter import Painter
 from zettai_ui.shell import AppShell
 from zettai_ui.trackball_input import TrackballInput, trackball_test_layer
-from zettai_ui.views import FooterView, HeaderView
+from zettai_ui.views import FooterView
 
 from .actions import ACTIONS, CONTEXTS, MENU_GROUPS
 from .catalogue import SORTS, Catalogue, Gate, SeriesEntry
+from .jobs import LibraryJobs
 from .screen import VIEW_NAMES, draw_shelf
+from .sheet import ComicSheetLayer, SheetActions, reveal_in_explorer
 from .state import ShelfState
 
 APP_NAME = "zettai-comics"
 SIZES = ("small", "medium", "large")
-REFRESH_SECONDS = 0.7             # while the scan and the page counts are still coming in
 SORT_NAMES = {"series": N_("Series, then number"), "title": N_("Title"), "added": N_("Recently added"), "read": N_("Recently read")}
 FILTER_NAMES = {"all": N_("All"), "unread": N_("Unread"), "reading": N_("Reading"), "finished": N_("Finished")}
 
@@ -82,14 +82,11 @@ class App(AppShell):
         self.covers = ThumbWorker(CoverCache((cache_dir or shared_cache_dir()) / "covers"))
         self._surfaces: dict[str, pygame.Surface] = {}
         self._wanted: list[str] = []
-        self._scan_enabled = scan
-        self.scanner: Scanner | None = None
-        self.enricher: Enricher | None = None
-        self._last_refresh = 0.0
-        self._busy = False
+        self.jobs = LibraryJobs(self.store.index.path, self.folders.usable, lambda: self._wanted, enabled=scan)
         for problem in (*self.appearance.problems, *self.keymap.problems, *self.settings_store.problems, *skins.CUSTOM_PROBLEMS):
             self.toast(problem)
         self._data_dir = data_dir
+        self._popen = subprocess.Popen                       # how the explorer is started (a test replaces it)
         self._apply_appearance()
         self.refresh()
         self.rescan()
@@ -126,35 +123,15 @@ class App(AppShell):
         else:
             entries = cat.entries(s.filter, self._sort())
         s.set_data(entries, cat.continuing() if s.view == "library" and not s.series else [])
-        self._last_refresh = time.monotonic()
         self.dirty = True
 
     def rescan(self) -> None:
         """Start looking for comics in the chosen folders, and reading what the archives say about themselves."""
-        if not self._scan_enabled:
-            return
-        self._stop_background()
-        path = self.store.index.path
-        self.scanner = Scanner(path, "comics", self.folders.usable()).start()
-        self.enricher = None                                    # started when the scan is over: it reads what the scan found
-        self._busy = True
-
-    def _stop_background(self) -> None:
-        for job in (self.scanner, self.enricher):
-            if job is not None:
-                job.cancel()
-                job.wait(2)
+        self.jobs.start()
 
     def _poll_background(self) -> None:
-        if not self._busy:
-            return
-        if self.enricher is None and self.scanner is not None and not self.scanner.running:
-            self.enricher = Enricher(self.store.index.path, "comics", first=lambda: self._wanted).start()
-        running = self.enricher is None or self.enricher.running or bool(self.scanner and self.scanner.running)
-        if time.monotonic() - self._last_refresh >= REFRESH_SECONDS or not running:
+        if self.jobs.poll():
             self.refresh()
-        if not running:
-            self._busy = False
 
     def _purge_old_copies(self) -> None:
         """The copies kept before pages were removed age out, as the setting says."""
@@ -170,8 +147,8 @@ class App(AppShell):
         if self.layers:
             self.layers[-1].after_close = lambda: setattr(self, "running", False)
 
-    def open_comic(self, path: str) -> None:
-        """The one way a comic is opened: the gate is asked first."""
+    def open_comic(self, path: str, grid: bool = False) -> None:
+        """The one way a comic is opened: the gate is asked first. `grid`: open on the grid of all its pages."""
         if not self.catalogue.can_open(path):
             self.toast(tr("This comic is not available"))
             return
@@ -185,6 +162,8 @@ class App(AppShell):
                                                                 self._data_dir))
         reader.after_close = self._reader_closed
         self.push(reader)
+        if grid:
+            reader.on_pages(reader)
 
     def _reader_closed(self) -> None:
         self.store.flush()
@@ -205,6 +184,9 @@ class App(AppShell):
                 self.refresh()
         elif action == "shelf.open":
             self._open_current()
+        elif action == "shelf.read_now":
+            if self.state.zone != "rail" and self.state.current is not None and not isinstance(self.state.current, SeriesEntry):
+                self.open_comic(self.state.current.path)
         elif action == "shelf.view_next":
             self.state.step_view(1)
             self.refresh()
@@ -251,7 +233,30 @@ class App(AppShell):
             s.open_series(e.name)
             self.refresh()
         elif e is not None:
-            self.open_comic(e.path)
+            if s.zone == "continue" or not self.settings_store.get("comics_library.sheet"):
+                self.open_comic(e.path)                   # the continue row resumes at once
+            else:
+                self._open_sheet(e)
+
+    def _open_sheet(self, entry) -> None:
+        def read(path: str, fresh: bool) -> None:
+            if fresh:
+                self.store.forget(path)
+                self.store.flush()
+            self.open_comic(path)
+
+        def mark(path: str, finished: bool) -> None:
+            self.catalogue.mark(path, finished)
+            self.refresh()
+            self.toast(tr("Marked as read") if finished else tr("Marked as unread"))
+
+        self.push(ComicSheetLayer(entry, SheetActions(read, mark, lambda path: self.open_comic(path, grid=True), self._reveal),
+                                  self.covers.cache))
+
+    def _reveal(self, path: str) -> None:
+        problem = reveal_in_explorer(path, self._popen)
+        if problem:
+            self.toast(tr("Could not open the explorer: {reason}", reason=problem))
 
     def _back(self) -> None:
         """Esc on the shelf: out of a series page; nothing else (the shelf is the home of the app)."""
@@ -333,24 +338,25 @@ class App(AppShell):
         skin, m = self.skin, self.metrics
         lay = skin.layout(m, col_heads=False)
         skin.paint_background(p)
+        bar_h = skin.viewer_bar_h(m)                         # a slim bar like the gallery's: the covers get the room
         n = len(self.state.entries)
-        meta = trn("{n} comic", "{n} comics", n)
-        skin.paint_header(p, pygame.Rect(0, 0, m.width, lay.header_h),
-                          HeaderView(tr("Comics"), "", self._crumbs(), meta))
+        skin.paint_viewer_bar(p, pygame.Rect(0, 0, m.width, bar_h), " · ".join((tr("Comics"), *self._crumbs())),
+                              trn("{n} comic", "{n} comics", n))
+        body = pygame.Rect(0, bar_h, m.width, max(1, m.height - bar_h - lay.footer_h))
         size = self._size()
         cell_w, cell_h = skin.shelf_cell(m, size)
         if self.state.entries or self.state.continuing:
-            self._wanted = draw_shelf(p, lay.body, self.state, size, self._cover)
-            self._rows_on_screen = max(1, lay.body.h // max(1, cell_h))
+            self._wanted = draw_shelf(p, body, self.state, size, self._cover)
+            self._rows_on_screen = max(1, body.h // max(1, cell_h))
             self.covers.want(self._wanted, bucket_for(cell_w))
-        elif self._busy:
-            skin.paint_message(p, lay.body, tr("Looking for comics…"), "")
+        elif self.jobs.busy:
+            skin.paint_message(p, body, tr("Looking for comics…"), "")
         elif self.state.filter != "all":
-            skin.paint_message(p, lay.body, tr("Nothing here"), tr("Another filter shows the other comics"))
+            skin.paint_message(p, body, tr("Nothing here"), tr("Another filter shows the other comics"))
         else:
-            skin.paint_message(p, lay.body, tr("No comics yet"), tr("Choose the folders that hold them with the Actions menu"))
+            skin.paint_message(p, body, tr("No comics yet"), tr("Choose the folders that hold them with the Actions menu"))
         keys = self.keymap.keys_for("app.help")
-        status = tr("looking for comics…") if self._busy else ""
+        status = tr("looking for comics…") if self.jobs.busy else ""
         skin.paint_footer(p, pygame.Rect(0, m.height - lay.footer_h, m.width, lay.footer_h),
                           FooterView(format_chord(keys[0]) if keys else "–", tr("shortcuts"), status, self.current_toast()))
         for layer in self.layers:
@@ -366,7 +372,7 @@ class App(AppShell):
         self.layers.reap()
         self._poll_background()
         self.on_ball(self.ball.poll(held_modifiers(), active=pygame.key.get_focused()))
-        if self.covers.pending() or self._busy or self.layers.is_live():
+        if self.covers.pending() or self.jobs.busy or self.layers.is_live():
             self.dirty = True
         if self._toast and time.monotonic() > self._toast_until:
             self.dirty = True
@@ -387,7 +393,7 @@ class App(AppShell):
 
     def shutdown(self) -> None:
         """Stop every thread and write what is pending (also what the tests call)."""
-        self._stop_background()
+        self.jobs.stop()
         self.covers.stop()
         self.store.flush()
         self.ball.stop()

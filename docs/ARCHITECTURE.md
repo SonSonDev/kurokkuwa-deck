@@ -73,6 +73,7 @@ src/
   zettai_comics/          the Comics library app (`python3 -m zettai_comics`); see docs/COMICS-LIBRARY.md
     catalogue.py          PURE: the comics as entries with their reading state, filters, sorts; EVERY screen reads through it, and every comic goes through its `Gate` (the future vault's door)
     state.py screen.py    PURE focus state of the shelf (continue row + grid); band geometry and drawing through the skin's `paint_shelf_tile`
+    jobs.py sheet.py      PURE background scan + page counts (`LibraryJobs`); the sheet of one comic (modal layer: cover, facts, actions as callbacks)
     actions.py app.py     actions and menu sections; window, loop, scan and page counts in the background, the reader, the page grid
   zettai_silentfill/      client of the Silent Fill drive (a web service on the owner's Pi), the third app on the toolkit
     client.py             HTTP client on `urllib` (cookie session, items, tags, download that never overwrites or escapes its folder)   (pure)

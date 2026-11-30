@@ -282,7 +282,7 @@ class AppCase(unittest.TestCase):
         self.addCleanup(app.shutdown)
         return app
 
-    def settle(self, app, until=lambda a: not a._busy, seconds=15):
+    def settle(self, app, until=lambda a: not a.jobs.busy, seconds=15):
         end = time.time() + seconds
         while time.time() < end:
             app.tick()
@@ -307,7 +307,7 @@ class ShelfTests(AppCase):
     def test_enter_reads_the_comic_and_closing_records_where_it_was_left(self):
         app = self.make()
         self.settle(app)
-        self.press(app, "right", "enter")
+        self.press(app, "right", "space")                                     # Space reads at once, Enter opens the sheet
         reader = app.layers.top
         self.assertEqual(type(reader).__name__, "ComicViewerLayer")
         self.addCleanup(reader.loader.stop)
@@ -406,7 +406,7 @@ class ShelfTests(AppCase):
         self.press(app, "enter")
         self.assertEqual(app.state.series, "Akira")
         self.assertEqual([e.title for e in app.state.entries], ["Akira 01", "Akira 02", "Akira 03"])
-        self.press(app, "right", "enter")                                     # reads the second issue from the page
+        self.press(app, "right", "space")                                     # reads the second issue from the page
         reader = app.layers.top
         self.addCleanup(reader.loader.stop)
         self.assertEqual(reader.book.path.name, "Akira 02.cbz")
@@ -455,6 +455,94 @@ class ShelfTests(AppCase):
         app._apply_appearance()
         app.draw()
         self.assertFalse(app.state.rail)
+
+    def open_sheet(self, app, *chords):
+        self.press(app, *chords, "enter")
+        sheet = app.layers.top
+        self.assertEqual(type(sheet).__name__, "ComicSheetLayer")
+        self.addCleanup(sheet._worker.stop)
+        return sheet
+
+    def pick(self, app, sheet, row_id):
+        sheet.cursor = [r[0] for r in sheet.rows].index(row_id)
+        self.press(app, "enter")
+
+    def test_enter_opens_the_sheet_with_the_cover_and_facts(self):
+        app = self.make()
+        self.settle(app)
+        sheet = self.open_sheet(app, "right")
+        self.assertEqual(sheet.entry.title, "Series 02")
+        end = time.time() + 5
+        while sheet.live and time.time() < end:
+            app.draw()
+            time.sleep(0.02)
+        self.assertIsNotNone(sheet._cover)
+        self.assertEqual([r[0] for r in sheet.rows], ["read", "finished", "pages", "reveal"])
+        self.press(app, "escape")
+        self.assertFalse(app.layers)
+
+    def test_the_sheet_reads_marks_and_starts_over(self):
+        app = self.make()
+        self.settle(app)
+        sheet = self.open_sheet(app)
+        self.pick(app, sheet, "finished")
+        self.assertEqual((app.state.entries[0].status, bool(app.layers)), ("finished", False))
+        sheet = self.open_sheet(app)
+        self.assertEqual([r[0] for r in sheet.rows][:3], ["read", "restart", "unread"])
+        self.pick(app, sheet, "restart")                                      # forgets the place, then reads
+        reader = app.layers.top
+        self.addCleanup(reader.loader.stop)
+        self.assertEqual(type(reader).__name__, "ComicViewerLayer")
+        self.assertEqual(app.catalogue.entries()[0].status, "reading")        # opening records page one
+
+    def test_the_sheet_opens_the_page_grid_and_shows_the_file_in_the_explorer(self):
+        app = self.make()
+        self.settle(app)
+        sheet = self.open_sheet(app)
+        self.pick(app, sheet, "pages")
+        self.assertEqual([type(l).__name__ for l in app.layers], ["ComicViewerLayer", "PageGridLayer"])
+        self.addCleanup(app.layers[0].loader.stop)
+        self.addCleanup(app.layers[1]._release)
+        for layer in list(app.layers):
+            app.layers.remove(layer)
+        calls = []
+        app._popen = lambda cmd, **kw: calls.append(cmd)
+        sheet = self.open_sheet(app)
+        self.pick(app, sheet, "reveal")
+        self.assertEqual(calls[0][-2:], ["--select", str(self.r / "home" / "Comics" / "Series 01.cbz")])
+
+    def test_the_setting_reads_at_once_and_the_continue_row_always_does(self):
+        app = self.make()
+        self.settle(app)
+        app.settings_store.set("comics_library.sheet", False)
+        self.press(app, "enter")
+        reader = app.layers.top
+        self.addCleanup(reader.loader.stop)
+        self.assertEqual(type(reader).__name__, "ComicViewerLayer")
+        self.press(app, "escape")
+        app.tick()
+        app.settings_store.set("comics_library.sheet", True)
+        app.state.zone = "continue"                                           # (the row now holds the comic just opened)
+        self.press(app, "enter")
+        self.assertEqual(type(app.layers.top).__name__, "ComicViewerLayer")
+        self.addCleanup(app.layers.top.loader.stop)
+
+    def test_the_sheet_draws_in_every_skin_and_size(self):
+        app = self.make()
+        self.settle(app)
+        sheet = self.open_sheet(app)
+        end = time.time() + 5
+        while sheet.live and time.time() < end:
+            time.sleep(0.02)
+            sheet._worker.poll()
+        for key in skin_keys():
+            for variant in skin_class(key).variants:
+                for w, h, ppi in ((1280, 720, 295), (800, 480, 160), (720, 1280, 295)):
+                    with self.subTest(skin=key, variant=variant, size=(w, h)):
+                        app.screen = pygame.Surface((w, h))
+                        app.appearance.skin, app.appearance.variant, app.ppi = key, variant, ppi
+                        app._apply_appearance()
+                        app.draw()
 
     def test_an_empty_library_says_where_to_start(self):
         for f in (self.r / "home" / "Comics").iterdir():
@@ -510,6 +598,33 @@ class DrawingTests(AppCase):
         self.assertLessEqual(max(thumb.size), 96)
         self.assertEqual(cache.get(path, 96).size, thumb.size)                # now cached on disk
         self.assertTrue(cache.make(str(self.r / "nothing.cbz"), 96).error)
+
+
+class JobsTests(AppCase):
+    def test_the_scan_then_the_page_counts_then_one_last_refresh(self):
+        from zettai_comics.jobs import LibraryJobs
+        from zettai_media.progress import store_for
+        store = store_for(self.r / "data", self.r / "shared")
+        self.addCleanup(close_stores)
+        jobs = LibraryJobs(store.index.path, lambda: [str(self.r / "home" / "Comics")], lambda: [])
+        self.assertFalse(jobs.poll())                                         # nothing started yet
+        jobs.start()
+        self.addCleanup(jobs.stop)
+        self.assertTrue(jobs.busy)
+        refreshed, end = 0, time.time() + 15
+        while jobs.busy and time.time() < end:
+            refreshed += jobs.poll()
+            time.sleep(0.02)
+        self.assertFalse(jobs.busy)
+        self.assertGreaterEqual(refreshed, 1)                                 # the last poll asks for a final reading
+        self.assertEqual(store.index.count("comics"), 6)
+        self.assertEqual({i.meta.get("pages") for i in store.index.items("comics")}, {3})
+
+    def test_disabled_jobs_do_nothing(self):
+        from zettai_comics.jobs import LibraryJobs
+        jobs = LibraryJobs(self.r / "x.db", lambda: [], lambda: [], enabled=False)
+        jobs.start()
+        self.assertEqual((jobs.busy, jobs.poll()), (False, False))
 
 
 if __name__ == "__main__":

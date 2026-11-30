@@ -1,5 +1,6 @@
 {
  "All": "Toutes",
+ "All the pages…": "Toutes les pages…",
  "Another filter shows the other comics": "Un autre filtre montre les autres BD",
  "Appearance…": "Apparence…",
  "Bigger covers": "Couvertures plus grandes",
@@ -8,23 +9,29 @@
  "Comics": "BD",
  "Comics folders": "Dossiers de BD",
  "Continue reading": "Continuer la lecture",
+ "Could not open the explorer: {reason}": "Impossible d'ouvrir l'explorateur : {reason}",
  "Customize shortcuts…": "Personnaliser les raccourcis…",
  "Finished": "Terminées",
  "Library": "Bibliothèque",
  "Look for new comics": "Chercher de nouvelles BD",
  "Looking for comics…": "Recherche des BD…",
  "Looking for new comics…": "Recherche de nouvelles BD…",
+ "Mark as read": "Marquer comme lue",
  "Mark as read or unread": "Marquer comme lue ou non lue",
+ "Mark as unread": "Marquer comme non lue",
  "Marked as read": "Marquée comme lue",
  "Marked as unread": "Marquée comme non lue",
  "Next filter": "Filtre suivant",
  "Next view": "Vue suivante",
  "No comics yet": "Aucune BD pour l'instant",
+ "Not read yet": "Pas encore lue",
  "Nothing here": "Rien ici",
  "Order of the shelf": "Ordre de l'étagère",
  "Previous filter": "Filtre précédent",
  "Read": "Lire",
+ "Read at once": "Lire aussitôt",
  "Reading": "En cours",
+ "Reading: {percent}%": "En cours : {percent} %",
  "Recent": "Récentes",
  "Recently added": "Ajoutées récemment",
  "Recently read": "Lues récemment",
@@ -32,8 +39,10 @@
  "Series, then number": "Série, puis numéro",
  "Settings…": "Réglages…",
  "Shelf": "Étagère",
+ "Show in the explorer": "Montrer dans l'explorateur",
  "Smaller covers": "Couvertures plus petites",
  "Sort by…": "Trier par…",
+ "Start over": "Recommencer",
  "The Library view is ordered by…": "La vue Bibliothèque est triée par…",
  "This comic cannot be read": "Cette BD ne peut pas être lue",
  "This comic is not available": "Cette BD n'est pas disponible",
@@ -50,5 +59,9 @@
  "{n} issue": {
   "one": "{n} tome",
   "other": "{n} tomes"
+ },
+ "{n} page": {
+  "one": "{n} page",
+  "other": "{n} pages"
  }
 }
