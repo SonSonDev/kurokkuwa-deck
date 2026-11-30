@@ -19,6 +19,8 @@ from zettai_core.jsonstore import write_json
 
 from .desktop import HOME, AppEntry
 from .windows import Windows
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 WINDOW_WAIT = 25      # seconds to wait for an app's window before giving up
 EXIT_GRACE = 6        # an app that exited and still shows no window after this long failed
@@ -84,8 +86,8 @@ class Running:
         try:
             write_json(self.registry, [{"name": e.name, "pid": e.pid, "args": self.match_args(e)}
                                        for e in self.entries if e.key])
-        except OSError:
-            pass
+        except OSError as exc:
+            log.debug("write_registry: ignored %s", exc)
 
     # --- actions
     def start(self, app: AppEntry, max_bg: int) -> bool:
@@ -122,8 +124,8 @@ class Running:
         else:
             try:
                 self.killpg(e.pid, signal.SIGTERM)
-            except OSError:
-                pass
+            except OSError as exc:
+                log.debug("close: ignored %s", exc)
 
     def close_all(self) -> None:
         for e in list(self.entries):
@@ -163,8 +165,8 @@ class Running:
             if e.closing and now - e.closing > CLOSE_KILL_AFTER:
                 try:
                     self.killpg(e.pid, signal.SIGKILL)
-                except OSError:
-                    pass
+                except OSError as exc:
+                    log.debug("refresh: ignored %s", exc)
                 if now - e.closing > CLOSE_FORGET_AFTER:
                     self.entries.remove(e)
                     changed = True

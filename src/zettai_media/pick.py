@@ -18,6 +18,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .filekinds import KINDS
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 EXIT_CHOSEN, EXIT_CANCELLED = 0, 1
 
@@ -114,8 +116,8 @@ class PickProcess:
         if self.state == "waiting":
             try:
                 self._child.terminate()
-            except OSError:
-                pass
+            except OSError as exc:
+                log.debug("cancel: ignored %s", exc)
             self.state = "cancelled"
             self._cleanup()
 
@@ -124,5 +126,5 @@ class PickProcess:
             try:
                 self.result.unlink(missing_ok=True)
                 self.result.parent.rmdir()
-            except OSError:
-                pass
+            except OSError as exc:
+                log.debug("_cleanup: ignored %s", exc)

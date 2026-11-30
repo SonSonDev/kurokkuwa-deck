@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .fileops import split_ext, validate_name
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 MODES = ("numbering", "replace", "lower", "upper", "title")
 _FIELD = re.compile(r"\{(name|ext|n|date)(?::(0?\d+)d?)?\}")
@@ -106,7 +108,7 @@ def apply(plan_: Plan) -> list[tuple[Path, Path]]:
         for p, tmp, final in reversed(stage):
             try:
                 os.rename(final if p in finished else tmp, p)
-            except OSError:
-                pass
+            except OSError as exc:
+                log.debug("apply: ignored %s", exc)
         raise
     return done

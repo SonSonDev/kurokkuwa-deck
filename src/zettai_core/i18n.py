@@ -22,6 +22,8 @@ import json
 import os
 from collections.abc import Callable
 from pathlib import Path
+from .log import get as get_logger
+log = get_logger(__name__)
 
 _dirs: list[Path] = []
 _language = "en"
@@ -82,8 +84,9 @@ def _reload() -> None:
         path = d / f"{_language}.json"
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue  # a missing or broken catalog only means English text
+        except (OSError, ValueError) as exc:
+            log.debug("_reload: ignored %s", exc)  # a missing or broken catalog only means English text
+            continue
         if isinstance(data, dict):
             _messages.update({k: v for k, v in data.items() if v})
 

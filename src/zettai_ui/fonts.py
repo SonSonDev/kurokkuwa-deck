@@ -6,6 +6,8 @@ from functools import lru_cache
 from pathlib import Path
 
 import pygame
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 FONT_DIR = Path(__file__).parent / "fonts"
 
@@ -56,7 +58,8 @@ def load_font(family: str, bold: bool, px: int) -> pygame.font.Font:
                 font = pygame.font.Font(str(path), px)
                 _PIXEL_SIZE[font] = px
                 return font
-            except (pygame.error, OSError):
+            except (pygame.error, OSError) as exc:
+                log.debug("load_font: ignored %s", exc)
                 continue
     font = pygame.font.Font(None, px)
     _PIXEL_SIZE[font] = px
@@ -70,7 +73,8 @@ def _cjk_fonts(px: int) -> tuple[pygame.font.Font, ...]:
         if Path(path).is_file():
             try:
                 found.append(pygame.font.Font(path, px))
-            except (pygame.error, OSError):
+            except (pygame.error, OSError) as exc:
+                log.debug("_cjk_fonts: ignored %s", exc)
                 continue
     return tuple(found)
 

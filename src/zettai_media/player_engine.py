@@ -20,6 +20,8 @@ from pathlib import Path
 from typing import Callable, Protocol
 
 from .media_preview import _number, probe_streams
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 RATE, CHANNELS = 44100, 2
 BYTES_PER_SECOND = RATE * CHANNELS * 2
@@ -226,8 +228,8 @@ class PlayerEngine:
                         return
                     self._frames.append((at + n / self.fps, data))
                 n += 1
-        except (OSError, ValueError):
-            pass
+        except (OSError, ValueError) as exc:
+            log.debug("_read_video: ignored %s", exc)
         finally:
             self._finish("video", generation)
 
@@ -239,8 +241,8 @@ class PlayerEngine:
                 if not data:
                     break
                 self.sink.write(data, lambda: self._alive(generation))
-        except (OSError, ValueError):
-            pass
+        except (OSError, ValueError) as exc:
+            log.debug("_read_audio: ignored %s", exc)
         finally:
             self._finish("audio", generation)
 
@@ -254,8 +256,8 @@ class PlayerEngine:
         for proc in procs:
             try:
                 proc.kill()
-            except OSError:
-                pass
+            except OSError as exc:
+                log.debug("_stop_processes: ignored %s", exc)
         for proc in procs:                       # reap them without ever blocking the interface for long
             threading.Thread(target=_reap, args=(proc,), daemon=True).start()
 
@@ -274,17 +276,17 @@ def _lower_priority(proc) -> None:
     if isinstance(pid, int):
         try:
             os.setpriority(os.PRIO_PROCESS, pid, DECODER_NICENESS)
-        except (OSError, AttributeError):
-            pass
+        except (OSError, AttributeError) as exc:
+            log.debug("_lower_priority: ignored %s", exc)
 
 
 def _reap(proc) -> None:
     """Wait for a killed process and close its pipe (without this every seek would leak a file descriptor)."""
     try:
         proc.wait(timeout=2)
-    except Exception:
-        pass
+    except Exception as exc:
+        log.warning("_reap: ignored %s", exc, exc_info=True)
     try:
         proc.stdout.close()
-    except Exception:
-        pass
+    except Exception as exc:
+        log.warning("_reap: ignored %s", exc, exc_info=True)

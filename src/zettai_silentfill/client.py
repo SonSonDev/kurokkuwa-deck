@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from http.cookiejar import Cookie, CookieJar
 from collections.abc import Callable
 from pathlib import Path
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 SESSION_COOKIE = "sf_session"
 # Cloudflare (in front of the server) refuses the default "Python-urllib" identity with a 403 (error 1010).
@@ -245,8 +247,8 @@ class SilentFillClient:
         except (Cancelled, ApiError, OSError):
             try:
                 self._json("DELETE", base)
-            except ApiError:
-                pass
+            except ApiError as err:
+                log.debug("upload: ignored %s", err)
             raise
 
     def _put_chunk(self, base: str, handle, offset: int, length: int, total: int, progress, cancel) -> dict:

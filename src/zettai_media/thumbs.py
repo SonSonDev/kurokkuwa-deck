@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from PIL import Image, ImageOps
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 BUCKETS = (96, 160, 256, 384)          # thumbnail sides in pixels; a tile asks for the smallest one that is big enough
 QUALITY = 82
@@ -64,8 +66,8 @@ class ThumbCache:
         except (OSError, ValueError):
             try:
                 f.unlink()                                    # a damaged cache file: forget it
-            except OSError:
-                pass
+            except OSError as exc:
+                log.debug("get: ignored %s", exc)
             self.misses += 1
             return None
 
@@ -118,8 +120,8 @@ class ThumbCache:
             try:
                 st = p.stat()
                 files.append((st.st_mtime, st.st_size, p))
-            except OSError:
-                pass
+            except OSError as exc:
+                log.debug("prune: ignored %s", exc)
         total = sum(s for _, s, _ in files)
         if total <= limit:
             return 0
@@ -131,8 +133,8 @@ class ThumbCache:
                 p.unlink()
                 total -= size
                 gone += 1
-            except OSError:
-                pass
+            except OSError as exc:
+                log.debug("prune: ignored %s", exc)
         return gone
 
     def clear(self) -> int:
@@ -141,8 +143,8 @@ class ThumbCache:
             try:
                 p.unlink()
                 n += 1
-            except OSError:
-                pass
+            except OSError as exc:
+                log.debug("clear: ignored %s", exc)
         return n
 
 

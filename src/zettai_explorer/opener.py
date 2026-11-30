@@ -9,6 +9,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from zettai_media.filekinds import kind_of
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 APP_DIRS = ("/usr/share/applications", os.path.expanduser("~/.local/share/applications"))
 
@@ -52,8 +54,8 @@ def _name_in(path: str) -> str:
         for line in open(path, encoding="utf-8", errors="replace"):
             if line.startswith("Name="):
                 return line[5:].strip()
-    except OSError:
-        pass
+    except OSError as exc:
+        log.debug("_name_in: ignored %s", exc)
     return ""
 
 

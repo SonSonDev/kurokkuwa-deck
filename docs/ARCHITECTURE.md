@@ -88,6 +88,7 @@ Pygame event → `zettai_ui.input` builds a chord → `Keymap.resolve(active con
 - Layout is computed from the window size at every resize; no pixel constant outside skins (in units) and metrics.
 - Configuration: `~/.config/zettai/` (appearance, `skins/*.json`), `~/.config/zettai-explorer/` (keymap, settings); thumbnails later in `~/.cache/zettai-deck/`. `ZETTAI_CONFIG_ROOT` moves everything (tests).
 - Text a skin draws must exist in its fonts: every skin lists `required_glyphs` and the contract tests check them (Font.metrics cannot: see `fonts.has_glyphs`).
+- Logging (`zettai_core/log.py`): each module does `log = get(__name__)`; an error that is survived is logged (`log.debug("what: %s", exc)`, `warning` with `exc_info` for a broad `except`), never swallowed silently. Each app calls `setup("name")` first thing in `main()`: `~/.cache/zettai/<name>.log` (rotating, 200 kB x 4, `ZETTAI_LOG=DEBUG` for detail); uncaught exceptions, in any thread, are written there. `tests/test_quality.py` keeps the number of silent handlers at the two `queue.Full` flow-control ones.
 
 ## Planned (not built)
 A shared `zettai_media` package between `zettai_ui` and the apps (core ← ui ← media ← apps), to hold the media code now inside the explorer so that dedicated Comics, Gallery, Player and Videos apps can use it. Proposal and milestones: `docs/MEDIA-APPS.md`.

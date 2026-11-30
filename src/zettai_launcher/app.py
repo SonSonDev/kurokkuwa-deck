@@ -45,6 +45,8 @@ from .running import Running
 from .screens import hidden_layer, pad_layer, recents_layer
 from .state import BG_OPTIONS, SORTS, load_state
 from .windows import Windows
+from zettai_core.log import get as get_logger, setup as setup_log
+_log = get_logger(__name__)
 
 APP_ID = "launcher-ui"  # Wayland app_id of the launcher window: launcher-home and launcher-kill look for it
 TOAST_SECONDS = 15
@@ -137,8 +139,8 @@ class LauncherApp:
     def _set_pad_mode(self, mode: str) -> None:
         try:
             self.paths.pad_mode.write_text(mode)
-        except OSError:
-            pass
+        except OSError as exc:
+            _log.debug("_set_pad_mode: ignored %s", exc)
 
     def _pad_apply(self) -> None:
         write_map(self.paths.pad_map, self.pad_store.profile_for(self.pad_ctx) if self.pad_ctx else None)
@@ -155,6 +157,7 @@ class LauncherApp:
     def quit(self, reason: str) -> None:
         """Stop the launcher (the session ends with it); the reason goes to launcher.log to diagnose surprise exits."""
         print(f"launcher quit: {reason}", file=sys.stderr, flush=True)
+        _log.info("launcher quit: %s", reason)
         self.running_flag = False
 
     def ask_quit(self, reason: str) -> None:
@@ -537,14 +540,15 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="launcher", description="Zettai launcher: home screen of the uConsole")
     ap.add_argument("--default-keys", action="store_true", help="ignore the saved shortcuts for this run (recovery)")
     args = ap.parse_args(argv)
+    setup_log("launcher")
     screen = open_window()
     paths, ppi = Paths(), detect_ppi()
     signals = {"home": False}
     signal.signal(signal.SIGUSR1, lambda *_: signals.update(home=True))  # sent by launcher-home
     try:
         paths.mainpid.write_text(str(os.getpid()))
-    except OSError:
-        pass
+    except OSError as exc:
+        _log.debug("main: ignored %s", exc)
     look = load_appearance(paths.shared / "appearance.json")
 
     def splash(fraction: float, label: str) -> None:
@@ -562,13 +566,13 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         try:
             paths.pad_mode.write_text("keys")
-        except OSError:
-            pass
+        except OSError as exc:
+            _log.debug("main: ignored %s", exc)
         write_map(paths.pad_map, None)  # gamepad-keys falls back to /etc/gamepad-keys.conf
         for f in (paths.mainpid, paths.registry):
             try:
                 os.remove(f)
-            except OSError:
-                pass
+            except OSError as exc:
+                _log.debug("main: ignored %s", exc)
         pygame.quit()
     return 0

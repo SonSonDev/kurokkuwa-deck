@@ -12,6 +12,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .index import KINDS, MediaIndex
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 DEFAULT = {"pictures": "Pictures", "comics": "Comics", "music": "Music", "videos": "Videos"}
 SUGGESTED = {"pictures": ("Pictures", "Downloads", "DCIM", "Documents", "Desktop"),
@@ -29,7 +31,8 @@ def removable_mounts() -> list[str]:
             for user in sorted(os.scandir(parent), key=lambda e: e.name):
                 if user.is_dir():
                     found += [e.path for e in sorted(os.scandir(user.path), key=lambda e: e.name) if e.is_dir()]
-        except OSError:
+        except OSError as exc:
+            log.debug("removable_mounts: ignored %s", exc)
             continue
     return found
 

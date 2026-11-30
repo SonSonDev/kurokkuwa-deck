@@ -5,6 +5,7 @@ import sys
 import pygame
 
 from .app import App, open_window
+from zettai_core.log import setup as setup_log
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -13,6 +14,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--default-keys", action="store_true", help="ignore the saved shortcuts for this run")
     ap.add_argument("--size", metavar="WxH", help="initial window size (default 1280x720)")
     args = ap.parse_args(argv)
+    setup_log("silentfill")
     size = None
     if args.size:
         try:

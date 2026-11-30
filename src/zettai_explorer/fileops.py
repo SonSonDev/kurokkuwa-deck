@@ -23,6 +23,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 CHUNK = 1 << 20
 PART_SUFFIX = ".zettai-part"
@@ -179,7 +181,8 @@ def measure(paths: list[Path]) -> tuple[int, int]:
             for n in names:
                 try:
                     st = os.lstat(os.path.join(root, n))
-                except OSError:
+                except OSError as exc:
+                    log.debug("measure: ignored %s", exc)
                     continue
                 files += 1
                 size += st.st_size if stat.S_ISREG(st.st_mode) else 0
@@ -369,8 +372,8 @@ class Transfer:
         except BaseException:
             try:
                 os.unlink(tmp)
-            except OSError:
-                pass
+            except OSError as exc:
+                log.debug("_copy_file: ignored %s", exc)
             raise
         self.prog.done_files += 1
         self._report()
@@ -405,14 +408,14 @@ class Transfer:
             self._item(src / child, dst / child)
         try:
             shutil.copystat(src, dst)
-        except OSError:
-            pass
+        except OSError as err:
+            log.debug("_folder: ignored %s", err)
         incomplete = (len(self.result.failed), len(self.result.skipped)) != before[:2]
         if self.kind == "move" and not incomplete:
             try:
                 os.rmdir(src)                # only an empty folder: nothing the user did not move is lost
-            except OSError:
-                pass
+            except OSError as err:
+                log.debug("_folder: ignored %s", err)
         self.result.done.append((src, dst))
 
 

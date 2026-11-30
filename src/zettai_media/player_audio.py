@@ -13,6 +13,8 @@ from collections.abc import Callable
 import pygame
 
 from .player_engine import CHANNELS, RATE
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 BUFFERED_CHUNKS = 6      # 0.6 s of sound waiting in front of the channel
 DEFAULT_DEVICE_BUFFER = 4096   # samples held by the sound card driver (93 ms): 1024 crackled when the processor was busy
@@ -89,15 +91,15 @@ class MixerSink:
         with self._lock:
             try:
                 self._chan.stop()
-            except pygame.error:
-                pass
+            except pygame.error as exc:
+                log.debug("close: ignored %s", exc)
         with _open_lock:
             _channels_in_use.discard(self._channel_id)
             if not _channels_in_use:          # the last one out frees the sound card
                 try:
                     pygame.mixer.quit()
-                except pygame.error:
-                    pass
+                except pygame.error as exc:
+                    log.debug("close: ignored %s", exc)
 
     # --- the pump: keeps at most one sound queued behind the one playing
     def _pump(self) -> None:

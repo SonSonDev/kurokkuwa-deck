@@ -14,6 +14,8 @@ from zettai_core.jsonstore import read_json
 from zettai_core.paths import shared_config_dir, shared_data_dir
 
 from .index import MediaIndex, Progress
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 FLUSH_SECONDS = 10.0
 MIGRATED = "progress-json-imported"
@@ -98,8 +100,8 @@ def store_for(data_dir: Path | None = None, config_dir: Path | None = None) -> P
         config = Path(config_dir) if config_dir else shared_config_dir()
         try:
             migrate_json_progress(index, config / "reading-progress.json", config / "playback-progress.json")
-        except Exception:                                       # never keep an app from starting over old places
-            pass
+        except Exception as exc:                                       # never keep an app from starting over old places
+            log.warning("store_for: ignored %s", exc, exc_info=True)
         _stores[data_dir] = ProgressStore(index)
     return _stores[data_dir]
 

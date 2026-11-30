@@ -12,6 +12,8 @@ from pathlib import Path
 from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
 from .fileops import unique_name
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 Box = tuple[float, float, float, float]     # left, top, right, bottom as fractions of the current picture
 
@@ -250,8 +252,8 @@ def save_copy(source: Path, session: EditSession, dest: Path | None = None) -> P
     except BaseException:
         try:
             os.unlink(tmp)
-        except OSError:
-            pass
+        except OSError as exc:
+            log.debug("save_copy: ignored %s", exc)
         raise
     return dest
 

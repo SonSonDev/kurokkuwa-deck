@@ -14,6 +14,8 @@ from pathlib import Path
 
 from zettai_core.i18n import N_, tr
 from zettai_core.jsonstore import read_json, write_json
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 BUTTONS = ["A", "B", "X", "Y", "L", "R", "SELECT", "START"]  # L/R are the mouse buttons: their click always goes through, keys are added
 BINDING_RE = re.compile(r"^KEY_[A-Z0-9_]+(\+KEY_[A-Z0-9_]+)*$")
@@ -127,8 +129,8 @@ class PadStore:
                     prof["base"][button] = defaults[button]
         try:
             self.save()                                         # written with the new version: done once
-        except OSError:
-            pass
+        except OSError as exc:
+            log.debug("_migrate: ignored %s", exc)
 
     def save(self) -> None:
         write_json(self.path, {"version": PAD_VERSION, "profiles": self.profiles})

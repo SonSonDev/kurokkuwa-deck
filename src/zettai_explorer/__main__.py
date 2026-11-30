@@ -9,6 +9,7 @@ import pygame
 from zettai_media.pick import PickRequest
 
 from .app import APP_NAME, App, open_window
+from zettai_core.log import setup as setup_log
 
 
 def window_identity(args) -> tuple[str, str]:
@@ -43,6 +44,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--wm-class", metavar="NAME", help="window class (app_id) when an entry of the launcher starts the explorer for another purpose")
     ap.add_argument("--title", metavar="TEXT", help="window title for that entry")
     args = ap.parse_args(argv)
+    setup_log("explorer")
     request = None
     if args.pick:
         if not args.result:

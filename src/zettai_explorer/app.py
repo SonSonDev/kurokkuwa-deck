@@ -61,6 +61,8 @@ from zettai_media.filekinds import kind_of
 from .listing import Entry, SortKey, SortSpec
 from .trash import Trash
 from .settings import load_settings
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 APP_NAME = "zettai-explorer"
 TOAST_SECONDS = 3.5
@@ -182,8 +184,8 @@ class App:
                 store.set("explorer." + key, value)
         try:
             old.rename(old.with_name("settings.json.migrated"))
-        except OSError:
-            pass
+        except OSError as exc:
+            log.debug("_import_view_settings: ignored %s", exc)
 
     def _on_setting(self, key: str) -> None:
         if key == "general.language":

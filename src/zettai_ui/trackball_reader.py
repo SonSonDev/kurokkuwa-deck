@@ -14,6 +14,8 @@ import threading
 import time
 
 from zettai_core.i18n import tr
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 
 class TrackballReader:
@@ -35,7 +37,8 @@ class TrackballReader:
             try:
                 dev = ev.InputDevice(path)
                 caps = dev.capabilities()
-            except (OSError, PermissionError):
+            except (OSError, PermissionError) as exc:
+                log.debug("_find: ignored %s", exc)
                 continue
             rel, key = caps.get(ev.ecodes.EV_REL, []), caps.get(ev.ecodes.EV_KEY, [])
             if (ev.ecodes.REL_X in rel and ev.ecodes.REL_Y in rel and ev.ecodes.BTN_LEFT in key
@@ -91,8 +94,8 @@ class TrackballReader:
         finally:
             try:
                 dev.close()
-            except OSError:
-                pass
+            except OSError as err:
+                log.debug("_run: ignored %s", err)
 
     def drain(self) -> list[tuple[float, int, int]]:
         """Movements since the last call: [(time, dx, dy)]."""
@@ -107,7 +110,7 @@ class TrackballReader:
         self._stop.set()
         try:
             os.write(self._wake_w, b"x")
-        except OSError:
-            pass
+        except OSError as exc:
+            log.debug("stop: ignored %s", exc)
         if self._thread:
             self._thread.join(timeout=1.0)

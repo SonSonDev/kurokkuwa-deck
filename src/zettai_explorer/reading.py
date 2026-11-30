@@ -10,6 +10,8 @@ import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 MAX_BYTES = 1024 * 1024
 
@@ -59,14 +61,14 @@ def save_text(path: str | Path, text: str, *, encoding: str = "utf-8", newline: 
             os.fsync(f.fileno())
         try:
             shutil.copymode(path, tmp)
-        except OSError:
-            pass
+        except OSError as exc:
+            log.debug("save_text: ignored %s", exc)
         os.replace(tmp, path)
     except BaseException:
         try:
             os.unlink(tmp)
-        except OSError:
-            pass
+        except OSError as exc:
+            log.debug("save_text: ignored %s", exc)
         raise
 
 

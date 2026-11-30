@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .fileops import unique_name
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 SPEEDS = (0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
 HEIGHTS = (0, 1080, 720, 480, 360)         # 0 = as it is
@@ -168,8 +170,8 @@ def make_copy(source: str | Path, plan: VideoPlan, *, info: VideoInfo | None = N
             if key == "out_time_us" or key == "out_time_ms":
                 try:
                     progress(min(1.0, max(0.0, int(value) / 1_000_000 / total)))
-                except ValueError:
-                    pass
+                except ValueError as err:
+                    log.debug("make_copy: ignored %s", err)
         proc.wait()
         if cancel.is_set():
             raise VideoError("cancelled")
@@ -184,8 +186,8 @@ def make_copy(source: str | Path, plan: VideoPlan, *, info: VideoInfo | None = N
             proc.wait()
         try:
             os.unlink(part)
-        except OSError:
-            pass
+        except OSError as err:
+            log.debug("make_copy: ignored %s", err)
         raise
 
 

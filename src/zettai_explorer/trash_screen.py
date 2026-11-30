@@ -12,6 +12,8 @@ from zettai_ui.layers import CLOSE, ActionListLayer
 from zettai_ui.views import MenuRow
 
 from .trash import Trash, TrashEntry
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 RETENTION_DAYS = {"never": 0, "month": 30, "quarter": 90}
 
@@ -30,8 +32,8 @@ def apply_retention(trash: Trash, days: int, now: float | None = None) -> int:
         try:
             trash.purge(e)
             gone += 1
-        except OSError:
-            pass
+        except OSError as exc:
+            log.debug("apply_retention: ignored %s", exc)
     return gone
 
 

@@ -9,6 +9,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 from .fileops import Cancelled, OpResult, Progress
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 
 def _walk(paths: list[Path]):
@@ -76,5 +78,5 @@ def make_zip(paths: list[Path], dest: Path, *, progress: Callable[[Progress], No
 def _drop(part: Path) -> None:
     try:
         os.unlink(part)
-    except OSError:
-        pass
+    except OSError as exc:
+        log.debug("_drop: ignored %s", exc)

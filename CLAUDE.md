@@ -28,7 +28,7 @@
 - The file system is the truth for files. `FileOperations` is the only code that mutates files; errors are modelled (result types), never swallowed.
 - File mutations: copy → verify → delete source across volumes; delete goes to the trash (freedesktop spec) first; never overwrite silently.
 - Never block the UI loop with file I/O: thumbnails, listings of big folders and copies run in worker threads.
-- No global mutable state; no `except: pass`.
+- No global mutable state; no `except: pass`: a survived error goes through `zettai_core.log` (`log = get(__name__)`; apps call `setup("name")` in `main()`), see `docs/ARCHITECTURE.md`.
 
 ## Options over guesses (see `docs/SETTINGS.md`)
 - When a UX choice is uncertain (I cannot try it on the device) or several options are viable, implement the options as **settings** instead of guessing: a sensible default, every option named, each setting declared once in the registry (`zettai_core/settings_schema.py`: group, short label, one-sentence help, basic or advanced). The settings screen is generated from it, so organisation and readability are enforced by tests. No setting that is not wired to behaviour. Say in the answer which choices are settings and where to change them.

@@ -5,6 +5,8 @@ import os
 from functools import lru_cache
 
 import pygame
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 HOME = os.path.expanduser("~")
 ICON_DIRS = (HOME + "/.local/share/icons", "/usr/share/icons/hicolor", "/usr/share/icons/Adwaita",
@@ -29,7 +31,8 @@ def find_icon(name: str) -> pygame.Surface | None:
             try:
                 img = pygame.image.load(path)
                 return img.convert_alpha() if pygame.display.get_surface() else img
-            except (pygame.error, OSError):
+            except (pygame.error, OSError) as exc:
+                log.debug("find_icon: ignored %s", exc)
                 continue
     return None
 

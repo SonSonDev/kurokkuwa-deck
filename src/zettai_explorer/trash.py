@@ -15,6 +15,8 @@ from pathlib import Path
 from urllib.parse import quote, unquote
 
 from .fileops import OpResult, Transfer, Answer, Decision, unique_name
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 
 @dataclass(frozen=True)
@@ -101,8 +103,8 @@ class Trash:
         except OSError:
             try:
                 info.unlink()
-            except OSError:
-                pass
+            except OSError as exc:
+                log.debug("trash: ignored %s", exc)
             raise
         return TrashEntry(target.name, path, time.mktime(time.strptime(stamp, "%Y-%m-%dT%H:%M:%S")), size, is_dir, trash)
 
@@ -176,8 +178,8 @@ class Trash:
     def _drop_info(entry: TrashEntry) -> None:
         try:
             (entry.trash_dir / "info" / (entry.name + ".trashinfo")).unlink()
-        except OSError:
-            pass
+        except OSError as exc:
+            log.debug("_drop_info: ignored %s", exc)
 
 
 def _size(path: Path) -> int:
@@ -187,8 +189,8 @@ def _size(path: Path) -> int:
             for n in names:
                 try:
                     total += os.lstat(os.path.join(root, n)).st_size
-                except OSError:
-                    pass
+                except OSError as exc:
+                    log.debug("_size: ignored %s", exc)
         return total
     try:
         return os.lstat(path).st_size

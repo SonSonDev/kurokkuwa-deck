@@ -12,6 +12,8 @@ import subprocess
 import threading
 import time
 from pathlib import Path
+from .log import get as get_logger
+log = get_logger(__name__)
 
 POWER_SUPPLY = Path("/sys/class/power_supply")
 BATT_COMMAND = "batt"
@@ -31,8 +33,8 @@ def _gauge(root: Path) -> tuple[int, bool] | None:
                 except OSError:
                     charging = False
                 return pct, charging
-    except (OSError, ValueError):
-        pass
+    except (OSError, ValueError) as exc:
+        log.debug("_gauge: ignored %s", exc)
     return None
 
 

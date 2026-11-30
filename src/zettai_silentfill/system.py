@@ -5,6 +5,8 @@ import subprocess
 import urllib.parse
 from collections.abc import Callable
 from pathlib import Path
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 Runner = Callable[..., subprocess.CompletedProcess]
 
@@ -67,7 +69,8 @@ def read_clipboard(env: dict[str, str] | None = None, run: Runner = subprocess.r
     for _, paste in _tools(env):
         try:
             return run(paste, check=True, timeout=3, capture_output=True).stdout.decode("utf-8", "replace")
-        except (OSError, subprocess.SubprocessError):
+        except (OSError, subprocess.SubprocessError) as exc:
+            log.debug("read_clipboard: ignored %s", exc)
             continue
     return ""
 

@@ -15,6 +15,8 @@ from pathlib import Path
 
 from .filekinds import kind_of
 from .index import KINDS, Item, MediaIndex
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 FILE_KIND = {"comics": "comic", "pictures": "image", "music": "audio", "videos": "video"}   # index kind -> filekinds kind
 BATCH = 100                                   # items written per transaction
@@ -133,7 +135,8 @@ class Scanner:
                             continue
                         try:
                             is_dir = de.is_dir(follow_symlinks=False)
-                        except OSError:
+                        except OSError as exc:
+                            log.debug("_scan_root: ignored %s", exc)
                             continue
                         if is_dir:
                             children.append(de.path)

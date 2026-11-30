@@ -31,6 +31,8 @@ from .jobs import Job, JobContext
 from . import archive_write, batch_rename
 from .trash import Trash
 from .undo import Step, UndoJournal
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 HANDLED = frozenset({"file.undo", "file.zip", "file.copy", "file.cut", "file.paste", "file.rename", "file.trash", "file.delete", "file.copy_path",
                      "file.properties", "browser.new_folder", "browser.new_file", "file.copy_other", "file.move_other"})
@@ -450,8 +452,8 @@ class FileController:
         if shutil.which("wl-copy"):
             try:
                 subprocess.run(["wl-copy"], input=text.encode(), timeout=2, check=False)
-            except (OSError, subprocess.SubprocessError):
-                pass
+            except (OSError, subprocess.SubprocessError) as exc:
+                log.debug("_copy_path: ignored %s", exc)
         self.notify(tr("{n} paths copied", n=len(targets)) if len(targets) > 1 else tr("Path copied"))
 
     def _properties(self) -> None:
@@ -489,8 +491,8 @@ class FileController:
             try:
                 du = shutil.disk_usage(targets[0].parent)
                 out.append(MenuRow(tr("Free space"), tr("{free} of {total}", free=format_size(du.free), total=format_size(du.total))))
-            except OSError:
-                pass
+            except OSError as exc:
+                log.debug("rows: ignored %s", exc)
             return out
 
         layer = ActionListLayer(tr("Properties"), "menu", rows, lambda a, c: CLOSE if a in ("nav.cancel", "ui.confirm") else None)

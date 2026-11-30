@@ -14,6 +14,8 @@ from pathlib import Path
 
 from zettai_media.filekinds import kind_of
 from .listing import Entry, entry_of
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 _PSEUDO = {"/proc", "/sys", "/dev", "/run", "/snap"}  # never worth walking when the root is "/"
 _WILDCARDS = set("*?[")
@@ -125,7 +127,8 @@ class StaticSource:
                         if de.path == p:
                             self._entries.append(entry_of(de))
                             break
-            except OSError:
+            except OSError as exc:
+                log.debug("__init__: ignored %s", exc)
                 continue
         self.missing = len(paths) - len(self._entries)
 

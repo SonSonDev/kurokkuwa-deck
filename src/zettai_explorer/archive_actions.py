@@ -17,6 +17,8 @@ from .fileops import OpResult, Progress
 from zettai_media.filekinds import kind_of
 from .jobs import JobContext
 from .listing import Entry
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 HANDLED = frozenset({"file.extract"})
 MAX_OPEN_BYTES = 128 * 1024 * 1024
@@ -128,8 +130,8 @@ class ArchiveController:
             try:
                 if time.time() - d.stat().st_mtime > max_age:
                     shutil.rmtree(d, ignore_errors=True)
-            except OSError:
-                pass
+            except OSError as exc:
+                log.debug("_prune_temp: ignored %s", exc)
 
     # --- extracting
     def _extract(self) -> None:

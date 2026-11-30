@@ -4,6 +4,8 @@ import re
 import subprocess
 
 from .metrics import BASE_PPI
+from zettai_core.log import get as get_logger
+log = get_logger(__name__)
 
 
 def parse_wlr_randr(text: str) -> float | None:
@@ -28,8 +30,8 @@ def detect_ppi() -> float:
     """`$ZETTAI_PPI`, else the value read from wlr-randr, else 160 (one unit = one pixel)."""
     try:
         return float(os.environ["ZETTAI_PPI"])
-    except (KeyError, ValueError):
-        pass
+    except (KeyError, ValueError) as exc:
+        log.debug("detect_ppi: ignored %s", exc)
     try:
         out = subprocess.run(["wlr-randr"], capture_output=True, text=True, timeout=1.5).stdout
     except (OSError, subprocess.SubprocessError):
