@@ -1,5 +1,10 @@
 # Decisions (newest first)
 
+## 2026-11-30 — Tags, favourites and selection in Comics (L3, step 2)
+- Choice: `Catalogue` takes the explorer's `library.db` (one vocabulary of tags and favourites everywhere) and hands out entries carrying `tags` and `favourite`; **everything stays behind the gate** (a hidden comic cannot be tagged, favourited, listed or counted, and the tag list is counted over the comics of the library only, not over every file the explorer tagged). A tag filter combines tags with AND (`artist:*` = any artist) and applies in every view and inside a series page. Actions apply to the selection (`S` toggles and moves on, `Ctrl+A` all, Esc clears), else to the comic under the focus; a series stands for all its issues. Favourite on a group makes all of it a favourite, or removes all if all were.
+- Marks drawn with lines instead of glyphs (the star, the tick): the skins' fonts do not all have ✓ or ★ (the monospace one showed an empty box). The gallery tile still types them (to fix on its own).
+- Back out: `git revert`; tags stay in `library.db` and keep working in the explorer.
+
 ## 2026-11-30 — Two-level tags and namespace colours (L3, step 1: the pure core)
 - Choice: a tag stays one string in `library.db`; the part before the first colon is its namespace (lower case), so `artist:mimo` and `parody:granblue` work with no change of the tables or of the export format, and old tags stay valid as plain tags. `zettai_media.tagging` reads them as two levels (list, completion, filter by `artist:*`, merge a tag, rename a whole namespace). The colour of a namespace is a **palette slot** (8), stored in `namespace_colours` (library migration 2); without a choice a namespace gets a fixed slot (`artist`, `group`, `parody`, `character`, `genre`, `language`) or one from a stable hash of its name.
 - Back out: `git revert`; the extra table is ignored by older versions that refuse the newer file (`LibraryTooNew`): export the library first if the explorer must go back (`library.export`).

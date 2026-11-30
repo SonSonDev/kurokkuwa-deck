@@ -12,7 +12,7 @@ from pathlib import Path
 import pygame
 
 from zettai_core.appearance import Appearance, load_appearance
-from zettai_core.i18n import N_, tr, tr_var, trn, use_language
+from zettai_core.i18n import tr, tr_var, trn, use_language
 from zettai_core.keymap import Keymap, format_chord, load_keymap
 from zettai_core.paths import app_config_dir, shared_cache_dir, shared_config_dir
 from zettai_core.settings_store import SettingsStore
@@ -23,9 +23,7 @@ from zettai_media.comics import CbzSource, ReadingProgress
 from zettai_media.covers import CoverCache
 from zettai_media.filekinds import kind_of
 from zettai_media.folders import LibraryFolders
-from zettai_media.folders_layer import folders_layer
-from zettai_media.pick import PickRequest
-from zettai_media.pick_layer import PickWaitLayer
+from zettai_media.library import Library, LibraryTooNew
 from zettai_media.progress import store_for
 from zettai_media.thumbs import ThumbWorker, bucket_for
 from zettai_ui import skins
@@ -33,7 +31,6 @@ from zettai_ui.actionmenu import actions_menu, place_in_groups
 from zettai_ui.display import detect_ppi
 from zettai_ui.framerate import frame_rate
 from zettai_ui.input import held_modifiers
-from zettai_ui.dialogs import choice_layer
 from zettai_ui.layers import MenuItem, MenuLayer
 from zettai_ui.layerstack import LayerStack
 from zettai_ui.painter import Painter
@@ -42,19 +39,16 @@ from zettai_ui.trackball_input import TrackballInput, trackball_test_layer
 from zettai_ui.views import FooterView
 
 from .actions import ACTIONS, CONTEXTS, MENU_GROUPS
-from .catalogue import SORTS, Catalogue, Gate, SeriesEntry
+from .catalogue import Catalogue, Gate
 from .jobs import LibraryJobs
 from .screen import VIEW_NAMES, draw_shelf
-from .sheet import ComicSheetLayer, SheetActions, reveal_in_explorer
+from .shelf_actions import FILTER_NAMES, ShelfActions
 from .state import ShelfState
 
 APP_NAME = "zettai-comics"
-SIZES = ("small", "medium", "large")
-SORT_NAMES = {"series": N_("Series, then number"), "title": N_("Title"), "added": N_("Recently added"), "read": N_("Recently read")}
-FILTER_NAMES = {"all": N_("All"), "unread": N_("Unread"), "reading": N_("Reading"), "finished": N_("Finished")}
 
 
-class App(AppShell):
+class App(ShelfActions, AppShell):
     def __init__(self, screen: pygame.Surface, *, cfg_dir: Path | None = None, shared_dir: Path | None = None,
                  data_dir: Path | None = None, cache_dir: Path | None = None, home: Path | None = None,
                  ppi: float | None = None, use_default_keys: bool = False, gate: Gate | None = None, scan: bool = True):
@@ -76,7 +70,12 @@ class App(AppShell):
         self._toast, self._toast_until = "", 0.0
         # the library
         self.store = store_for(data_dir, self.shared_dir)
-        self.catalogue = Catalogue(self.store, gate)
+        try:
+            self.library = Library(self.shared_dir / "library.db")          # the explorer's favourites and tags: one vocabulary
+        except (LibraryTooNew, OSError) as exc:                            # never lose someone's data to a version mismatch
+            self.library = Library(":memory:")
+            self.toast(tr("Favourites and tags are unavailable: {reason}", reason=str(exc)))
+        self.catalogue = Catalogue(self.store, gate, self.library)
         self.folders = LibraryFolders(self.store.index, "comics", home)
         self.state = ShelfState()
         self.covers = ThumbWorker(CoverCache((cache_dir or shared_cache_dir()) / "covers"))
@@ -115,13 +114,15 @@ class App(AppShell):
         """Read the shelf again from the catalogue (the focus stays on the same comic)."""
         s, cat = self.state, self.catalogue
         if s.series:
-            entries = cat.issues(s.series, s.filter)
+            entries = cat.issues(s.series, s.filter, s.tags)
         elif s.view == "series":
-            entries = cat.series(s.filter)
+            entries = cat.series(s.filter, s.tags)
         elif s.view == "recent":
-            entries = cat.recent(s.filter)
+            entries = cat.recent(s.filter, s.tags)
+        elif s.view == "favourites":
+            entries = cat.favourites(s.filter, s.tags)
         else:
-            entries = cat.entries(s.filter, self._sort())
+            entries = cat.entries(s.filter, self._sort(), s.tags)
         s.set_data(entries, cat.continuing() if s.view == "library" and not s.series else [])
         self.dirty = True
 
@@ -177,128 +178,7 @@ class App(AppShell):
         if self.layers:
             self.layers.dispatch(action)
             return
-        if action == "nav.cancel":
-            self._back()
-        elif action.startswith("nav."):
-            if self.state.move(action, self._page_rows()):
-                self.refresh()
-        elif action == "shelf.open":
-            self._open_current()
-        elif action == "shelf.read_now":
-            if self.state.zone != "rail" and self.state.current is not None and not isinstance(self.state.current, SeriesEntry):
-                self.open_comic(self.state.current.path)
-        elif action == "shelf.view_next":
-            self.state.step_view(1)
-            self.refresh()
-            self.toast(tr_var(VIEW_NAMES[self.state.view]))
-        elif action == "shelf.sort":
-            self._ask_sort()
-        elif action == "shelf.mark":
-            self._mark()
-        elif action in ("shelf.filter_next", "shelf.filter_prev"):
-            name = self.state.step_filter(1 if action == "shelf.filter_next" else -1)
-            self.refresh()
-            self.toast(tr_var(FILTER_NAMES[name]))
-        elif action in ("shelf.bigger", "shelf.smaller"):
-            i = SIZES.index(self._size()) + (1 if action == "shelf.bigger" else -1)
-            self.settings_store.set("comics_library.cover_size", SIZES[min(max(i, 0), len(SIZES) - 1)])
-        elif action == "shelf.folders":
-            self._choose_folders()
-        elif action == "shelf.rescan":
-            self.rescan()
-            self.toast(tr("Looking for new comics…"))
-
-    def _sort(self) -> str:
-        value = self.settings_store.get("comics_library.sort")
-        return value if value in SORTS else "series"
-
-    def _ask_sort(self) -> None:
-        names = [tr_var(SORT_NAMES[s]) for s in SORTS]
-
-        def chosen(i: int) -> None:
-            self.settings_store.set("comics_library.sort", SORTS[i])
-            self.state.show_view("library")
-            self.refresh()
-
-        self.push(choice_layer(tr("Order of the shelf"), [tr("The Library view is ordered by…")], names, chosen,
-                               cancel_index=None, default=SORTS.index(self._sort())))
-
-    def _open_current(self) -> None:
-        s = self.state
-        if s.zone == "rail":
-            s.move("nav.right")
-            return
-        e = s.current
-        if isinstance(e, SeriesEntry):
-            s.open_series(e.name)
-            self.refresh()
-        elif e is not None:
-            if s.zone == "continue" or not self.settings_store.get("comics_library.sheet"):
-                self.open_comic(e.path)                   # the continue row resumes at once
-            else:
-                self._open_sheet(e)
-
-    def _open_sheet(self, entry) -> None:
-        def read(path: str, fresh: bool) -> None:
-            if fresh:
-                self.store.forget(path)
-                self.store.flush()
-            self.open_comic(path)
-
-        def mark(path: str, finished: bool) -> None:
-            self.catalogue.mark(path, finished)
-            self.refresh()
-            self.toast(tr("Marked as read") if finished else tr("Marked as unread"))
-
-        self.push(ComicSheetLayer(entry, SheetActions(read, mark, lambda path: self.open_comic(path, grid=True), self._reveal),
-                                  self.covers.cache))
-
-    def _reveal(self, path: str) -> None:
-        problem = reveal_in_explorer(path, self._popen)
-        if problem:
-            self.toast(tr("Could not open the explorer: {reason}", reason=problem))
-
-    def _back(self) -> None:
-        """Esc on the shelf: out of a series page; nothing else (the shelf is the home of the app)."""
-        if not self.state.series:
-            return
-        name = self.state.leave_series()
-        self.refresh()
-        for i, e in enumerate(self.state.entries):
-            if getattr(e, "heading", "") == name:
-                self.state.cursor = i
-                break
-
-    def _size(self) -> str:
-        value = self.settings_store.get("comics_library.cover_size")
-        return value if value in SIZES else "medium"
-
-    def _page_rows(self) -> int:
-        return max(1, getattr(self, "_rows_on_screen", 3) - 1)
-
-    def _mark(self) -> None:
-        e = self.state.current
-        if e is None:
-            return
-        finished = e.status != "finished"
-        for issue in (self.catalogue.issues(e.name) if isinstance(e, SeriesEntry) else [e]):
-            self.catalogue.mark(issue.path, finished)
-        self.store.flush()
-        self.refresh()
-        self.toast(tr("Marked as read") if finished else tr("Marked as unread"))
-
-    def _choose_folders(self) -> None:
-        def closed() -> None:
-            if self.folders.changed:
-                self.folders.changed = False
-                self.rescan()
-
-        def add(done) -> None:
-            home = str(self.folders.home)
-            self.push(PickWaitLayer.start(PickRequest(dirs=True, start=home if os.path.isdir(home) else "/"),
-                                          lambda paths: [done(p) for p in paths]))
-
-        self.push(folders_layer(self.folders, tr("Comics folders"), add, closed))
+        self.run_shelf_action(action)
 
     # --- the actions menu
     def _toggle_actions_menu(self) -> None:
@@ -319,6 +199,7 @@ class App(AppShell):
             out.append(s.series)
         if s.filter != "all":
             out.append(tr_var(FILTER_NAMES[s.filter]))
+        out += ["#" + t for t in s.tags]
         return tuple(out)
 
     def _cover(self, path: str) -> pygame.Surface | None:
@@ -396,4 +277,5 @@ class App(AppShell):
         self.jobs.stop()
         self.covers.stop()
         self.store.flush()
+        self.library.close()
         self.ball.stop()

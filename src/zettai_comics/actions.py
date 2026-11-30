@@ -14,6 +14,11 @@ CONTEXTS: dict[str, Context] = {
 COMICS_ACTIONS: tuple[Action, ...] = (
     _a("shelf.open", "Read", "shelf", "enter"),
     _a("shelf.read_now", "Read at once", "shelf", "space"),
+    _a("shelf.select", "Select", "shelf", "s"),
+    _a("shelf.select_all", "Select all", "shelf", "ctrl+a"),
+    _a("shelf.tag", "Tags…", "shelf", "t"),
+    _a("shelf.favourite", "Favourite", "shelf", "ctrl+d"),
+    _a("shelf.filter_tags", "Show only a tag…", "shelf", "g"),
     _a("shelf.mark", "Mark as read or unread", "shelf", "m"),
     _a("shelf.filter_next", "Next filter", "shelf", "]", "ctrl+right"),
     _a("shelf.filter_prev", "Previous filter", "shelf", "[", "ctrl+left"),
@@ -29,7 +34,8 @@ ACTIONS: tuple[Action, ...] = COMMON_ACTIONS + MEDIA_ACTIONS + COMICS_ACTIONS
 
 # The Actions menu opens on a few sections, never a flat list: (key, English title, action ids).
 MENU_GROUPS = (
-    ("read", N_("Read"), ("shelf.open", "shelf.read_now", "shelf.mark")),
-    ("view", N_("View"), ("shelf.view_next", "shelf.sort", "shelf.filter_next", "shelf.filter_prev", "shelf.bigger", "shelf.smaller")),
+    ("read", N_("Read"), ("shelf.open", "shelf.read_now")),
+    ("organise", N_("Organise"), ("shelf.select", "shelf.select_all", "shelf.tag", "shelf.favourite", "shelf.mark")),
+    ("view", N_("View"), ("shelf.view_next", "shelf.sort", "shelf.filter_tags", "shelf.filter_next", "shelf.filter_prev", "shelf.bigger", "shelf.smaller")),
     ("library", N_("Library"), ("shelf.folders", "shelf.rescan")),
 )

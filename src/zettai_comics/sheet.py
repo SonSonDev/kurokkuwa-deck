@@ -11,6 +11,7 @@ from dataclasses import dataclass
 import pygame
 
 from zettai_core.i18n import tr, trn
+from zettai_media import tagging
 from zettai_core.worker import Worker
 from zettai_media.thumbs import Thumb, ThumbCache
 from zettai_ui.layers import CLOSE
@@ -29,6 +30,8 @@ class SheetActions:
     mark: Callable[[str, bool], None]            # (path, finished)
     pages: Callable[[str], None]
     reveal: Callable[[str], None]
+    tags: Callable[[str], None]
+    favourite: Callable[[str], None]
 
 
 def reveal_in_explorer(path: str, popen: Callable) -> str:
@@ -47,7 +50,9 @@ def rows_for(e: Entry) -> list[tuple[str, str]]:
     if e.status != "new":
         out.append(("restart", tr("Start over")))
     out.append(("unread", tr("Mark as unread")) if e.status == "finished" else ("finished", tr("Mark as read")))
-    out += [("pages", tr("All the pages…")), ("reveal", tr("Show in the explorer"))]
+    out += [("tags", tr("Tags…")),
+            ("favourite", tr("Remove from the favourites") if e.favourite else tr("Add to the favourites")),
+            ("pages", tr("All the pages…")), ("reveal", tr("Show in the explorer"))]
     return out
 
 
@@ -64,6 +69,8 @@ def facts_for(e: Entry) -> list[str]:
         lines.append(tr("Reading: {percent}%", percent=round(e.fraction * 100)))
     else:
         lines.append(tr("Not read yet"))
+    for space, values in tagging.grouped(list(e.tags)):
+        lines.append((space + ": " if space else "") + ", ".join(values))
     return lines
 
 
@@ -128,6 +135,10 @@ class ComicSheetLayer:
             self.actions.pages(path)
         elif row_id == "reveal":
             self.actions.reveal(path)
+        elif row_id == "tags":
+            self.actions.tags(path)
+        elif row_id == "favourite":
+            self.actions.favourite(path)
 
     # --- drawing
     def draw(self, p: Painter) -> None:
@@ -144,7 +155,7 @@ class ComicSheetLayer:
             cover_box = pygame.Rect(content.x + pad // 2, content.y + pad // 2, int(content.w * 0.38), content.h - pad)
             side = pygame.Rect(cover_box.right + pad, content.y + pad // 2, content.right - cover_box.right - 2 * pad, content.h - pad)
         else:
-            cover_box = pygame.Rect(content.x + pad // 2, content.y + pad // 2, content.w - pad, int(content.h * 0.34))
+            cover_box = pygame.Rect(content.x + pad // 2, content.y + pad // 2, content.w - pad, int(content.h * 0.26))
             side = pygame.Rect(content.x + pad // 2, cover_box.bottom + pad // 2, content.w - pad, content.bottom - cover_box.bottom - pad)
         self._paint_cover(p, cover_box)
         y = side.y

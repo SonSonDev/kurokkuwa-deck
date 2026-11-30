@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from .catalogue import FILTERS, Entry, SeriesEntry
 
-VIEWS = ("library", "series", "recent")
+VIEWS = ("library", "series", "recent", "favourites")
 
 
 class ShelfState:
@@ -18,6 +18,8 @@ class ShelfState:
         self.filter = "all"
         self.view = "library"
         self.series = ""                   # the series whose page is open ("": none)
+        self.tags: list[str] = []          # the tag filter: tag names, or `artist:*` (a whole namespace); all of them must match
+        self.selected: set[str] = set()    # tiles picked for an action on several (by the path of their cover)
         self.rail = False                  # set by the screen: the rail of views is shown (wide screens)
         self.zone = "grid"                 # "continue", "grid" or "rail"
         self.cursor = 0
@@ -121,6 +123,7 @@ class ShelfState:
 
     def show_view(self, view: str) -> None:
         self.view, self.series, self.cursor, self.scroll = view, "", 0, 0
+        self.selected.clear()
         if self.zone == "continue":
             self.zone = "grid"
 

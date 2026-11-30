@@ -151,6 +151,70 @@ class SeriesTests(unittest.TestCase):
         self.assertEqual(cat.issues("Akira"), [])
 
 
+class TagTests(unittest.TestCase):
+    def setUp(self):
+        from zettai_media.library import Library
+        self.index = MediaIndex(":memory:")
+        self.store = ProgressStore(self.index)
+        self.lib = Library(":memory:")
+        for i in (1, 2, 3):
+            self.index.upsert([Item(f"/c/{i}.cbz", "comics", "/c", 1, 1.0, title=f"C {i}", series="S", number=float(i), meta={"pages": 5})])
+        self.cat = Catalogue(self.store, library=self.lib)
+
+    def test_entries_carry_their_tags_and_favourite(self):
+        self.cat.tag(["/c/1.cbz", "/c/2.cbz"], ["artist:mimo", "sci-fi"])
+        self.assertEqual(self.cat.toggle_favourite(["/c/2.cbz"]), True)
+        by = {e.path: e for e in self.cat.entries()}
+        self.assertEqual(by["/c/1.cbz"].tags, ("artist:mimo", "sci-fi"))
+        self.assertEqual(by["/c/3.cbz"].tags, ())
+        self.assertEqual((by["/c/1.cbz"].favourite, by["/c/2.cbz"].favourite), (False, True))
+        self.assertEqual([e.path for e in self.cat.favourites()], ["/c/2.cbz"])
+
+    def test_filtering_by_tags_all_must_match_and_a_namespace_is_a_wildcard(self):
+        self.cat.tag(["/c/1.cbz"], ["artist:mimo", "sci-fi"])
+        self.cat.tag(["/c/2.cbz"], ["artist:foo", "sci-fi"])
+        paths = lambda *tags: [e.path for e in self.cat.entries(tags=tags)]
+        self.assertEqual(paths("sci-fi"), ["/c/1.cbz", "/c/2.cbz"])
+        self.assertEqual(paths("sci-fi", "artist:mimo"), ["/c/1.cbz"])
+        self.assertEqual(paths("artist:*"), ["/c/1.cbz", "/c/2.cbz"])
+        self.assertEqual(paths("parody:*"), [])
+        self.assertEqual(paths("ARTIST:MIMO"), ["/c/1.cbz"])
+        self.assertEqual([t.path for t in self.cat.series(tags=("artist:foo",))], ["/c/2.cbz"])
+
+    def test_the_toggle_adds_the_missing_ones_then_removes_all(self):
+        self.cat.toggle_favourite(["/c/1.cbz"])
+        self.assertTrue(self.cat.toggle_favourite(["/c/1.cbz", "/c/2.cbz"]))       # one was missing: all become favourites
+        self.assertFalse(self.cat.toggle_favourite(["/c/1.cbz", "/c/2.cbz"]))      # all were: none is now
+        self.assertEqual(self.cat.favourites(), [])
+        self.assertIsNone(self.cat.toggle_favourite([]))
+
+    def test_the_tag_list_counts_only_comics_of_the_library(self):
+        self.lib.tag(["/somewhere/photo.jpg"], ["artist:mimo"])                    # a file the explorer tagged: not a comic
+        self.cat.tag(["/c/1.cbz", "/c/2.cbz"], ["artist:mimo"])
+        self.cat.tag(["/c/3.cbz"], ["sci-fi"])
+        rows = self.cat.tag_rows()
+        self.assertEqual([(r.namespace, r.tags, r.comics) for r in rows], [("artist", (("artist:mimo", 2),), 2), ("", (("sci-fi", 1),), 1)])
+
+    def test_the_gate_keeps_tags_favourites_and_counts_off_a_hidden_comic(self):
+        class Hide:
+            def visible(self, path):
+                return path != "/c/2.cbz"
+        cat = Catalogue(self.store, Hide(), self.lib)
+        cat.tag(["/c/1.cbz", "/c/2.cbz"], ["artist:mimo"])                          # the hidden one is skipped
+        self.assertEqual(self.lib.paths_with("artist:mimo"), ["/c/1.cbz"])
+        self.lib.add_favourite("/c/2.cbz")
+        self.assertEqual(cat.favourites(), [])
+        self.assertEqual(cat.tags_of("/c/2.cbz"), [])
+        self.assertIsNone(cat.toggle_favourite(["/c/2.cbz"]))
+        self.assertEqual([r.comics for r in cat.tag_rows()], [1])
+
+    def test_without_a_library_nothing_breaks(self):
+        cat = Catalogue(self.store)
+        self.assertFalse(cat.has_tags)
+        cat.tag(["/c/1.cbz"], ["x"])
+        self.assertEqual((cat.tags_of("/c/1.cbz"), cat.complete("ar"), cat.colours(), cat.tag_rows()), ([], "ar", {}, []))
+
+
 class StateTests(unittest.TestCase):
     def state(self, n=7, cont=2, cols=3):
         s = ShelfState()
@@ -224,7 +288,8 @@ class StateTests(unittest.TestCase):
 
     def test_views_cycle(self):
         s = self.state()
-        self.assertEqual([s.step_view(1) and s.view for _ in range(3)], ["series", "recent", "library"])
+        self.assertEqual([s.step_view(1) and s.view for _ in range(3)], ["series", "recent", "favourites"])
+        self.assertEqual([s.step_view(1) and s.view for _ in range(1)], ["library"])
 
     def test_empty(self):
         s = ShelfState()
@@ -477,7 +542,7 @@ class ShelfTests(AppCase):
             app.draw()
             time.sleep(0.02)
         self.assertIsNotNone(sheet._cover)
-        self.assertEqual([r[0] for r in sheet.rows], ["read", "finished", "pages", "reveal"])
+        self.assertEqual([r[0] for r in sheet.rows], ["read", "finished", "tags", "favourite", "pages", "reveal"])
         self.press(app, "escape")
         self.assertFalse(app.layers)
 
@@ -543,6 +608,79 @@ class ShelfTests(AppCase):
                         app.appearance.skin, app.appearance.variant, app.ppi = key, variant, ppi
                         app._apply_appearance()
                         app.draw()
+
+    def test_tagging_one_comic_with_completion_and_filtering_by_a_tag(self):
+        app = self.make()
+        self.settle(app)
+        self.press(app, "t")
+        dialog = app.layers.top
+        dialog.type_text("artist:mimo sci-fi")
+        dialog.raw_chord("enter")
+        app.tick()
+        self.assertFalse(app.layers)
+        self.assertEqual(app.state.entries[0].tags, ("artist:mimo", "sci-fi"))
+        self.press(app, "g")                                                  # show only a tag
+        dialog = app.layers.top
+        dialog.type_text("artist:*")
+        dialog.raw_chord("enter")
+        app.tick()
+        self.assertEqual([e.title for e in app.state.entries], ["Series 01"])
+        self.assertEqual(app._crumbs()[-1], "#artist:*")
+        self.press(app, "g")
+        app.layers.top.field.set("", select="end")
+        app.layers.top.raw_chord("enter")
+        app.tick()
+        self.assertEqual(len(app.state.entries), 6)
+
+    def test_tab_completes_a_namespace_in_the_tag_dialog(self):
+        app = self.make()
+        self.settle(app)
+        self.press(app, "t")
+        dialog = app.layers.top
+        dialog.type_text("par")
+        dialog.raw_chord("tab")
+        self.assertEqual(dialog.field.value, "parody:")
+
+    def test_selecting_several_comics_tags_and_marks_them_together(self):
+        app = self.make()
+        self.settle(app)
+        self.press(app, "s", "s", "s")                                        # the first three; the focus moves on
+        self.assertEqual(len(app.state.selected), 3)
+        self.press(app, "m")
+        self.assertEqual([e.status for e in app.state.entries[:4]], ["finished"] * 3 + ["new"])
+        self.assertEqual(app.state.selected, set())                           # the action used and cleared the selection
+        self.press(app, "ctrl+a", "t")
+        app.layers.top.type_text("all")
+        app.layers.top.raw_chord("enter")
+        app.tick()
+        self.assertEqual({e.tags for e in app.state.entries}, {("all",)})
+        self.press(app, "s", "escape")                                        # Esc clears a selection before anything else
+        self.assertEqual(app.state.selected, set())
+
+    def test_favourites_are_starred_and_have_their_own_view(self):
+        app = self.make()
+        self.settle(app)
+        self.press(app, "right", "ctrl+d")
+        self.assertEqual([e.title for e in app.state.entries if e.favourite], ["Series 02"])
+        self.press(app, "v", "v", "v")
+        self.assertEqual((app.state.view, [e.title for e in app.state.entries]), ("favourites", ["Series 02"]))
+        self.press(app, "ctrl+d")
+        self.assertEqual(app.state.entries, [])
+
+    def test_the_sheet_tags_and_toggles_the_favourite(self):
+        app = self.make()
+        self.settle(app)
+        sheet = self.open_sheet(app)
+        self.pick(app, sheet, "favourite")
+        self.assertTrue(app.state.entries[0].favourite)
+        sheet = self.open_sheet(app)
+        self.assertEqual(dict(sheet.rows)["favourite"], "Remove from the favourites")
+        self.pick(app, sheet, "tags")
+        app.layers.top.type_text("artist:mimo")
+        app.layers.top.raw_chord("enter")
+        app.tick()
+        sheet = self.open_sheet(app)
+        self.assertIn("artist: mimo", __import__("zettai_comics.sheet", fromlist=["facts_for"]).facts_for(sheet.entry))
 
     def test_an_empty_library_says_where_to_start(self):
         for f in (self.r / "home" / "Comics").iterdir():

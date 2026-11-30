@@ -14,8 +14,8 @@ from .state import VIEWS, ShelfState
 
 AHEAD_ROWS = 2                                   # rows each way whose covers are prepared before they scroll into view
 RAIL_MIN_UNITS = 640                             # the rail of views needs a wide window (the uConsole in landscape is about 690 units)
-RAIL_UNITS = 74
-VIEW_NAMES = {"library": N_("Library"), "series": N_("Series"), "recent": N_("Recent")}
+RAIL_UNITS = 96
+VIEW_NAMES = {"library": N_("Library"), "series": N_("Series"), "recent": N_("Recent"), "favourites": N_("Favourites")}
 
 
 @dataclass(frozen=True)
@@ -112,7 +112,8 @@ def draw_shelf(p: Painter, area: pygame.Rect, state: ShelfState, size: str,
                 continue
             focused = state.zone == ("continue" if b.kind == "row" else "grid") and idx == state.cursor
             skin.paint_shelf_tile(p, pygame.Rect(area.x + c * cell_w, y, cell_w, b.h), cover_of(e.path), title=e.heading,
-                                  subtitle=e.caption, progress=e.fraction, status=e.status, focused=focused, selected=False)
+                                  subtitle=e.caption, progress=e.fraction, status=e.status, focused=focused,
+                                  selected=e.path in state.selected, favourite=getattr(e, "favourite", False))
     p.surface.set_clip(clip)
     if total > area.h:
         row_h = max(1, cell[1])

@@ -4,6 +4,7 @@ A mixin of `Skin` (kept apart so `skin.py` stays short). Every hook has a workin
 type and units, so a new skin gets them for free; a skin may override any of them. Plain view data in, pixels out."""
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING
 
 import pygame
@@ -79,8 +80,14 @@ class MediaHooks:
         w = m.px(self.shelf_tile_u[size])
         return w, round(w * self.COVER_RATIO) + 2 * (m.px(self.row_u * 0.42)) + m.px(4)
 
+    @staticmethod
+    def _tick(p: "Painter", box: pygame.Rect, color) -> None:
+        """A tick mark drawn with lines: no font is sure to have one."""
+        pygame.draw.lines(p.surface, color, False, [(box.x, box.centery), (box.x + box.w * 0.4, box.bottom - 1), (box.right, box.y + 1)],
+                          max(2, box.w // 5))
+
     def paint_shelf_tile(self, p: "Painter", rect: pygame.Rect, cover: "pygame.Surface | None", *, title: str, subtitle: str,
-                         progress: float, status: str, focused: bool, selected: bool, failed: bool = False) -> None:
+                         progress: float, status: str, focused: bool, selected: bool, favourite: bool = False, failed: bool = False) -> None:
         """A cover with its caption. `status` is "new" (never opened: nothing drawn), "reading" (a bar), "finished" (a tick) or ""."""
         pal, m = self.palette, p.m
         gap = m.px(3)
@@ -102,12 +109,18 @@ class MediaHooks:
             p.fill(bar, pal.line)
             p.fill(pygame.Rect(bar.x, bar.y, round(bar.w * min(progress, 1.0)), bar.h), pal.accent)
         if status == "finished":
-            p.text("✓", "small", pal.accent, (art.right - m.px(4), art.y + m.px(3)), anchor="topright")
+            self._tick(p, pygame.Rect(art.right - m.px(16), art.y + m.px(4), m.px(12), m.px(12)), pal.accent)
         if selected:
             p.fill(pygame.Rect(art.x, art.y, art.w, m.px(2)), pal.accent)
-            badge = pygame.Rect(art.right - m.px(14), art.y + m.px(3), m.px(11), m.px(11))
+            badge = pygame.Rect(art.right - m.px(18), art.y + m.px(4), m.px(14), m.px(14))
             p.fill(badge, pal.accent, 2)
-            p.text("✓", "small", pal.on_accent, badge.center, anchor="center")
+            self._tick(p, badge.inflate(-m.px(4), -m.px(4)), pal.on_accent)
+        if favourite:                                          # drawn, not typed: no font is sure to have the star
+            cx, cy, r = art.x + m.px(10), art.bottom - m.px(14), m.px(7)
+            points = [(cx + (r if k % 2 == 0 else r * 0.45) * math.sin(k * math.pi / 5),
+                       cy - (r if k % 2 == 0 else r * 0.45) * math.cos(k * math.pi / 5)) for k in range(10)]
+            pygame.draw.polygon(p.surface, pal.bg, [(x, y) for x, y in points], 0)
+            pygame.draw.polygon(p.surface, pal.accent, [(cx + (x - cx) * 0.8, cy + (y - cy) * 0.8) for x, y in points], 0)
         y = art.bottom + m.px(2)
         p.text(title, "small", pal.text, (cell.x + m.px(2), y), max_w=cell.w - m.px(4), mode="middle", bold=focused)
         p.text(subtitle, "small", pal.dim, (cell.x + m.px(2), y + p.line_h("small")), max_w=cell.w - m.px(4), mode="middle")
