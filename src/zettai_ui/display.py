@@ -26,6 +26,23 @@ def hide_pointer() -> None:
     pygame.mouse.set_visible(False)
 
 
+def open_window(caption: str, wm_class: str, size: tuple[int, int] | None = None, *, fullscreen: bool = False):
+    """Open the app's window: Wayland first, then X11, no mouse pointer. `wm_class` is the window's app_id, which the
+    launcher follows each app by: an entry that starts the same program for another purpose (the Gallery, a picker) must
+    not share it, or it would be taken for the other. `size` defaults to 1280x720 and the window may be resized."""
+    import pygame
+    os.environ.setdefault("SDL_VIDEODRIVER", "wayland,x11")
+    os.environ.setdefault("SDL_VIDEO_WAYLAND_WMCLASS", wm_class)
+    os.environ.setdefault("SDL_VIDEO_X11_WMCLASS", wm_class)
+    pygame.display.init()
+    pygame.font.init()
+    pygame.display.set_caption(caption)
+    hide_pointer()
+    if fullscreen:
+        return pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+    return pygame.display.set_mode(size or (1280, 720), pygame.RESIZABLE)
+
+
 def detect_ppi() -> float:
     """`$ZETTAI_PPI`, else the value read from wlr-randr, else 160 (one unit = one pixel)."""
     try:

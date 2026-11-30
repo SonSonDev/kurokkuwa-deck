@@ -5,7 +5,6 @@ Every network call runs in the worker thread; results come back through `Worker.
 from __future__ import annotations
 
 import io
-import os
 import time
 from collections import OrderedDict
 from pathlib import Path
@@ -20,7 +19,7 @@ from zettai_core.paths import app_config_dir, shared_config_dir
 from zettai_core.settings_store import SettingsStore
 from zettai_ui import skins
 from zettai_ui.dialogs import TextInputLayer, choice_layer
-from zettai_ui.display import detect_ppi, hide_pointer
+from zettai_ui.display import detect_ppi
 from zettai_ui.input import held_modifiers
 from zettai_ui.layerstack import LayerStack
 from zettai_ui.shell import AppShell
@@ -530,12 +529,3 @@ class App(AppShell):
             pygame.display.flip()
 
 
-def open_window(size: tuple[int, int] | None) -> pygame.Surface:
-    os.environ.setdefault("SDL_VIDEODRIVER", "wayland,x11")
-    os.environ.setdefault("SDL_VIDEO_WAYLAND_WMCLASS", APP_NAME)
-    os.environ.setdefault("SDL_VIDEO_X11_WMCLASS", APP_NAME)
-    pygame.display.init()
-    pygame.font.init()
-    pygame.display.set_caption("Zettai Silent Fill")
-    hide_pointer()
-    return pygame.display.set_mode(size or (1280, 720), pygame.RESIZABLE)

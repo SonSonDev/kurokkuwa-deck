@@ -20,7 +20,7 @@ from zettai_core.i18n import N_, tr, trn, tr_var, use_language
 from zettai_core.keymap import Keymap, format_chord, load_keymap
 from zettai_core.status import battery_text
 from zettai_ui import skins
-from zettai_ui.display import detect_ppi, hide_pointer
+from zettai_ui.display import detect_ppi, open_window
 from zettai_ui.icons import find_icon
 from zettai_core.settings_store import SettingsStore
 from zettai_ui.input import held_modifiers
@@ -423,24 +423,13 @@ class LauncherApp(AppShell):
             clock.tick(30)
 
 
-def open_window() -> pygame.Surface:
-    os.environ.setdefault("SDL_VIDEODRIVER", "wayland,x11")
-    os.environ.setdefault("SDL_VIDEO_WAYLAND_WMCLASS", APP_ID)
-    os.environ.setdefault("SDL_VIDEO_X11_WMCLASS", APP_ID)
-    pygame.display.init()
-    pygame.font.init()
-    hide_pointer()
-    pygame.display.set_caption("Launcher")
-    return pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
-
-
 def main(argv: list[str] | None = None) -> int:
     import argparse
     ap = argparse.ArgumentParser(prog="launcher", description="Zettai launcher: home screen of the uConsole")
     ap.add_argument("--default-keys", action="store_true", help="ignore the saved shortcuts for this run (recovery)")
     args = ap.parse_args(argv)
     setup_log("launcher")
-    screen = open_window()
+    screen = open_window("Launcher", APP_ID, fullscreen=True)
     paths, ppi = Paths(), detect_ppi()
     signals = {"home": False}
     signal.signal(signal.SIGUSR1, lambda *_: signals.update(home=True))  # sent by launcher-home

@@ -4,7 +4,9 @@ import sys
 
 import pygame
 
-from .app import App, open_window
+from zettai_ui.display import open_window
+
+from .app import APP_NAME, App
 from zettai_core.log import setup as setup_log
 
 
@@ -22,7 +24,7 @@ def main(argv: list[str] | None = None) -> int:
             size = (int(w), int(h))
         except ValueError:
             ap.error("--size must look like 1280x720")
-    screen = open_window(size)
+    screen = open_window("Zettai Silent Fill", APP_NAME, size)
     App(screen, server=args.server, use_default_keys=args.default_keys).run()
     pygame.quit()
     return 0

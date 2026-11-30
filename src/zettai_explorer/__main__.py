@@ -8,7 +8,9 @@ import pygame
 
 from zettai_media.pick import PickRequest
 
-from .app import APP_NAME, App, open_window
+from zettai_ui.display import open_window
+
+from .app import APP_NAME, App
 from zettai_core.log import setup as setup_log
 
 
@@ -69,7 +71,8 @@ def main(argv: list[str] | None = None) -> int:
     opened = os.path.isfile(target)
     if not opened and not os.path.isdir(target):
         ap.error(f"not a folder or a file: {args.folder}")
-    screen = open_window(size, *window_identity(args))
+    wm_class, caption = window_identity(args)
+    screen = open_window(caption, wm_class, size)
     app = App(screen, start_dir=os.path.dirname(target) if opened else args.folder, use_default_keys=args.default_keys,
               pick=request, pick_result=Path(args.result) if request else None)
     if args.select and opened:

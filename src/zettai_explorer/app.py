@@ -18,7 +18,7 @@ from zettai_core.i18n import tr, tr_var, trn, use_language
 from zettai_core.keymap import Keymap, format_chord, load_keymap
 from zettai_core.formatting import format_date, format_size
 from zettai_core.paths import app_config_dir, migrate_config, shared_cache_dir, shared_config_dir, shared_data_dir
-from zettai_ui.display import detect_ppi, hide_pointer
+from zettai_ui.display import detect_ppi
 from zettai_core.settings_store import SettingsStore
 from zettai_ui.input import held_modifiers
 from zettai_ui.layerstack import LayerStack
@@ -584,14 +584,3 @@ class App(AppShell):
             clock.tick(frame_rate(self.layers))
 
 
-def open_window(size: tuple[int, int] | None, wm_class: str = APP_NAME, caption: str = "Zettai Explorer") -> pygame.Surface:
-    """`wm_class` is the window's app_id: the launcher follows each app by it, so an entry that starts this program for
-    another purpose (the Gallery, Comics, a picker) must not share the explorer's, or it would be taken for the explorer."""
-    os.environ.setdefault("SDL_VIDEODRIVER", "wayland,x11")
-    os.environ.setdefault("SDL_VIDEO_WAYLAND_WMCLASS", wm_class)
-    os.environ.setdefault("SDL_VIDEO_X11_WMCLASS", wm_class)
-    pygame.display.init()
-    pygame.font.init()
-    pygame.display.set_caption(caption)
-    hide_pointer()
-    return pygame.display.set_mode(size or (1280, 720), pygame.RESIZABLE)
