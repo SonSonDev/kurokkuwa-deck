@@ -241,7 +241,7 @@ class NavController:
         self.notify(tr("Opening “{name}”", name=effect.entry.name) if not problem else tr("Could not open: {reason}", reason=problem))
 
     def _open_pages(self, viewer) -> None:
-        open_page_grid(viewer, self.store.get, self.host, self.notify)
+        open_page_grid(viewer, self.store.get, self.store.set, self.host, self.notify)
 
     def _open_with(self) -> None:
         b = self.browser

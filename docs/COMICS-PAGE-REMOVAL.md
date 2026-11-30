@@ -45,6 +45,9 @@ Category Media > group "Comic editing" (a group of its own: Comics already holds
 - *Keep backups for*: 30 days, then the oldest are purged at start (or "never").
 - *Confirm before removing*: on (default).
 
+Also in Comics > Pages: *Size of the page grid* (small, medium — default, a little above the wall's medium — or large), changed
+in the grid with `+` / `-`.
+
 ## 7. Tests
 - Zip with 10 pages + `ComicInfo.xml`: remove 3 → 7 pages, other members byte-identical, `PageCount` updated.
 - Failure in the middle (injected error): original unchanged, no temporary file left.

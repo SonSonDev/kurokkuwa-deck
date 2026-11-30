@@ -52,7 +52,7 @@ class GridCase(unittest.TestCase):
     def make(self, current=0):
         book = CbzSource(self.path)
         layer = PageGridLayer(book, current, PageGridServices(
-            self.settings.get, self.notes.append, self.host, self.went.append, lambda res, page: self.removed.append((res, page))))
+            self.settings.get, self.settings.__setitem__, self.notes.append, self.host, self.went.append, lambda res, page: self.removed.append((res, page))))
         self.addCleanup(layer._release)
         return layer
 
@@ -106,6 +106,25 @@ class Selecting(GridCase):
         self.assertEqual(self.layer.cursor, self.PAGES - 1)
         self.press("nav.first", "nav.left", "nav.up")
         self.assertEqual(self.layer.cursor, 0)
+
+
+class Sizing(GridCase):
+    def test_plus_and_minus_change_the_setting_within_its_limits(self):
+        self.settings["comics.grid_size"] = "medium"
+        self.press("pages.bigger", "pages.bigger")
+        self.assertEqual(self.settings["comics.grid_size"], "large")
+        self.press("pages.smaller", "pages.smaller", "pages.smaller")
+        self.assertEqual(self.settings["comics.grid_size"], "small")
+
+    def test_the_three_sizes_are_in_increasing_order_in_every_skin(self):
+        for key in skin_keys():
+            p = Painter(pygame.Surface((800, 480)), make_skin(key, None), make_metrics(800, 480, 160))
+            sizes = []
+            for name in ("small", "medium", "large"):
+                self.settings["comics.grid_size"] = name
+                sizes.append(self.layer._tile_px(p))
+            self.assertLess(sizes[0], sizes[1], key)
+            self.assertLessEqual(sizes[1], sizes[2], key)
 
 
 class Removing(GridCase):

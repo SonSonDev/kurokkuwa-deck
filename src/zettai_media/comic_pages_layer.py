@@ -22,12 +22,15 @@ from .thumbs import bucket_for
 from .viewing import PageLoader
 
 _AHEAD_ROWS = 2
+_SIZES = ("small", "medium", "large")
+MEDIUM_SCALE = 1.25         # the skins have no size between the wall's medium and large: medium is a little above its medium
 
 
 @dataclass
 class PageGridServices:
     """What the grid asks of the application."""
     settings: Callable[[str], object]
+    set_setting: Callable[[str, object], None]
     notify: Callable[[str], None]
     host: object                                        # push()
     goto: Callable[[int], None]                         # show this page (zero-based) in the reader
@@ -89,9 +92,21 @@ class PageGridLayer:
             self.selected = set(range(n)) - self.selected
         elif action == "pages.to_end":
             self.selected |= set(range(self.cursor, n))
+        elif action in ("pages.bigger", "pages.smaller"):
+            i = _SIZES.index(self._size_name()) + (1 if action == "pages.bigger" else -1)
+            self.sv.set_setting("comics.grid_size", _SIZES[min(max(i, 0), len(_SIZES) - 1)])
         elif action == "pages.remove":
             self._ask_removal()
         return None
+
+    def _size_name(self) -> str:
+        value = self.sv.settings("comics.grid_size")
+        return value if value in _SIZES else "medium"
+
+    def _tile_px(self, p: Painter) -> int:
+        units = p.skin.gallery_tile_u
+        u = {"small": units["medium"], "medium": round(units["medium"] * MEDIUM_SCALE), "large": units["large"]}[self._size_name()]
+        return p.m.px(u)
 
     def _leave(self) -> str:
         self._release()
@@ -148,7 +163,7 @@ class PageGridLayer:
         p.fill(p.rect, skin.palette.bg)
         bar_h = skin.viewer_bar_h(m)
         area = pygame.Rect(0, bar_h, p.rect.w, p.rect.h - 2 * bar_h)
-        tile = p.m.px(skin.gallery_tile_u["medium"])
+        tile = self._tile_px(p)
         self._columns = max(1, area.w // tile)
         side = area.w // self._columns
         self._rows = max(1, area.h // side)
@@ -202,12 +217,13 @@ class PageGridLayer:
         right = trn("{n} page", "{n} pages", len(self.pages)) + (("   ·   " + tr("{n} selected", n=len(self.selected))) if self.selected else "")
         skin.paint_viewer_bar(p, pygame.Rect(0, 0, p.rect.w, bar_h), self.book.path.stem, right)
         skin.paint_viewer_bar(p, pygame.Rect(0, p.rect.h - bar_h, p.rect.w, bar_h),
-                              tr("Enter reads · Space selects · Del removes · Esc closes"), "", top=False)
+                              tr("Enter reads · Space selects · Del removes · +/- size · Esc closes"), "", top=False)
 
 
-def open_page_grid(viewer, settings: Callable[[str], object], host, notify: Callable[[str], None]) -> None:
+def open_page_grid(viewer, settings: Callable[[str], object], set_setting: Callable[[str, object], None], host,
+                   notify: Callable[[str], None]) -> None:
     """The reader's “All the pages…” action: push the grid, and rebuild the reader when pages were removed."""
     def removed(result: edit.RemovalResult, page: int) -> None:
         viewer.book_changed(page)
 
-    host.push(PageGridLayer(viewer.book, viewer.current_page(), PageGridServices(settings, notify, host, viewer.go_to_page, removed)))
+    host.push(PageGridLayer(viewer.book, viewer.current_page(), PageGridServices(settings, set_setting, notify, host, viewer.go_to_page, removed)))

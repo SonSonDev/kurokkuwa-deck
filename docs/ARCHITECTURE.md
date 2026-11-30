@@ -10,7 +10,7 @@ src/
     keymap.py             chords, contexts, user overrides, conflicts, load/save
     keymap_editor.py      state machine of the shortcut editor
     appearance.py         skin, variant, UI scale: ONE file shared by all apps (~/.config/zettai/appearance.json)
-    settings_schema.py settings_defs.py settings_store.py   declared settings (groups, options, defaults), values in settings.json
+    settings_schema.py settings_defs.py settings_defs_comics.py settings_store.py   declared settings (groups, options, defaults), values in settings.json
     textfield.py          single-line editing state (selection, word moves)
     trackball.py          raw ball movement -> steps (dead zone, speed boost, axis lock…), pure
     paths.py jsonstore.py config folders; atomic JSON files

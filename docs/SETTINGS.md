@@ -8,7 +8,7 @@ instead of being guessed. Organisation and readability are enforced by tests.
 ## Where things are
 | What | Where |
 |---|---|
-| The declarations (groups, settings, options, defaults) | `src/zettai_core/settings_defs.py` |
+| The declarations (groups, settings, options, defaults) | `src/zettai_core/settings_defs.py` (the comic reader and comic editing: `settings_defs_comics.py`) |
 | The vocabulary and the validation of declarations | `src/zettai_core/settings_schema.py` |
 | The values (one JSON file, only non-defaults) | `src/zettai_core/settings_store.py`, file `~/.config/zettai/settings.json` |
 | The screen | `src/zettai_ui/settings_layer.py` |
