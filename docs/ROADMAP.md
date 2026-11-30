@@ -23,7 +23,7 @@ Status: **done**, **in progress**, **next**, **planned**. Updated at the end of 
 |---|---|
 | Toolkit | skins (Silkscreen, Phosphor, Swiss) with variants and JSON skins, contract tests, size classes, fonts, layers, item and home views, charts/stats (another session) |
 | Core | actions + remappable keymap (ball and wheel chords too), appearance, **settings registry and screen**, translation (English text as key, French catalogs prepared), trackball engine and reader |
-| Apps | explorer (browse list/grid, sort, history, hidden files, selection, help, menus, shortcut editor, settings), launcher (grid per skin, background apps, hidden apps, gamepad editor, quick-launch keys) |
+| Apps | explorer (browse list/grid, sort, history, hidden files, selection, help, menus, shortcut editor, settings), launcher (grid per skin, background apps, hidden apps, gamepad editor) |
 | Files | **file operations** (copy/move with conflicts asked, temp-name writes, verification, progress, cancel; rename, create, delete) and the **freedesktop trash** (trash, list, restore, purge, per-volume), 44 safety tests |
 | Dialogs | text field (selection, word moves), text input dialog, choice dialog, compact dialog frame |
 | Explorer operations | copy / cut / paste with progress and name-clash dialogs, rename, new folder/file, trash, delete for good, copy path, properties (M1) |

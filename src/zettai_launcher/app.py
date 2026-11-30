@@ -305,10 +305,6 @@ class LauncherApp:
             h.select_last()
         elif action == "home.launch":
             self.activate(h.current)
-        elif action.startswith("home.quick_"):
-            n = int(action.rsplit("_", 1)[1])
-            if h.select_index(n - 1) and not h.current.special:
-                self.activate(h.current)
         elif action == "home.recents":
             self.layers.append(recents_layer(self.running, self._resume))
         elif action == "home.hide":
@@ -453,7 +449,7 @@ class LauncherApp:
         names = {e.name for e in self.running.entries if e.visible}
         starting = {e.name for e in self.running.entries if e.starting}
         spin = (time.monotonic() * 300) % 360
-        views = [AppView(i, a.name, None if a.special else find_icon(a.icon), h.hotkey(i), a.special,
+        views = [AppView(i, a.name, None if a.special else find_icon(a.icon), a.special,
                          a.name in names, a.name in starting, spin, i == h.selected, h.moving and i == h.selected)
                  for i, a in enumerate(h.apps) if first <= i < first + vp.rows * vp.columns]
         keys = self.keymap.keys_for("app.help")

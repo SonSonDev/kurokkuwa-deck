@@ -80,7 +80,6 @@ class AppView:
     index: int
     name: str
     icon: object | None       # a Surface (any size, the skin scales it) or None
-    key: str                  # one-character hotkey label ("1".."9", "0") or ""
     special: str = ""         # "quit" or "hidden" for the launcher's own entries
     running: bool = False     # kept in the background
     starting: bool = False    # launched, window not shown yet

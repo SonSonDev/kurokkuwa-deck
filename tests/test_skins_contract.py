@@ -22,7 +22,7 @@ def row(i=0, name="photo.jpg", **kw):
 
 
 def app(name="Notes", **kw):
-    return AppView(0, name, kw.pop("icon", None), "1", **kw)
+    return AppView(0, name, kw.pop("icon", None), **kw)
 
 
 def changed(a, b) -> int:

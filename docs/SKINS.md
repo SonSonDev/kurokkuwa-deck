@@ -31,7 +31,7 @@ Stored in `~/.config/zettai/appearance.json` (`{"skin": "swiss", "variant": "dar
 ## Home screen hooks (the launcher)
 `home_layout(m)` (cells of the grid: a matrix in Silkscreen, a two-column menu in Phosphor, a clock panel beside big type in Swiss),
 `paint_home_header` (given the whole screen above the footer, so a skin can draw side panels), `paint_app` (an `AppView`: number or
-hotkey, icon or monogram, running mark, loading spinner, focus, moving) `paint_progress` (the loading screen) and `paint_load_line` (a thin line for work in progress: filled to a fraction, or a sweeping dash when the total is unknown; the base class paints it from the palette, a skin may override it). Type roles
+icon or monogram, running mark, loading spinner, focus, moving) `paint_progress` (the loading screen) and `paint_load_line` (a thin line for work in progress: filled to a fraction, or a sweeping dash when the total is unknown; the base class paints it from the palette, a skin may override it). Type roles
 `clock` and `heading` exist for them. The contract tests check layout fit, visible focus/running/moving/loading, no overflow.
 
 ## Add a new component

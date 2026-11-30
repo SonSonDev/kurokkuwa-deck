@@ -144,8 +144,6 @@ class Phosphor(Skin):
         if bg:
             p.fill(rect, bg)
         cy, pad = rect.centery, m.px(8)
-        key = f"[{v.key}]" if v.key else "   "
-        k = p.text(key, "body", fg, (rect.x + pad, cy), anchor="midleft", bold=True)
         right = rect.right - pad
         if v.starting:
             right = p.text("|/-\\"[int(v.spin / 90) % 4], "body", fg, (right, cy), anchor="midright", bold=True).left - pad
@@ -153,6 +151,6 @@ class Phosphor(Skin):
             s = m.px(6)
             p.fill(pygame.Rect(right - s, cy - s // 2, s, s), fg)
             right -= s + pad
-        p.text(v.name, "body", fg, (k.right + pad, cy), anchor="midleft", bold=v.focused or v.moving, max_w=right - k.right - pad, mode="middle")
+        p.text(v.name, "body", fg, (rect.x + pad, cy), anchor="midleft", bold=v.focused or v.moving, max_w=right - rect.x - 2 * pad, mode="middle")
         if v.moving:
             p.border(rect, fg if v.focused else pal.accent, 1.1)

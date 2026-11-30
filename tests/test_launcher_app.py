@@ -66,12 +66,6 @@ class LauncherAppTests(unittest.TestCase):
         self.assertEqual(len(self.app.running.entries), 1)
         self.assertEqual(self.win.calls[-1], ("focus", "app_id:alpha-app"))
 
-    def test_quick_launch_keys(self):
-        self.press("3")
-        self.assertEqual((self.app.home.selected, self.app.running.entries[0].name), (2, "Delta"))
-        self.press("0")   # app 10 does not exist: nothing happens
-        self.assertEqual(len(self.app.running.entries), 1)
-
     def test_quit_entry_and_ctrl_q(self):
         self.press("end", "enter")
         self.assertFalse(self.app.running_flag)

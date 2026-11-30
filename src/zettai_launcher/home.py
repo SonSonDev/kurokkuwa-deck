@@ -32,10 +32,6 @@ class HomeState:
     def real_apps(self) -> list[AppEntry]:
         return [a for a in self.apps if not a.special]
 
-    def hotkey(self, index: int) -> str:
-        """Label of the quick-launch key of the app at `index` ("1".."9", "0"), or ""."""
-        return str((index + 1) % 10) if index < 10 and not self.apps[index].special else ""
-
     # --- moving the selection
     def move_selection(self, dx: int, dy: int, cols: int) -> None:
         self.selected = min(max(self.selected + dx + dy * cols, 0), len(self.apps) - 1)
@@ -52,12 +48,6 @@ class HomeState:
 
     def select_last(self) -> None:
         self.selected = len(self.apps) - 1
-
-    def select_index(self, i: int) -> bool:
-        if 0 <= i < len(self.apps):
-            self.selected = i
-            return True
-        return False
 
     # --- hiding
     def hide_current(self) -> str | None:

@@ -23,7 +23,6 @@ LAUNCHER_ACTIONS: tuple[Action, ...] = (
     _a("home.settings", "Settings", "home", "s"),
     _a("home.theme_prev", "Previous colours", "home", "alt+left"),
     _a("home.theme_next", "Next colours", "home", "alt+right"),
-    *(_a(f"home.quick_{i}", f"Open app {i}", "home", str(i % 10)) for i in range(1, 11)),
     _a("recents.resume", "Resume", "recents", "enter"),
     _a("recents.close", "Close the app", "recents", "tab"),
     _a("recents.back", "Back", "recents", "r", "ctrl+c"),
