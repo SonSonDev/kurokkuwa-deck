@@ -1,5 +1,10 @@
 # Decisions (newest first)
 
+## 2026-12-01 — The Actions menu lists only what has an effect now
+- Owner: « je trouve ça étrange que quand on appuie sur le bouton menu, il y a toutes les actions qui s'affichent même celles qui n'ont pas d'effet immédiatement ».
+- Choice: `availability.available(state, action)` (pure) says which shelf actions mean something in the current view and focus (Reorder only inside a whole collection, tag management only in the Tags view on a suitable row, filters and cover size not on a list, tagging and marking only with a comic under the focus or a selection…). The Actions menu is built from those; a section with nothing left disappears. The shortcuts help still lists every action, and a key for an action that does not apply says what to do (« Open the Tags or Collections view first »). `tests/test_availability.py` fails when a new shelf action has no rule, so none is forgotten.
+- Back out: build the menu from all the shelf actions again (one line in `app.py`).
+
 ## 2026-12-01 — Collections with a manual order (L4)
 - Choice: tables `collections` and `collection_items(position)` in the explorer's `library.db` (the owner's data: a rescan never touches them; `Library.moved`/`forget` follow the files; the JSON export carries them), pure helpers in `zettai_media.collections`. In Comics: a Collections view (list, then the grid of one collection in its own order), add with `A`, reorder with a carry mode (R, arrows, A drops, B cancels: only the order in memory changes until the drop, one write), `manage.rename` / `manage.delete` (F2 / Delete) now serve tags and collections according to the view (inside a collection Delete takes comics out, which needs no confirmation as it is undone by adding them back).
 - Reordering is refused under a filter (a partial list cannot define the order of the whole), and the order of comics the gate hides is kept behind the shown ones, so a later vault loses no place.

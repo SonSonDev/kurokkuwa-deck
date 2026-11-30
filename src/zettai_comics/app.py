@@ -39,6 +39,7 @@ from zettai_ui.trackball_input import TrackballInput, trackball_test_layer
 from zettai_ui.views import FooterView
 
 from .actions import ACTIONS, CONTEXTS, MENU_GROUPS
+from .availability import available
 from .catalogue import Catalogue, Gate
 from .collection_actions import CollectionActions
 from .jobs import LibraryJobs
@@ -195,7 +196,8 @@ class App(CollectionActions, TagActions, ShelfActions, AppShell):
         if isinstance(self.layers.top, MenuLayer):
             self.layers.pop()
             return
-        sections = [(tr_var(title), ids) for _, title, ids in place_in_groups(MENU_GROUPS, [a.id for a in ACTIONS if a.context == "shelf"])]
+        now = [a.id for a in ACTIONS if a.context == "shelf" and available(self.state, a.id, self.catalogue.has_tags)]
+        sections = [(tr_var(title), ids) for _, title, ids in place_in_groups(MENU_GROUPS, now)]      # only what means something now
         extras = [MenuItem(tr("Settings…"), run=lambda: self.run_action("app.settings")),
                   MenuItem(tr("Appearance…"), run=lambda: self.run_action("app.look")),
                   MenuItem(tr("Customize shortcuts…"), run=lambda: self.run_action("app.keymap"))]

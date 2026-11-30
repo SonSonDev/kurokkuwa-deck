@@ -1040,6 +1040,60 @@ class ShelfTests(AppCase):
         self.press(app, "enter")
         self.assertEqual(app.catalogue.collection_rows()[0].count, 1)
 
+    def close_all(self, app):
+        for _ in range(6):
+            if not app.layers:
+                return
+            self.press(app, "escape")
+        self.fail("a layer would not close")
+
+    def menu_sections(self, app):
+        """The sections of the Actions menu now (opened and closed again)."""
+        self.press(app, "tab")
+        menu = app.layers.top
+        sections = [i.label for i in menu.items]
+        self.close_all(app)
+        return sections
+
+    def menu_entries(self, app, section):
+        self.press(app, "tab")
+        menu = app.layers.top
+        i = [m.label for m in menu.items].index(section)
+        menu.items[i].run()
+        entries = [m.label for m in app.layers.top.items]
+        self.close_all(app)
+        return entries
+
+    def test_the_actions_menu_offers_only_what_has_an_effect_now(self):
+        app = self.make()
+        self.settle(app)
+        library = self.menu_sections(app)
+        self.assertEqual(library[:4], ["Read", "Organise", "View", "Library"])
+        self.assertNotIn("Tags and collections", library)                      # nothing to manage in the library view
+        self.assertNotIn("Reorder the collection…", self.menu_entries(app, "Organise"))
+        self.tagged_library(app)                                               # (tags exist; the library view still has comics)
+        self.go(app, "tags")
+        self.assertIn("Tags and collections", self.menu_sections(app))
+        self.assertNotIn("Organise", self.menu_sections(app))                  # no comic is under the focus in a list
+        self.assertEqual(self.menu_entries(app, "Tags and collections")[:2], ["Rename…", "Delete or take out…"])
+        self.assertNotIn("Next filter", self.menu_entries(app, "View"))        # a filter means nothing on a list of tags
+
+    def test_the_menu_of_a_collection_offers_to_reorder_it_and_the_help_still_lists_everything(self):
+        app = self.make()
+        self.settle(app)
+        self.make_collection(app, "A")
+        self.go(app, "library")
+        self.press(app, "ctrl+a")
+        self.collect(app, "A")
+        self.go(app, "collections")
+        app.state.clist.cursor = 0
+        self.press(app, "enter")
+        self.assertIn("Reorder the collection…", self.menu_entries(app, "Organise"))
+        self.press(app, "f1")
+        self.assertEqual(type(app.layers.top).__name__, "HelpLayer")           # the shortcuts help is not filtered
+        self.close_all(app)
+        self.assertIn("Rename…", [a.title for a in app.keymap.actions.values()])
+
     def test_an_empty_library_says_where_to_start(self):
         for f in (self.r / "home" / "Comics").iterdir():
             f.unlink()
