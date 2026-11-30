@@ -142,7 +142,7 @@ separate, later decision with its own packages and risks; the design below keeps
 |---|---|---|
 | L0 | Move `library.py` to `zettai_media` (explorer unchanged) — done | none |
 | L1 — done | `zettai_comics` skeleton, `Catalogue` + `Gate` seam, shelf of covers from the index, scanner and enrichment running, reader opened from the shelf | a shelf you can read from |
-| L2 | Home: Continue reading row, rail, filters, sort menu, series page, comic sheet, `comics PATH`, launcher entry, pick mode for folders | the library screen |
+| L2 | Home: Continue reading row, rail, filters, sort menu, series page, comic sheet, `comics PATH`, launcher entry, pick mode for folders | the library screen. **Done so far**: `comics` command and launcher entry, `comics FILE`, filters, folders by pick mode, purge of old copies at start. **Left**: rail, sort menu, series page, comic sheet |
 | L3 | Tags and favourites (dialogs with namespace completion, two-level tag view, tag management, multi-select tagging), overrides (series, number, title) | tag and correct |
 | L4 | Collections and manual order (grab and move), views remembered | organise and order |
 | L5 | Page removal wired into the sheet and the reader (R5), purge of old copies at start | clean up books |

@@ -265,6 +265,38 @@ class ShelfTests(AppCase):
         self.press(app, "tab")
         self.assertIsInstance(app.layers.top, MenuLayer)
 
+    def test_a_comic_given_on_the_command_line_opens_at_once_and_closing_it_ends_the_app(self):
+        outside = self.r / "elsewhere.cbz"
+        with zipfile.ZipFile(outside, "w") as z:
+            z.writestr("p1.png", png())
+        app = self.make(scan=False)
+        app.open_path(str(outside))
+        reader = app.layers.top
+        self.addCleanup(reader.loader.stop)
+        self.assertEqual(reader.book.path.name, "elsewhere.cbz")
+        self.press(app, "escape")
+        app.tick()
+        self.assertFalse(app.running)
+
+    def test_something_that_is_not_a_comic_is_refused(self):
+        app = self.make(scan=False)
+        app.open_path(str(self.r / "nothing.cbz"))
+        (self.r / "note.txt").write_text("x")
+        app.open_path(str(self.r / "note.txt"))
+        self.assertFalse(app.layers)
+        self.assertTrue(app.running)
+
+    def test_old_copies_are_purged_at_start_according_to_the_setting(self):
+        from zettai_media import comic_edit
+        folder = comic_edit.backup_folder(self.r / "data")
+        folder.mkdir(parents=True)
+        old, new = folder / "old.cbz", folder / "new.cbz"
+        old.write_bytes(b"x")
+        new.write_bytes(b"x")
+        os.utime(old, (time.time() - 90 * 86400,) * 2)
+        self.make(scan=False)
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["new.cbz"])
+
     def test_an_empty_library_says_where_to_start(self):
         for f in (self.r / "home" / "Comics").iterdir():
             f.unlink()

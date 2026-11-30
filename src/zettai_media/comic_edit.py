@@ -147,8 +147,8 @@ def _with_page_count(xml: bytes, count: int) -> bytes:
 KEEP_DAYS = {"week": 7, "month": 30, "quarter": 90, "never": None}      # the values of the `comics.backup_keep` setting
 
 
-def backup_folder() -> Path:
-    return shared_data_dir() / "comic-backups"
+def backup_folder(data_dir: Path | None = None) -> Path:
+    return (Path(data_dir) if data_dir else shared_data_dir()) / "comic-backups"
 
 
 def purge_backups(folder: Path, keep: str, now: float | None = None) -> int:

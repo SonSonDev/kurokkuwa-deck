@@ -15,11 +15,13 @@ from zettai_core.i18n import N_, tr, tr_var, trn, use_language
 from zettai_core.keymap import Keymap, format_chord, load_keymap
 from zettai_core.paths import app_config_dir, shared_cache_dir, shared_config_dir
 from zettai_core.settings_store import SettingsStore
+from zettai_media import comic_edit
 from zettai_media.comic_pages_layer import open_page_grid
 from zettai_media.comic_viewer import ComicViewerLayer
 from zettai_media.comics import CbzSource, ReadingProgress
 from zettai_media.covers import CoverCache
 from zettai_media.enrich import Enricher
+from zettai_media.filekinds import kind_of
 from zettai_media.folders import LibraryFolders
 from zettai_media.folders_layer import folders_layer
 from zettai_media.pick import PickRequest
@@ -85,9 +87,11 @@ class App(AppShell):
         self._busy = False
         for problem in (*self.appearance.problems, *self.keymap.problems, *self.settings_store.problems, *skins.CUSTOM_PROBLEMS):
             self.toast(problem)
+        self._data_dir = data_dir
         self._apply_appearance()
         self.refresh()
         self.rescan()
+        self._purge_old_copies()
 
     # --- plumbing
     def _on_setting(self, key: str) -> None:
@@ -141,11 +145,24 @@ class App(AppShell):
         if not running:
             self._busy = False
 
+    def _purge_old_copies(self) -> None:
+        """The copies kept before pages were removed age out, as the setting says."""
+        comic_edit.purge_backups(comic_edit.backup_folder(self._data_dir), self.settings_store.get("comics_library.backup_keep"))
+
     # --- reading
+    def open_path(self, path: str) -> None:
+        """`comics FILE`: read this comic at once, wherever it is; closing the reader ends the app (the shelf stays for `comics`)."""
+        if not os.path.isfile(path) or kind_of(os.path.basename(path)) != "comic":
+            self.toast(tr("This is not a comic"))
+            return
+        self.open_comic(path)
+        if self.layers:
+            self.layers[-1].after_close = lambda: setattr(self, "running", False)
+
     def open_comic(self, path: str) -> None:
         """The one way a comic is opened: the gate is asked first."""
         if not self.catalogue.can_open(path):
-            self.toast(tr("This comic is not in the library"))
+            self.toast(tr("This comic is not available"))
             return
         book = CbzSource(Path(path))
         if not book.count:
@@ -153,7 +170,8 @@ class App(AppShell):
             return
         book.default_mode = self.settings_store.get("comics.zoom")
         reader = ComicViewerLayer(book, self.settings_store.get, ReadingProgress(self.store), self.settings_store.set,
-                                  lambda viewer: open_page_grid(viewer, self.settings_store.get, self.settings_store.set, self, self.toast))
+                                  lambda viewer: open_page_grid(viewer, self.settings_store.get, self.settings_store.set, self, self.toast,
+                                                                self._data_dir))
         reader.after_close = self._reader_closed
         self.push(reader)
 

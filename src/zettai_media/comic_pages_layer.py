@@ -35,6 +35,7 @@ class PageGridServices:
     host: object                                        # push()
     goto: Callable[[int], None]                         # show this page (zero-based) in the reader
     removed: Callable[[edit.RemovalResult, int], None]  # the file changed; the page to read on from
+    data_dir: Path | None = None                        # where the shared data lives (the copies go in `comic-backups` there)
 
 
 class PageGridLayer:
@@ -141,7 +142,7 @@ class PageGridLayer:
 
     def _remove(self, targets: list[int], keep_copy: bool) -> None:
         names = [self.pages[i] for i in targets]
-        folder = edit.backup_folder() if keep_copy else None
+        folder = edit.backup_folder(self.sv.data_dir) if keep_copy else None
         path, old, here = Path(self.book.path), list(self.pages), self.reading
         self._busy = True
         self._worker.submit(lambda: edit.remove_pages(path, names, folder), lambda res, exc: self._done(res, exc, old, here))
@@ -221,9 +222,9 @@ class PageGridLayer:
 
 
 def open_page_grid(viewer, settings: Callable[[str], object], set_setting: Callable[[str, object], None], host,
-                   notify: Callable[[str], None]) -> None:
+                   notify: Callable[[str], None], data_dir: Path | None = None) -> None:
     """The reader's “All the pages…” action: push the grid, and rebuild the reader when pages were removed."""
     def removed(result: edit.RemovalResult, page: int) -> None:
         viewer.book_changed(page)
 
-    host.push(PageGridLayer(viewer.book, viewer.current_page(), PageGridServices(settings, set_setting, notify, host, viewer.go_to_page, removed)))
+    host.push(PageGridLayer(viewer.book, viewer.current_page(), PageGridServices(settings, set_setting, notify, host, viewer.go_to_page, removed, data_dir)))

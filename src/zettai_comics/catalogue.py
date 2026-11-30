@@ -80,7 +80,7 @@ class Catalogue:
 
     def can_open(self, path: str) -> bool:
         """The one question asked before any comic is opened, from the shelf, the command line or the explorer."""
-        return self.gate.visible(path) and self.index.item(path) is not None
+        return self.gate.visible(path)
 
     # --- changing it
     def mark(self, path: str, finished: bool) -> None:
