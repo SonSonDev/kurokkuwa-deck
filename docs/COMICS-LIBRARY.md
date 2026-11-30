@@ -1,6 +1,6 @@
 # Comics — a library, not a file viewer (proposal, to review before any code)
 
-Status: **approved** (the owner's answers: as recommended). L0 and L1 done (2026-11-30). Replaces the "C1 shelf" paragraph of `MEDIA-APPS.md` section 6
+Status: **approved** (the owner's answers: as recommended). **L0 to L6 done** (2026-11-30 and 12-01), with the revisions of section 0; left: the vault, when asked, and what the owner finds on the device. Replaces the "C1 shelf" paragraph of `MEDIA-APPS.md` section 6
 and builds on its sections 3 to 5 (shared index, scanner, pick mode). Page removal (`COMICS-PAGE-REMOVAL.md`) plugs into it.
 
 ## 0. Revisions after the first tries (2026-11-30) — they win over the text below
@@ -169,7 +169,7 @@ separate, later decision with its own packages and risks; the design below keeps
 | L3 — step 1 (two-level tags, colours table, merge: `tagging.py`) and step 2 (tags `T`, favourites `Ctrl+D` with a drawn star, selection `S`/`Ctrl+A`, tag filter `G`, Favourites view, tags on the sheet) done; **left**: the two-level Tags view, tag management and colours on screen, overrides | Tags and favourites (dialogs with namespace completion, two-level tag view, tag management, multi-select tagging), overrides (series, number, title) | tag and correct |
 | L4 | Collections and manual order (grab and move), views remembered | organise and order |
 | L5 | Page removal wired into the sheet and the reader (R5), purge of old copies at start | clean up books |
-| L6 | Polish: French, four sizes for every skin, settings, device validation notes | |
+| L6 — done | Polish: French, four sizes for every skin (`tools/shots_comics.py`: 3 skins, 4 sizes, 9 screens; draw tests at the four sizes), settings, device validation notes (`~/docs/ESSAIS-APPAREIL.md`, section 7) | |
 | later | Vault (own proposal review, then `zettai_core.vault`, `VaultGate`, `locks` table, prompts) | |
 
 ## 10. Points to decide

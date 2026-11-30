@@ -112,5 +112,5 @@ class TagPicker:
         n = len(self.paths)
         title = tr("Tags") if n == 1 else trn("Tags · {n} comic", "Tags · {n} comics", n)
         self._layer = ActionListLayer(title, "dialog", self.rows, self.on_action,
-                                      lambda: tr("A checks or unchecks  ·  last row: a new tag  ·  B closes"))
+                                      lambda: tr("A checks or unchecks  ·  B closes"))
         return self._layer

@@ -216,7 +216,7 @@ class Drawing(GridCase):
     def test_it_draws_in_every_skin_and_size_and_scrolls_with_the_cursor(self):
         for key in skin_keys():
             for variant in skin_class(key).variants:
-                for w, h, ppi in ((1280, 720, 295), (800, 480, 160), (720, 1280, 295)):
+                for w, h, ppi in ((1280, 720, 295), (800, 480, 160), (720, 1280, 295), (1920, 1080, 96)):
                     with self.subTest(skin=key, variant=variant, size=(w, h)):
                         layer = self.make()
                         p = Painter(pygame.Surface((w, h)), make_skin(key, variant), make_metrics(w, h, ppi))
@@ -224,7 +224,8 @@ class Drawing(GridCase):
                         layer.selected = {1, 3}
                         layer.cursor = self.PAGES - 1
                         layer.draw(p)
-                        self.assertGreater(layer.top, 0)
+                        if ppi > 100:                                    # (at 96 ppi hundreds of small thumbnails fit at once)
+                            self.assertGreater(layer.top, 0)
                         layer.cursor = 0
                         layer.draw(p)
                         self.assertEqual(layer.top, 0)

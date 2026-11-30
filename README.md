@@ -8,6 +8,7 @@ Personal tool. The explorer is the companion of [zettai-explorer](https://github
 | `zettai_core` | pure logic shared by every app: actions, remappable keymap, appearance, translation, formatting |
 | `zettai_ui` | Pygame toolkit: **swappable skins** (Silkscreen, Phosphor, Swiss; add your own), fonts, layers, list/grid/home views |
 | `zettai_explorer` | file manager and gallery (`zettai`) |
+| `zettai_comics` | the comics library: a shelf of covers, tags with two levels, collections with a manual order, a reader (`comics`) |
 | `zettai_silentfill` | native client of the [Silent Fill](https://github.com/SonSonDev) drive (`silentfill`) |
 | `zettai_launcher` | home screen of the labwc session (`launcher`) |
 

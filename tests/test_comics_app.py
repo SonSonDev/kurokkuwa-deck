@@ -547,7 +547,7 @@ class ShelfTests(AppCase):
             sheet._worker.poll()
         for key in skin_keys():
             for variant in skin_class(key).variants:
-                for w, h, ppi in ((1280, 720, 295), (800, 480, 160), (720, 1280, 295)):
+                for w, h, ppi in ((1280, 720, 295), (800, 480, 160), (720, 1280, 295), (1920, 1080, 96)):
                     with self.subTest(skin=key, variant=variant, size=(w, h)):
                         app.screen = pygame.Surface((w, h))
                         app.appearance.skin, app.appearance.variant, app.ppi = key, variant, ppi
@@ -1117,7 +1117,7 @@ class DrawingTests(AppCase):
         app.refresh()
         for key in skin_keys():
             for variant in skin_class(key).variants:
-                for w, h, ppi in ((1280, 720, 295), (800, 480, 160), (720, 1280, 295)):
+                for w, h, ppi in ((1280, 720, 295), (800, 480, 160), (720, 1280, 295), (1920, 1080, 96)):
                     with self.subTest(skin=key, variant=variant, size=(w, h)):
                         app.screen = pygame.Surface((w, h))
                         app.appearance.skin, app.appearance.variant, app.ppi = key, variant, ppi
@@ -1127,7 +1127,8 @@ class DrawingTests(AppCase):
                         app.press = None
                         app.state.cursor = len(app.state.entries) - 1
                         app.draw()
-                        self.assertGreater(app.state.scroll, 0)
+                        if ppi > 100:                                    # (at 96 ppi hundreds of small covers fit: nothing to scroll)
+                            self.assertGreater(app.state.scroll, 0)
                         app.state.zone, app.state.cursor = "continue", 0
                         app.draw()
                         self.assertEqual(app.state.scroll, 0)
