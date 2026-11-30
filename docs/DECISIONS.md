@@ -1,5 +1,10 @@
 # Decisions (newest first)
 
+## 2026-11-30 — No installation of the toolbox: one variable, `ZETTAI_SRC`
+- Question: should deck be installed (`pip install -e`, or a `.pth` file) so that eh and blackbox-view find it without `PYTHONPATH`?
+- Choice: no. Every launcher script (`zettai`, `launcher`, `silentfill`, `gallery`, `cbz`, `eh`, `blackbox-view`) already resolves the toolbox through `ZETTAI_SRC` (default `~/repos/zettai-deck/src`), which also lets a test run use another checkout. An install would add state outside git that `restore.sh` must recreate, and a second way to find the same thing. The real weak point was the error when the toolbox is missing: eh now prints a clear message like blackbox-view.
+- Back out: nothing to undo.
+
 ## 2026-11-30 — One Worker and one atomic writer
 - Problem (audit): `Worker` existed twice (Silent Fill, EH) and the « temporary file, then rename » dance was written nine times, each slightly different (permissions, cleanup after a failure, fsync).
 - Choice: `zettai_core.worker.Worker(name)` and `zettai_core.atomic.write_atomic(path, data, private=, fsync=)`. The temporary file never survives a failure (the old `write_json` left `.tmp` behind), permissions of the replaced file are kept, secrets are `0o600`. EH's pure layers may not import the toolkit, so they share one local copy (`zettai_eh/store/atomic.py`) until the toolkit has its own repository.
