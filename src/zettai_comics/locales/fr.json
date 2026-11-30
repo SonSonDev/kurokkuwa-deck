@@ -18,17 +18,27 @@
  "Marked as read": "Marquée comme lue",
  "Marked as unread": "Marquée comme non lue",
  "Next filter": "Filtre suivant",
+ "Next view": "Vue suivante",
  "No comics yet": "Aucune BD pour l'instant",
  "Nothing here": "Rien ici",
+ "Order of the shelf": "Ordre de l'étagère",
  "Previous filter": "Filtre précédent",
  "Read": "Lire",
  "Reading": "En cours",
+ "Recent": "Récentes",
+ "Recently added": "Ajoutées récemment",
+ "Recently read": "Lues récemment",
+ "Series": "Séries",
+ "Series, then number": "Série, puis numéro",
  "Settings…": "Réglages…",
  "Shelf": "Étagère",
  "Smaller covers": "Couvertures plus petites",
+ "Sort by…": "Trier par…",
+ "The Library view is ordered by…": "La vue Bibliothèque est triée par…",
  "This comic cannot be read": "Cette BD ne peut pas être lue",
  "This comic is not available": "Cette BD n'est pas disponible",
  "This is not a comic": "Ce n'est pas une BD",
+ "Title": "Titre",
  "Unread": "Non lues",
  "View": "Affichage",
  "looking for comics…": "recherche des BD…",
@@ -36,5 +46,9 @@
  "{n} comic": {
   "one": "{n} BD",
   "other": "{n} BD"
+ },
+ "{n} issue": {
+  "one": "{n} tome",
+  "other": "{n} tomes"
  }
 }

@@ -1,5 +1,5 @@
-"""The shelf screen: where each band goes (a "continue reading" row, then the grid of the whole shelf) and how it is drawn
-through the skin's hooks. `bands()` is pure geometry and is tested without a display."""
+"""The shelf screen: where each band goes (a "continue reading" row, then the grid of the shelf), the rail of views on wide
+screens, and how they are drawn through the skin's hooks. `bands()` is pure geometry and is tested without a display."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -7,13 +7,15 @@ from dataclasses import dataclass
 
 import pygame
 
-from zettai_core.i18n import tr
+from zettai_core.i18n import N_, tr, tr_var
 from zettai_ui.painter import Painter
 
-from .catalogue import Entry, number_text
-from .state import ShelfState
+from .state import VIEWS, ShelfState
 
 AHEAD_ROWS = 2                                   # rows each way whose covers are prepared before they scroll into view
+RAIL_MIN_UNITS = 640                             # the rail of views needs a wide window (the uConsole in landscape is about 690 units)
+RAIL_UNITS = 74
+VIEW_NAMES = {"library": N_("Library"), "series": N_("Series"), "recent": N_("Recent")}
 
 
 @dataclass(frozen=True)
@@ -30,8 +32,8 @@ def shelf_columns(width: int, cell_w: int) -> int:
     return max(1, width // max(1, cell_w))
 
 
-def bands(width: int, cell: tuple[int, int], header_h: int, n_continue: int, n_grid: int) -> list[Band]:
-    """The bands from the top: [header + continue row] when there is one, then [header + rows of the grid]."""
+def bands(width: int, cell: tuple[int, int], header_h: int, n_continue: int, n_grid: int, grid_title: str = "") -> list[Band]:
+    """The bands from the top: [header + continue row + heading of the grid] when there is a continue row, then the grid rows."""
     cols = shelf_columns(width, cell[0])
     out, y = [], 0
     if n_continue:
@@ -39,7 +41,7 @@ def bands(width: int, cell: tuple[int, int], header_h: int, n_continue: int, n_g
         y += header_h
         out.append(Band("row", y, cell[1], 0, min(n_continue, cols)))
         y += cell[1]
-        out.append(Band("header", y, header_h, count=n_grid, title=tr("Library")))
+        out.append(Band("header", y, header_h, count=n_grid, title=grid_title or tr("Library")))
         y += header_h
     for first in range(0, n_grid, cols):
         out.append(Band("grid", y, cell[1], first, min(cols, n_grid - first)))
@@ -47,41 +49,39 @@ def bands(width: int, cell: tuple[int, int], header_h: int, n_continue: int, n_g
     return out
 
 
-def heading(e: Entry) -> str:
-    """The first line under a cover: its series, else its own title (the shelf is sorted by series, so it reads as a run)."""
-    return e.series or e.title
+def rail_width(m) -> int:
+    return m.px(RAIL_UNITS) if m.width_u >= RAIL_MIN_UNITS else 0
 
 
-def caption(e: Entry) -> str:
-    """The second line: its number and how far the reader got; the title when the series has no number for it."""
-    bits = []
-    if e.number is not None:
-        bits.append("#" + number_text(e.number))
-    elif e.series and e.title != e.series:
-        bits.append(e.title)
-    if e.status == "reading":
-        bits.append(f"{round(e.fraction * 100)}%")
-    return " ".join(bits)
-
-
-def _focus_band(items: list[Band], state: ShelfState, cols: int) -> Band | None:
+def _focus_band(items: list[Band], state: ShelfState) -> Band | None:
     if state.zone == "continue":
         return next((b for b in items if b.kind == "row"), None)
+    if state.zone == "rail":
+        return None
     return next((b for b in items if b.kind == "grid" and b.first <= state.cursor < b.first + b.count), None)
 
 
 def draw_shelf(p: Painter, area: pygame.Rect, state: ShelfState, size: str,
                cover_of: Callable[[str], "pygame.Surface | None"]) -> list[str]:
-    """Paint the shelf in `area`; returns the paths whose covers are wanted, those on screen first."""
+    """Paint the shelf (and the rail) in `area`; returns the paths whose covers are wanted, those on screen first."""
     skin, m = p.skin, p.m
+    rail_w = rail_width(m)
+    state.rail = bool(rail_w)
+    if rail_w:
+        rail = pygame.Rect(area.right - rail_w, area.y, rail_w, area.h)
+        skin.paint_gallery_rail(p, rail, [tr_var(VIEW_NAMES[v]) for v in VIEWS], VIEWS.index(state.view))
+        if state.zone == "rail":
+            p.border(rail.inflate(-m.px(4), -m.px(4)), skin.palette.accent, 2)
+        area = pygame.Rect(area.x, area.y, area.w - rail_w, area.h)
     cell = skin.shelf_cell(m, size)
     head_h = skin.gallery_header_h(m)
     cols = shelf_columns(area.w, cell[0])
     state.columns = cols
     cell_w = area.w // cols
-    all_bands = bands(area.w, cell, head_h, len(state.continuing) if state.row_visible else 0, len(state.entries))
+    grid_title = tr_var(VIEW_NAMES[state.view]) if not state.series else state.series
+    all_bands = bands(area.w, cell, head_h, len(state.continuing) if state.row_visible else 0, len(state.entries), grid_title)
     total = all_bands[-1].y + all_bands[-1].h if all_bands else 0
-    focus = _focus_band(all_bands, state, cols)
+    focus = _focus_band(all_bands, state)
     if focus is not None:
         top, bottom = focus.y, focus.y + focus.h
         if focus.kind == "row" or (state.row_visible and focus.first == 0):
@@ -111,8 +111,8 @@ def draw_shelf(p: Painter, area: pygame.Rect, state: ShelfState, size: str,
             if not on_screen:
                 continue
             focused = state.zone == ("continue" if b.kind == "row" else "grid") and idx == state.cursor
-            skin.paint_shelf_tile(p, pygame.Rect(area.x + c * cell_w, y, cell_w, b.h), cover_of(e.path), title=heading(e),
-                                  subtitle=caption(e), progress=e.fraction, status=e.status, focused=focused, selected=False)
+            skin.paint_shelf_tile(p, pygame.Rect(area.x + c * cell_w, y, cell_w, b.h), cover_of(e.path), title=e.heading,
+                                  subtitle=e.caption, progress=e.fraction, status=e.status, focused=focused, selected=False)
     p.surface.set_clip(clip)
     if total > area.h:
         row_h = max(1, cell[1])

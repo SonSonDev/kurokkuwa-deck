@@ -34,6 +34,7 @@ from zettai_ui.actionmenu import actions_menu, place_in_groups
 from zettai_ui.display import detect_ppi
 from zettai_ui.framerate import frame_rate
 from zettai_ui.input import held_modifiers
+from zettai_ui.dialogs import choice_layer
 from zettai_ui.layers import MenuItem, MenuLayer
 from zettai_ui.layerstack import LayerStack
 from zettai_ui.painter import Painter
@@ -42,13 +43,14 @@ from zettai_ui.trackball_input import TrackballInput, trackball_test_layer
 from zettai_ui.views import FooterView, HeaderView
 
 from .actions import ACTIONS, CONTEXTS, MENU_GROUPS
-from .catalogue import Catalogue, Gate
-from .screen import draw_shelf
+from .catalogue import SORTS, Catalogue, Gate, SeriesEntry
+from .screen import VIEW_NAMES, draw_shelf
 from .state import ShelfState
 
 APP_NAME = "zettai-comics"
 SIZES = ("small", "medium", "large")
 REFRESH_SECONDS = 0.7             # while the scan and the page counts are still coming in
+SORT_NAMES = {"series": N_("Series, then number"), "title": N_("Title"), "added": N_("Recently added"), "read": N_("Recently read")}
 FILTER_NAMES = {"all": N_("All"), "unread": N_("Unread"), "reading": N_("Reading"), "finished": N_("Finished")}
 
 
@@ -114,7 +116,16 @@ class App(AppShell):
     # --- the library
     def refresh(self) -> None:
         """Read the shelf again from the catalogue (the focus stays on the same comic)."""
-        self.state.set_data(self.catalogue.entries(self.state.filter), self.catalogue.continuing())
+        s, cat = self.state, self.catalogue
+        if s.series:
+            entries = cat.issues(s.series, s.filter)
+        elif s.view == "series":
+            entries = cat.series(s.filter)
+        elif s.view == "recent":
+            entries = cat.recent(s.filter)
+        else:
+            entries = cat.entries(s.filter, self._sort())
+        s.set_data(entries, cat.continuing() if s.view == "library" and not s.series else [])
         self._last_refresh = time.monotonic()
         self.dirty = True
 
@@ -187,13 +198,19 @@ class App(AppShell):
         if self.layers:
             self.layers.dispatch(action)
             return
-        if action.startswith("nav."):
-            if action == "nav.cancel":
-                return
-            self.state.move(action, self._page_rows())
+        if action == "nav.cancel":
+            self._back()
+        elif action.startswith("nav."):
+            if self.state.move(action, self._page_rows()):
+                self.refresh()
         elif action == "shelf.open":
-            if self.state.current is not None:
-                self.open_comic(self.state.current.path)
+            self._open_current()
+        elif action == "shelf.view_next":
+            self.state.step_view(1)
+            self.refresh()
+            self.toast(tr_var(VIEW_NAMES[self.state.view]))
+        elif action == "shelf.sort":
+            self._ask_sort()
         elif action == "shelf.mark":
             self._mark()
         elif action in ("shelf.filter_next", "shelf.filter_prev"):
@@ -209,6 +226,44 @@ class App(AppShell):
             self.rescan()
             self.toast(tr("Looking for new comics…"))
 
+    def _sort(self) -> str:
+        value = self.settings_store.get("comics_library.sort")
+        return value if value in SORTS else "series"
+
+    def _ask_sort(self) -> None:
+        names = [tr_var(SORT_NAMES[s]) for s in SORTS]
+
+        def chosen(i: int) -> None:
+            self.settings_store.set("comics_library.sort", SORTS[i])
+            self.state.show_view("library")
+            self.refresh()
+
+        self.push(choice_layer(tr("Order of the shelf"), [tr("The Library view is ordered by…")], names, chosen,
+                               cancel_index=None, default=SORTS.index(self._sort())))
+
+    def _open_current(self) -> None:
+        s = self.state
+        if s.zone == "rail":
+            s.move("nav.right")
+            return
+        e = s.current
+        if isinstance(e, SeriesEntry):
+            s.open_series(e.name)
+            self.refresh()
+        elif e is not None:
+            self.open_comic(e.path)
+
+    def _back(self) -> None:
+        """Esc on the shelf: out of a series page; nothing else (the shelf is the home of the app)."""
+        if not self.state.series:
+            return
+        name = self.state.leave_series()
+        self.refresh()
+        for i, e in enumerate(self.state.entries):
+            if getattr(e, "heading", "") == name:
+                self.state.cursor = i
+                break
+
     def _size(self) -> str:
         value = self.settings_store.get("comics_library.cover_size")
         return value if value in SIZES else "medium"
@@ -221,7 +276,8 @@ class App(AppShell):
         if e is None:
             return
         finished = e.status != "finished"
-        self.catalogue.mark(e.path, finished)
+        for issue in (self.catalogue.issues(e.name) if isinstance(e, SeriesEntry) else [e]):
+            self.catalogue.mark(issue.path, finished)
         self.store.flush()
         self.refresh()
         self.toast(tr("Marked as read") if finished else tr("Marked as unread"))
@@ -251,6 +307,15 @@ class App(AppShell):
         self.layers.append(actions_menu(sections, self.keymap, self.run_action, self.push, extras))
 
     # --- drawing
+    def _crumbs(self) -> tuple[str, ...]:
+        s = self.state
+        out = [tr_var(VIEW_NAMES[s.view])]
+        if s.series:
+            out.append(s.series)
+        if s.filter != "all":
+            out.append(tr_var(FILTER_NAMES[s.filter]))
+        return tuple(out)
+
     def _cover(self, path: str) -> pygame.Surface | None:
         thumb = self.covers.get(path)
         if thumb is None or thumb.error or not thumb.rgb:
@@ -271,7 +336,7 @@ class App(AppShell):
         n = len(self.state.entries)
         meta = trn("{n} comic", "{n} comics", n)
         skin.paint_header(p, pygame.Rect(0, 0, m.width, lay.header_h),
-                          HeaderView(tr("Comics"), "", (tr_var(FILTER_NAMES[self.state.filter]),), meta))
+                          HeaderView(tr("Comics"), "", self._crumbs(), meta))
         size = self._size()
         cell_w, cell_h = skin.shelf_cell(m, size)
         if self.state.entries or self.state.continuing:

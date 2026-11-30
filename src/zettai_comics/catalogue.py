@@ -8,11 +8,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol
 
+from zettai_core.i18n import trn
+from zettai_core.sorting import natural_key
 from zettai_media.index import Item
 from zettai_media.progress import ProgressStore
 
 FILTERS = ("all", "unread", "reading", "finished")
-SORTS = ("series", "title", "recent", "added")
+SORTS = ("series", "title", "added", "read")        # "read": the ones read most recently first
 
 
 class Gate(Protocol):
@@ -38,6 +40,53 @@ class Entry:
     fraction: float             # how far the reader got, 0..1
     updated: float              # when it was last read (0: never)
 
+    @property
+    def heading(self) -> str:
+        """The first line under a cover: its series, else its own title (the shelf is sorted by series, so it reads as a run)."""
+        return self.series or self.title
+
+    @property
+    def caption(self) -> str:
+        """The second line: its number and how far the reader got; the title when the series has no number for it."""
+        bits = []
+        if self.number is not None:
+            bits.append("#" + number_text(self.number))
+        elif self.series and self.title != self.series:
+            bits.append(self.title)
+        if self.status == "reading":
+            bits.append(f"{round(self.fraction * 100)}%")
+        return " ".join(bits)
+
+
+@dataclass(frozen=True)
+class SeriesEntry:
+    """Several comics of one series, shown as one cover (its first issue) that opens the series page."""
+    name: str
+    path: str                   # the first issue: its cover stands for the series, and it is what the covers' cache is keyed by
+    count: int
+    read: int                   # issues finished
+    status: str                 # "new" (none opened), "reading" or "finished" (all read)
+    fraction: float             # share of the issues finished
+    updated: float
+
+    @property
+    def heading(self) -> str:
+        return self.name
+
+    @property
+    def caption(self) -> str:
+        return trn("{n} issue", "{n} issues", self.count)
+
+def _wanted(entry, filter: str) -> bool:
+    return filter == "all" or entry.status == {"unread": "new"}.get(filter, filter)
+
+
+def _series_entry(name: str, issues: list[Entry]) -> SeriesEntry:
+    read = sum(1 for e in issues if e.status == "finished")
+    started = any(e.status != "new" for e in issues)
+    status = "finished" if read == len(issues) else "reading" if started else "new"
+    return SeriesEntry(name, issues[0].path, len(issues), read, status, read / len(issues), max(e.updated for e in issues))
+
 
 def number_text(number: float | None) -> str:
     if number is None:
@@ -58,13 +107,38 @@ class Catalogue:
         self.store.flush()                                         # what the reader just recorded counts at once
         places = self.index.progress_map("comics")
         out = []
-        for item in self.index.items("comics", order=sort if sort in SORTS else "series"):
+        for item in self.index.items("comics", order="added" if sort == "added" else "series"):
             if not self.gate.visible(item.path):
                 continue
             entry = self._entry(item, places.get(item.path))
-            if filter == "all" or entry.status == {"unread": "new"}.get(filter, filter):
+            if _wanted(entry, filter):
                 out.append(entry)
+        if sort == "title":
+            out.sort(key=lambda e: natural_key(e.title))
+        elif sort == "read":
+            out.sort(key=lambda e: -e.updated)
         return out
+
+    def series(self, filter: str = "all") -> list[Entry | SeriesEntry]:
+        """One tile per series (a comic alone in its series is shown as itself), in alphabetical order."""
+        groups: dict[str, list[Entry]] = {}
+        for e in self.entries("all", "series"):
+            groups.setdefault(e.heading, []).append(e)
+        out: list[Entry | SeriesEntry] = []
+        for name in sorted(groups, key=natural_key):
+            issues = groups[name]
+            tile = issues[0] if len(issues) == 1 else _series_entry(name, issues)
+            if _wanted(tile, filter):
+                out.append(tile)
+        return out
+
+    def issues(self, name: str, filter: str = "all") -> list[Entry]:
+        """The comics of one series, in reading order."""
+        return [e for e in self.entries(filter, "series") if e.heading == name]
+
+    def recent(self, filter: str = "all") -> list[Entry]:
+        """What was opened, the latest first."""
+        return [e for e in self.entries(filter, "read") if e.updated > 0]
 
     def continuing(self, limit: int = 12) -> list[Entry]:
         """Started and not finished, most recently read first."""

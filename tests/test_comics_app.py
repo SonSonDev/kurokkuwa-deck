@@ -14,7 +14,7 @@ from test_comics import png
 from zettai_comics import screen as shelf_screen
 from zettai_comics.actions import ACTIONS, MENU_GROUPS
 from zettai_comics.app import App
-from zettai_comics.catalogue import Catalogue, Entry, OpenGate
+from zettai_comics.catalogue import Catalogue, Entry, OpenGate, SeriesEntry
 from zettai_comics.state import ShelfState
 from zettai_media.covers import CoverCache
 from zettai_media.index import Item, MediaIndex
@@ -93,6 +93,64 @@ class CatalogueTests(unittest.TestCase):
         self.assertTrue(Catalogue(self.store, OpenGate()).can_open("/c/2.cbz"))
 
 
+class SeriesTests(unittest.TestCase):
+    def setUp(self):
+        self.index = MediaIndex(":memory:")
+        self.store = ProgressStore(self.index)
+        rows = [("Blue", 2, "/c/b2.cbz"), ("Blue", 1, "/c/b1.cbz"), ("Alone", None, "/c/a.cbz"), ("Akira", 1, "/c/k1.cbz"),
+                ("Akira", 2, "/c/k2.cbz"), ("Akira", 3, "/c/k3.cbz")]
+        for series, number, path in rows:
+            self.index.upsert([Item(path, "comics", "/c", 1, 1.0, title=f"{series} {number or ''}".strip(), series=series,
+                                    number=float(number) if number else None, meta={"pages": 10})])
+        self.cat = Catalogue(self.store)
+
+    def test_one_tile_per_series_and_a_lone_comic_stays_itself(self):
+        tiles = self.cat.series()
+        self.assertEqual([t.heading for t in tiles], ["Akira", "Alone", "Blue"])
+        self.assertIsInstance(tiles[0], SeriesEntry)
+        self.assertEqual((tiles[0].count, tiles[0].path), (3, "/c/k1.cbz"))
+        self.assertIsInstance(tiles[1], Entry)
+
+    def test_a_series_knows_how_much_of_it_was_read(self):
+        self.cat.mark("/c/k1.cbz", True)
+        self.store.put("/c/k2.cbz", 3, 10)
+        tile = self.cat.series()[0]
+        self.assertEqual((tile.status, tile.read, round(tile.fraction, 2)), ("reading", 1, 0.33))
+        self.cat.mark("/c/k2.cbz", True)
+        self.cat.mark("/c/k3.cbz", True)
+        self.assertEqual(self.cat.series()[0].status, "finished")
+        self.assertEqual([t.heading for t in self.cat.series("finished")], ["Akira"])
+        self.assertEqual([t.heading for t in self.cat.series("unread")], ["Alone", "Blue"])
+
+    def test_the_issues_of_a_series_are_in_reading_order(self):
+        self.assertEqual([e.path for e in self.cat.issues("Blue")], ["/c/b1.cbz", "/c/b2.cbz"])
+        self.cat.mark("/c/b1.cbz", True)
+        self.assertEqual([e.path for e in self.cat.issues("Blue", "unread")], ["/c/b2.cbz"])
+
+    def test_recent_is_what_was_opened_latest_first(self):
+        t = [10.0]
+        self.store = ProgressStore(self.index, clock=lambda: t[0])
+        self.cat = Catalogue(self.store)
+        self.store.put("/c/b1.cbz", 1, 10)
+        t[0] = 50.0
+        self.store.put("/c/k2.cbz", 1, 10)
+        self.assertEqual([e.path for e in self.cat.recent()], ["/c/k2.cbz", "/c/b1.cbz"])
+
+    def test_sorts(self):
+        self.assertEqual([e.title for e in self.cat.entries(sort="title")], ["Akira 1", "Akira 2", "Akira 3", "Alone", "Blue 1", "Blue 2"])
+        self.assertEqual([e.title for e in self.cat.entries(sort="series")][:3], ["Akira 1", "Akira 2", "Akira 3"])
+        self.cat.mark("/c/b2.cbz", True)
+        self.assertEqual(self.cat.entries(sort="read")[0].path, "/c/b2.cbz")
+
+    def test_the_gate_hides_series_issues_and_recent_too(self):
+        class Hide:
+            def visible(self, path):
+                return not path.startswith("/c/k")
+        cat = Catalogue(self.store, Hide())
+        self.assertEqual([t.heading for t in cat.series()], ["Alone", "Blue"])
+        self.assertEqual(cat.issues("Akira"), [])
+
+
 class StateTests(unittest.TestCase):
     def state(self, n=7, cont=2, cols=3):
         s = ShelfState()
@@ -136,6 +194,38 @@ class StateTests(unittest.TestCase):
         s.set_data([entry(i) for i in (9, 8, *range(7))], s.continuing)
         self.assertEqual(s.current.path, "/c/4.cbz")
 
+    def test_left_from_the_first_column_goes_to_the_rail_and_changes_the_view(self):
+        s = self.state()
+        s.rail = True
+        s.move("nav.left")
+        self.assertEqual(s.zone, "rail")
+        self.assertTrue(s.move("nav.down"))
+        self.assertEqual((s.view, s.zone, s.row_visible), ("series", "rail", False))
+        s.move("nav.up")
+        self.assertEqual(s.view, "library")
+        s.move("nav.right")
+        self.assertEqual((s.zone, s.cursor), ("grid", 0))
+
+    def test_without_a_rail_left_stays_in_the_grid(self):
+        s = self.state()
+        s.move("nav.left")
+        self.assertEqual((s.zone, s.cursor), ("grid", 0))
+
+    def test_opening_and_leaving_a_series_page(self):
+        s = self.state()
+        s.rail = True
+        s.cursor = 3
+        s.open_series("Blue")
+        self.assertEqual((s.series, s.cursor, s.row_visible), ("Blue", 0, False))
+        s.move("nav.left")                                                   # no rail inside a series page
+        self.assertEqual(s.zone, "grid")
+        self.assertEqual(s.leave_series(), "Blue")
+        self.assertEqual(s.series, "")
+
+    def test_views_cycle(self):
+        s = self.state()
+        self.assertEqual([s.step_view(1) and s.view for _ in range(3)], ["series", "recent", "library"])
+
     def test_empty(self):
         s = ShelfState()
         s.move("nav.down")
@@ -157,13 +247,14 @@ class GeometryTests(unittest.TestCase):
     def test_columns_never_below_one(self):
         self.assertEqual(shelf_screen.shelf_columns(50, 100), 1)
 
-    def test_captions(self):
-        self.assertEqual(shelf_screen.caption(entry(3, "reading", 0.42)), "#3 42%")
-        self.assertEqual(shelf_screen.caption(entry(12)), "#12")
-        self.assertEqual(shelf_screen.caption(Entry("/x", "x", "", None, 0, "new", 0.0, 0.0)), "")
-        self.assertEqual(shelf_screen.caption(Entry("/x", "Special", "Series", None, 0, "new", 0.0, 0.0)), "Special")
-        self.assertEqual(shelf_screen.heading(entry(1)), "S")
-        self.assertEqual(shelf_screen.heading(Entry("/x", "Alone", "", None, 0, "new", 0.0, 0.0)), "Alone")
+    def test_captions_and_headings(self):
+        self.assertEqual(entry(3, "reading", 0.42).caption, "#3 42%")
+        self.assertEqual(entry(12).caption, "#12")
+        self.assertEqual(Entry("/x", "x", "", None, 0, "new", 0.0, 0.0).caption, "")
+        self.assertEqual(Entry("/x", "Special", "Series", None, 0, "new", 0.0, 0.0).caption, "Special")
+        self.assertEqual(entry(1).heading, "S")
+        self.assertEqual(Entry("/x", "Alone", "", None, 0, "new", 0.0, 0.0).heading, "Alone")
+        self.assertEqual(SeriesEntry("Blue", "/c/1.cbz", 3, 1, "reading", 1 / 3, 0.0).caption, "3 issues")
 
 
 def build_library(root: Path, books: int = 6) -> Path:
@@ -297,6 +388,74 @@ class ShelfTests(AppCase):
         self.make(scan=False)
         self.assertEqual(sorted(p.name for p in folder.iterdir()), ["new.cbz"])
 
+    def library_with_series(self):
+        folder = self.r / "home" / "Comics"
+        for f in folder.iterdir():
+            f.unlink()
+        for name, count in (("Akira", 3), ("Blue", 2), ("Zed", 1)):
+            for n in range(1, count + 1):
+                with zipfile.ZipFile(folder / f"{name} {n:02d}.cbz", "w") as z:
+                    z.writestr("p1.png", png((n * 40, 80, 80)))
+
+    def test_the_series_view_and_the_series_page(self):
+        self.library_with_series()
+        app = self.make()
+        self.settle(app)
+        self.press(app, "v")
+        self.assertEqual((app.state.view, [e.heading for e in app.state.entries]), ("series", ["Akira", "Blue", "Zed"]))
+        self.press(app, "enter")
+        self.assertEqual(app.state.series, "Akira")
+        self.assertEqual([e.title for e in app.state.entries], ["Akira 01", "Akira 02", "Akira 03"])
+        self.press(app, "right", "enter")                                     # reads the second issue from the page
+        reader = app.layers.top
+        self.addCleanup(reader.loader.stop)
+        self.assertEqual(reader.book.path.name, "Akira 02.cbz")
+        self.press(app, "escape")
+        app.tick()
+        self.assertEqual(app.state.series, "Akira")                           # back on the page, not on the shelf
+        self.press(app, "escape")
+        self.assertEqual((app.state.series, app.state.current.heading), ("", "Akira"))
+
+    def test_marking_a_series_marks_all_its_issues(self):
+        self.library_with_series()
+        app = self.make()
+        self.settle(app)
+        self.press(app, "v", "m")
+        self.assertEqual(app.state.entries[0].status, "finished")
+        self.assertEqual({e.status for e in app.catalogue.issues("Akira")}, {"finished"})
+        self.press(app, "m")
+        self.assertEqual({e.status for e in app.catalogue.issues("Akira")}, {"new"})
+
+    def test_the_recent_view_lists_what_was_opened(self):
+        app = self.make()
+        self.settle(app)
+        self.press(app, "v", "v")
+        self.assertEqual((app.state.view, app.state.entries), ("recent", []))
+        app.catalogue.mark(app.catalogue.entries()[2].path, True)
+        app.refresh()
+        self.assertEqual(len(app.state.entries), 1)
+
+    def test_the_sort_menu_changes_and_remembers_the_order(self):
+        app = self.make()
+        self.settle(app)
+        self.press(app, "o")
+        dialog = app.layers.top
+        dialog.cursor = 1                                                     # Title
+        dialog.handle("ui.confirm_dialog")
+        self.assertEqual(app.settings_store.get("comics_library.sort"), "title")
+        self.press(app, "o")
+        self.assertEqual(app.layers.top.cursor, 1)                            # opens on the current choice
+
+    def test_the_rail_is_there_on_the_device_and_not_in_portrait(self):
+        app = self.make()
+        self.settle(app)
+        app.draw()
+        self.assertTrue(app.state.rail)
+        app.screen = pygame.Surface((720, 1280))
+        app._apply_appearance()
+        app.draw()
+        self.assertFalse(app.state.rail)
+
     def test_an_empty_library_says_where_to_start(self):
         for f in (self.r / "home" / "Comics").iterdir():
             f.unlink()
@@ -334,6 +493,14 @@ class DrawingTests(AppCase):
                         app.state.zone, app.state.cursor = "continue", 0
                         app.draw()
                         self.assertEqual(app.state.scroll, 0)
+                        app.state.zone = "rail"
+                        app.draw()
+                        app.state.zone = "grid"
+                        app.state.show_view("series")
+                        app.refresh()
+                        app.draw()
+                        app.state.show_view("library")
+                        app.refresh()
 
     def test_covers_are_made_from_the_first_page(self):
         cache = CoverCache(self.r / "covers")

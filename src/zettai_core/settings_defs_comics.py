@@ -66,6 +66,12 @@ REGISTRY.add(S(_Library + "cover_size", "choice", N_("Size of the covers"),
                    C("small", N_("Small"), N_("The most covers on screen at once.")),
                    C("medium", N_("Medium"), N_("A balance between the number of covers and their detail.")),
                    C("large", N_("Large"), N_("Big covers, easy to recognise at arm's length.")))))
+REGISTRY.add(S(_Library + "sort", "choice", N_("Order of the shelf"),
+               N_("How the Library view is ordered; O changes it on the shelf."), "series", (
+                   C("series", N_("Series, then number"), N_("Each series together, its issues in reading order.")),
+                   C("title", N_("Title"), N_("Alphabetical, numbers compared as numbers.")),
+                   C("added", N_("Recently added"), N_("The newest in the library first.")),
+                   C("read", N_("Recently read"), N_("What you read last first; unopened ones come after.")))))
 REGISTRY.add(S(_Library + "confirm", "toggle", N_("Confirm before removing pages"),
                N_("Asks first when pages are removed from a comic; off removes them at once."), True))
 REGISTRY.add(S(_Library + "backup", "toggle", N_("Keep a copy before removing"),
