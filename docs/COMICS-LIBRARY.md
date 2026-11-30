@@ -44,6 +44,20 @@ counts; A opens the comics with that tag; several tags combine, AND by default, 
   **Decision**: move `zettai_explorer/library.py` (favourites, tags, SQLite, migrations, export/import) to
   `zettai_media` unchanged, so a tag means the same thing in the explorer, the gallery and Comics. The explorer keeps
   importing it from there; the tests move with it.
+- **Namespaced tags** (two levels): `artist:mimo`, `parody:granblue`, `character:djeeta`, `language:french`, or plain
+  `sci-fi`. A tag is one string; the part before the **first colon** is its namespace (lower case), the rest its value, so
+  the table and the export format do not change and old tags stay valid (no namespace). Suggested namespaces when typing:
+  `artist`, `group`, `parody`, `character`, `genre`, `language`; any other word works.
+  - *Typing*: the dialog completes the namespace after a few letters, then the value among the values already used in it.
+  - *Tags view*: two levels, namespaces first (with counts, plus "no namespace"), A opens its values, A again the comics.
+  - *Filtering*: `artist:mimo` or a whole namespace (`artist:*`, "any artist"); several filters combine (AND, toggle for OR).
+  - *On a comic*: the sheet shows its tags grouped by namespace; the shelf strip shows the first ones.
+  - *Managing*: rename or merge a value **or a whole namespace** (`artist:` to `author:`), same confirmations as below.
+  - *From the file* (a setting, off by default): suggest tags from `ComicInfo.xml` (Writer, Penciller → `artist:`,
+    Genre → `genre:`, Characters → `character:`, LanguageISO → `language:`), accepted with one press, never applied silently.
+  - Deeper levels (`a:b:c`) stay possible later: only the first colon splits today, the rest is the value.
+- **Tag management**: a Tags view lists tags with counts; rename, merge into another, delete (with the number of comics
+  touched, confirmed). A tag that is a **vault rule** cannot be renamed, merged or deleted without the vault code.
 - **Favourites** (★) are the same table: a view "Favourites" in the rail.
 - **Sort** (a menu, remembered per view, direction toggle): title, series then number (default for a series), recently
   added, recently read, progress, page count, rating (later), **custom order**.
@@ -122,7 +136,7 @@ separate, later decision with its own packages and risks; the design below keeps
 | L0 | Move `library.py` to `zettai_media` (explorer unchanged) | none |
 | L1 | `zettai_comics` skeleton, `Catalogue` + `Gate` seam, shelf of covers from the index, scanner and enrichment running, reader opened from the shelf | a shelf you can read from |
 | L2 | Home: Continue reading row, rail, filters, sort menu, series page, comic sheet, `comics PATH`, launcher entry, pick mode for folders | the library screen |
-| L3 | Tags and favourites (dialogs, tag view, multi-select tagging), overrides (series, number, title) | tag and correct |
+| L3 | Tags and favourites (dialogs with namespace completion, two-level tag view, tag management, multi-select tagging), overrides (series, number, title) | tag and correct |
 | L4 | Collections and manual order (grab and move), views remembered | organise and order |
 | L5 | Page removal wired into the sheet and the reader (R5), purge of old copies at start | clean up books |
 | L6 | Polish: French, four sizes for every skin, settings, device validation notes | |
@@ -134,6 +148,7 @@ separate, later decision with its own packages and risks; the design below keeps
 3. **Move `library.py` into `zettai_media`** so tags are shared by every app (recommended)?
 4. **Series overrides**: kept in `overrides` (recommended) or written into the file's `ComicInfo.xml` (touches the files)?
 5. **Remove from library** only hides the comic (recommended); deleting the file stays the explorer's job and goes to the trash.
-6. **Vault unlock**: a button sequence as the main method (recommended) with the passphrase as an option?
-7. **Vault scope in version 1**: a hide-and-ask gate in the Zettai apps (recommended), the hard vault left for later?
-8. Anything to leave out of the first release (smart views, ratings, PDF in Comics)?
+6. **Namespaced tags** as `namespace:value` in the same string (recommended), or a table with a namespace column (a migration that rebuilds `tags`)?
+7. **Vault unlock**: a button sequence as the main method (recommended) with the passphrase as an option?
+8. **Vault scope in version 1**: a hide-and-ask gate in the Zettai apps (recommended), the hard vault left for later?
+9. Anything to leave out of the first release (smart views, ratings, PDF in Comics)?
