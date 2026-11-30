@@ -64,6 +64,14 @@ The ten modules above have no test naming them; `jsonstore` (the atomic writer e
 - Atomic JSON, migrations of the SQLite library and index, extraction protections of archives, worker threads for I/O: sound.
 - `eh` takes the toolkit from `zettai-deck` through `PYTHONPATH` (`run.sh`): acceptable until `zettai_core` and `zettai_ui` get their own repository, which findings 1 and 2 make more worthwhile (a stable public surface to version).
 
+### 10. Toolbox or app? (measured 2026-11-30)
+Rule in `ARCHITECTURE.md` (« Position »): one consumer means it lives in that app. Modules of `zettai_core`, `zettai_ui`, `zettai_media` imported from outside their own package by exactly one app:
+- blackbox-view only: `zettai_core/chartmath.py`, and `zettai_ui/charts.py` (imported by nobody else; the roadmap plans launcher widgets on it) → move to `blackbox-view`, or keep if the launcher widgets are really coming.
+- launcher only: `zettai_ui/homeview.py`, `zettai_ui/icons.py` → candidates for `zettai_launcher` (the skins' home hooks stay in the toolbox: skins draw).
+- explorer only: `zettai_core/textbuffer.py` (the small-file editor) → candidate, unless Silent Fill or a notes app is to edit text.
+- explorer only but kept on purpose: the `zettai_media` modules (`comics`, `image_viewer`, `gallery_layer`, `thumbs`, `folders`, `pick`, `progress`, `player_layer`…) since Comics, Gallery, Player and Videos will share them.
+Nothing in deck is specific to `zettai-eh` or blackbox (`flags` serves list rows in any skin). No code moved yet.
+
 ## Suggested order
 1. Quick wins — **done 2026-11-30**: 32 unused imports removed (zettai-deck, zettai-eh, blackbox), stray `.bak` files deleted, `tests/test_jsonstore.py`, `tests/test_quality.py` (ratchet: no unused import, no new file over 400 lines, swallowed handlers at most 59, broad `except` at most 28; lower the numbers as they are fixed), `App.shutdown()` so tests stop every thread (a flaky « Directory not empty » in the gallery tests).
 2. `zettai_core.log` and the sweep of the swallowing handlers — **done 2026-11-30**: 57 handlers in zettai-deck and 14 in zettai-eh now log what they survive, the five apps call `setup()`, the ratchet is at 2 silent handlers (`queue.Full` flow control). 28 broad `except Exception` remain to be narrowed.

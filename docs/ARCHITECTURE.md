@@ -86,6 +86,8 @@ Pygame event → `zettai_ui.input` builds a chord → `Keymap.resolve(active con
 ## Position (decided 2026-11-30)
 zettai-deck does two jobs and stays independent: it ships the **base apps** (explorer, launcher, Silent Fill, later Comics, Gallery, Player, Videos) and it is the **toolbox** the other repositories build on (`zettai-eh`, `blackbox-view`, future apps). The dependency goes one way only: apps depend on deck, deck never imports another repository, and it runs alone. What an app may use is the toolbox's public surface (`zettai_core`, `zettai_ui`, `zettai_media`), which is to be declared explicitly and kept stable (see `AUDIT.md`, step 4).
 
+**What belongs in the toolbox.** A module is in deck's toolbox when at least two apps use it, or when it is generic by nature and a second app will plausibly want it (the skins, the layers, the keymap, the settings screen). What a single app alone uses lives in that app's repository, not here; it is promoted into the toolbox on its second use. Exception: `zettai_media` is shared on purpose, it is the base of the four planned media apps. Today's single-consumer modules are listed in `AUDIT.md` (« Toolbox or app? »).
+
 ## Rules
 - Pure logic (`zettai_core`, listing, browser state, file operations) never imports Pygame; `zettai_ui` never imports an app; apps never call `pygame.draw` or load fonts.
 - Layout is computed from the window size at every resize; no pixel constant outside skins (in units) and metrics.
