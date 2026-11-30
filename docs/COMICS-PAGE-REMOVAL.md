@@ -1,6 +1,6 @@
 # Comics — removing pages from a comic (proposal, to review before any code)
 
-Status: **proposal**. No code written. Fits milestone C (Comics app) and the existing comic viewer.
+Status: **approved**, R1 done (`comic_edit.py`, `tests/test_comic_edit.py`). Open points below took the recommended answers. Fits milestone C (Comics app) and the existing comic viewer.
 
 ## 1. Goal
 Select several pages of a comic and remove them from the file in one go (scans, ads, duplicates, credits pages).
@@ -54,7 +54,7 @@ Category Comics > group "Editing":
 ## 8. Steps
 | Step | Content |
 |---|---|
-| R1 | `comic_edit.remove_pages` + tests (no interface) |
+| R1 | `comic_edit.remove_pages` + tests (no interface) — done |
 | R2 | Settings and backup purge |
 | R3 | Page grid layer with multi-selection, wired to the viewer |
 | R4 | Post-removal refresh (progress, index, thumbnails) |

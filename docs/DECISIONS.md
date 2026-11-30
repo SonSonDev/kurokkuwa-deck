@@ -1,5 +1,9 @@
 # Decisions (newest first)
 
+## 2026-11-30 — Removing pages from a comic: rewrite the zip, back up first, CBZ only
+- Choice: `zettai_media.comic_edit.remove_pages` copies the original to a backup folder, writes the other members (not recompressed) to a temporary file, verifies it, then renames it over the book. Pages are named by member name, never by position. `.cbr` / `.cb7` stay read-only. Proposal and remaining steps: `COMICS-PAGE-REMOVAL.md` (R1 done: the pure module; the page grid comes with the Comics app). Defaults taken for the four open points: backup on, central folder, no conversion for now, reader first.
+- Back out: delete the module; nothing else depends on it yet. A removed page is restored from the backup copy.
+
 ## 2026-11-30 — No installation of the toolbox: one variable, `ZETTAI_SRC`
 - Question: should deck be installed (`pip install -e`, or a `.pth` file) so that eh and blackbox-view find it without `PYTHONPATH`?
 - Choice: no. Every launcher script (`zettai`, `launcher`, `silentfill`, `gallery`, `cbz`, `eh`, `blackbox-view`) already resolves the toolbox through `ZETTAI_SRC` (default `~/repos/zettai-deck/src`), which also lets a test run use another checkout. An install would add state outside git that `restore.sh` must recreate, and a second way to find the same thing. The real weak point was the error when the toolbox is missing: eh now prints a clear message like blackbox-view.

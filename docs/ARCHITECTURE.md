@@ -41,6 +41,7 @@ src/
     app.py                        window, loop, signals (USR1), polling every 0.5 s, routing chord -> action -> layer or grid
   zettai_media/           what the media apps share (modules move in step by step, docs/MEDIA-APPS.md section 8)
     filekinds.py viewing.py thumbs.py   file kinds by extension, page sources and loader, thumbnail cache and worker   (pure)
+    comic_edit.py   removing pages from a CBZ (rewrite beside, check, atomic rename; optional backup)   (pure)
     comics.py comic_strip.py   CBZ/CBR/CB7 books (page list, spreads, reading progress), strips for vertical/horizontal reading   (pure)
     glide.py prescale.py   smooth motion (a critically damped spring, time passed in) and whole-page scaling on a worker thread   (pure)
     image_viewer.py comic_viewer.py   the picture/PDF viewer layer and the comic reader layer over it

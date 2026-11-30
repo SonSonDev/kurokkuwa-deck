@@ -1,0 +1,114 @@
+"""Removing pages from a comic archive (CBZ only: a zip can be rewritten, RAR and 7z cannot, safely).
+
+The archive is rewritten beside the original under a temporary name, checked, then renamed over it, so the book is
+either untouched or complete. Pages are named by their member name, never by position, so a stale page list cannot make
+the wrong page disappear. Nothing here knows about the screen: the result says what happened, with a reason code that
+the interface turns into a sentence."""
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import tempfile
+import zipfile
+from dataclasses import dataclass
+from pathlib import Path
+
+from .comics import page_names
+
+# Reason codes of a refusal (the interface maps each one to a translated sentence).
+NOT_ZIP, NOT_WRITABLE, NO_SUCH_PAGE, NO_PAGE_LEFT, NO_SPACE, FAILED = (
+    "not-zip", "not-writable", "no-such-page", "no-page-left", "no-space", "failed")
+
+
+@dataclass(frozen=True)
+class RemovalResult:
+    ok: bool
+    reason: str = ""                  # one of the codes above when `ok` is false
+    removed: tuple[str, ...] = ()
+    kept: tuple[str, ...] = ()        # the pages left, in reading order
+    backup: Path | None = None
+
+
+def can_edit(path: Path) -> str:
+    """Empty when the pages of this comic can be removed, else the reason code (so a menu can show why it is disabled)."""
+    path = Path(path)
+    if not path.is_file() or not zipfile.is_zipfile(path):
+        return NOT_ZIP
+    if not os.access(path, os.W_OK) or not os.access(path.parent, os.W_OK):
+        return NOT_WRITABLE
+    return ""
+
+
+def remove_pages(path: Path, members, backup_dir: Path | None = None) -> RemovalResult:
+    """Remove the pages `members` (member names) from the comic at `path`.
+
+    When `backup_dir` is given, the original is copied there first (a name already taken gets a number). Members that are
+    not pages (`ComicInfo.xml`, …) are kept as they are, not recompressed; a `PageCount` in `ComicInfo.xml` is updated."""
+    path = Path(path)
+    why = can_edit(path)
+    if why:
+        return RemovalResult(False, why)
+    wanted = set(members)
+    try:
+        with zipfile.ZipFile(path) as z:
+            pages = page_names(z.namelist())
+            if not wanted or not wanted <= set(pages):
+                return RemovalResult(False, NO_SUCH_PAGE)
+            kept = tuple(p for p in pages if p not in wanted)
+            if not kept:
+                return RemovalResult(False, NO_PAGE_LEFT)
+            needed = path.stat().st_size * (2 if backup_dir and _same_disk(path, backup_dir) else 1)
+            if shutil.disk_usage(path.parent).free < needed:
+                return RemovalResult(False, NO_SPACE)
+            backup = _backup(path, backup_dir) if backup_dir else None
+            _rewrite(z, path, wanted, len(kept))
+    except (OSError, zipfile.BadZipFile):
+        return RemovalResult(False, FAILED)
+    return RemovalResult(True, removed=tuple(sorted(wanted)), kept=kept, backup=backup)
+
+
+def _same_disk(a: Path, b: Path) -> bool:
+    try:
+        b.mkdir(parents=True, exist_ok=True)
+        return a.stat().st_dev == b.stat().st_dev
+    except OSError:
+        return True
+
+
+def _backup(path: Path, folder: Path) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    target, n = folder / path.name, 1
+    while target.exists():
+        n += 1
+        target = folder / f"{path.stem} ({n}){path.suffix}"
+    shutil.copy2(path, target)
+    return target
+
+
+def _rewrite(src: zipfile.ZipFile, path: Path, drop: set[str], count: int) -> None:
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".part")
+    os.close(fd)
+    try:
+        with zipfile.ZipFile(tmp, "w") as out:
+            for info in src.infolist():
+                if info.filename in drop:
+                    continue
+                data = src.read(info)
+                if info.filename.lower().endswith("comicinfo.xml"):
+                    data = _with_page_count(data, count)
+                out.writestr(info, data, compress_type=info.compress_type)
+        with zipfile.ZipFile(tmp) as check:
+            if check.testzip() is not None or len(check.infolist()) != len(src.infolist()) - len(drop):
+                raise OSError("the rewritten archive does not match")
+        shutil.copymode(path, tmp)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+def _with_page_count(xml: bytes, count: int) -> bytes:
+    text = xml.decode("utf-8", "surrogateescape")
+    text = re.sub(r"(<PageCount>)\s*\d+\s*(</PageCount>)", rf"\g<1>{count}\g<2>", text)
+    return text.encode("utf-8", "surrogateescape")
