@@ -69,8 +69,7 @@ REGISTRY.add(S(_Library + "cover_size", "choice", N_("Size of the covers"),
 REGISTRY.add(S(_Library + "sheet", "toggle", N_("Show the comic's sheet first"),
                N_("Enter on a comic opens its sheet (cover, facts, actions); off reads it at once, and Space always does."), True))
 REGISTRY.add(S(_Library + "sort", "choice", N_("Order of the shelf"),
-               N_("How the Library view is ordered; O changes it on the shelf."), "series", (
-                   C("series", N_("Series, then number"), N_("Each series together, its issues in reading order.")),
+               N_("How the Library view is ordered; O changes it on the shelf."), "title", (
                    C("title", N_("Title"), N_("Alphabetical, numbers compared as numbers.")),
                    C("added", N_("Recently added"), N_("The newest in the library first.")),
                    C("read", N_("Recently read"), N_("What you read last first; unopened ones come after.")))))

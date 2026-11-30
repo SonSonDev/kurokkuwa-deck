@@ -14,7 +14,7 @@ from test_comics import png
 from zettai_comics import screen as shelf_screen
 from zettai_comics.actions import ACTIONS, MENU_GROUPS
 from zettai_comics.app import App
-from zettai_comics.catalogue import Catalogue, Entry, OpenGate, SeriesEntry
+from zettai_comics.catalogue import Catalogue, Entry, OpenGate
 from zettai_comics.state import ShelfState
 from zettai_media.covers import CoverCache
 from zettai_media.index import Item, MediaIndex
@@ -26,8 +26,8 @@ from zettai_ui.painter import Painter
 from zettai_ui.skin import make_skin, skin_class, skin_keys
 
 
-def entry(i, status="new", fraction=0.0, series="S") -> Entry:
-    return Entry(f"/c/{i}.cbz", f"Comic {i}", series, float(i), 10, status, fraction, 0.0)
+def entry(i, status="new", fraction=0.0) -> Entry:
+    return Entry(f"/c/{i}.cbz", f"Comic {i}", 10, status, fraction, 0.0)
 
 
 class CatalogueTests(unittest.TestCase):
@@ -93,62 +93,42 @@ class CatalogueTests(unittest.TestCase):
         self.assertTrue(Catalogue(self.store, OpenGate()).can_open("/c/2.cbz"))
 
 
-class SeriesTests(unittest.TestCase):
+class ViewsTests(unittest.TestCase):
     def setUp(self):
         self.index = MediaIndex(":memory:")
         self.store = ProgressStore(self.index)
-        rows = [("Blue", 2, "/c/b2.cbz"), ("Blue", 1, "/c/b1.cbz"), ("Alone", None, "/c/a.cbz"), ("Akira", 1, "/c/k1.cbz"),
-                ("Akira", 2, "/c/k2.cbz"), ("Akira", 3, "/c/k3.cbz")]
-        for series, number, path in rows:
-            self.index.upsert([Item(path, "comics", "/c", 1, 1.0, title=f"{series} {number or ''}".strip(), series=series,
-                                    number=float(number) if number else None, meta={"pages": 10})])
+        for title, path in (("Blue 2", "/c/b2.cbz"), ("Blue 10", "/c/b10.cbz"), ("Alone", "/c/a.cbz"), ("Akira 1", "/c/k1.cbz")):
+            self.index.upsert([Item(path, "comics", "/c", 1, 1.0, title=title, meta={"pages": 10})])
         self.cat = Catalogue(self.store)
-
-    def test_one_tile_per_series_and_a_lone_comic_stays_itself(self):
-        tiles = self.cat.series()
-        self.assertEqual([t.heading for t in tiles], ["Akira", "Alone", "Blue"])
-        self.assertIsInstance(tiles[0], SeriesEntry)
-        self.assertEqual((tiles[0].count, tiles[0].path), (3, "/c/k1.cbz"))
-        self.assertIsInstance(tiles[1], Entry)
-
-    def test_a_series_knows_how_much_of_it_was_read(self):
-        self.cat.mark("/c/k1.cbz", True)
-        self.store.put("/c/k2.cbz", 3, 10)
-        tile = self.cat.series()[0]
-        self.assertEqual((tile.status, tile.read, round(tile.fraction, 2)), ("reading", 1, 0.33))
-        self.cat.mark("/c/k2.cbz", True)
-        self.cat.mark("/c/k3.cbz", True)
-        self.assertEqual(self.cat.series()[0].status, "finished")
-        self.assertEqual([t.heading for t in self.cat.series("finished")], ["Akira"])
-        self.assertEqual([t.heading for t in self.cat.series("unread")], ["Alone", "Blue"])
-
-    def test_the_issues_of_a_series_are_in_reading_order(self):
-        self.assertEqual([e.path for e in self.cat.issues("Blue")], ["/c/b1.cbz", "/c/b2.cbz"])
-        self.cat.mark("/c/b1.cbz", True)
-        self.assertEqual([e.path for e in self.cat.issues("Blue", "unread")], ["/c/b2.cbz"])
 
     def test_recent_is_what_was_opened_latest_first(self):
         t = [10.0]
         self.store = ProgressStore(self.index, clock=lambda: t[0])
         self.cat = Catalogue(self.store)
-        self.store.put("/c/b1.cbz", 1, 10)
+        self.store.put("/c/b2.cbz", 1, 10)
         t[0] = 50.0
-        self.store.put("/c/k2.cbz", 1, 10)
-        self.assertEqual([e.path for e in self.cat.recent()], ["/c/k2.cbz", "/c/b1.cbz"])
+        self.store.put("/c/k1.cbz", 1, 10)
+        self.assertEqual([e.path for e in self.cat.recent()], ["/c/k1.cbz", "/c/b2.cbz"])
 
-    def test_sorts(self):
-        self.assertEqual([e.title for e in self.cat.entries(sort="title")], ["Akira 1", "Akira 2", "Akira 3", "Alone", "Blue 1", "Blue 2"])
-        self.assertEqual([e.title for e in self.cat.entries(sort="series")][:3], ["Akira 1", "Akira 2", "Akira 3"])
-        self.cat.mark("/c/b2.cbz", True)
-        self.assertEqual(self.cat.entries(sort="read")[0].path, "/c/b2.cbz")
+    def test_sorts_by_title_with_numbers_compared_as_numbers_and_by_what_was_read(self):
+        self.assertEqual([e.title for e in self.cat.entries()], ["Akira 1", "Alone", "Blue 2", "Blue 10"])
+        self.assertEqual([e.title for e in self.cat.entries(sort="title")], ["Akira 1", "Alone", "Blue 2", "Blue 10"])
+        self.cat.mark("/c/b10.cbz", True)
+        self.assertEqual(self.cat.entries(sort="read")[0].path, "/c/b10.cbz")
 
-    def test_the_gate_hides_series_issues_and_recent_too(self):
+    def test_the_gate_hides_a_comic_from_recent_too(self):
         class Hide:
             def visible(self, path):
-                return not path.startswith("/c/k")
-        cat = Catalogue(self.store, Hide())
-        self.assertEqual([t.heading for t in cat.series()], ["Alone", "Blue"])
-        self.assertEqual(cat.issues("Akira"), [])
+                return path != "/c/k1.cbz"
+        self.store.put("/c/k1.cbz", 1, 10)
+        self.store.put("/c/a.cbz", 1, 10)
+        self.assertEqual([e.path for e in Catalogue(self.store, Hide()).recent()], ["/c/a.cbz"])
+
+    def test_headings_and_captions(self):
+        self.assertEqual(entry(3).heading, "Comic 3")
+        self.assertEqual(entry(3, "reading", 0.42).caption, "42%")
+        self.assertEqual(entry(3).caption, "10 pages")
+        self.assertEqual(Entry("/x", "x", 0, "new", 0.0, 0.0).caption, "")
 
 
 class TagTests(unittest.TestCase):
@@ -179,7 +159,7 @@ class TagTests(unittest.TestCase):
         self.assertEqual(paths("artist:*"), ["/c/1.cbz", "/c/2.cbz"])
         self.assertEqual(paths("parody:*"), [])
         self.assertEqual(paths("ARTIST:MIMO"), ["/c/1.cbz"])
-        self.assertEqual([t.path for t in self.cat.series(tags=("artist:foo",))], ["/c/2.cbz"])
+        self.assertEqual([e.path for e in self.cat.recent(tags=("artist:foo",))], [])
 
     def test_the_toggle_adds_the_missing_ones_then_removes_all(self):
         self.cat.toggle_favourite(["/c/1.cbz"])
@@ -264,7 +244,7 @@ class StateTests(unittest.TestCase):
         s.move("nav.left")
         self.assertEqual(s.zone, "rail")
         self.assertTrue(s.move("nav.down"))
-        self.assertEqual((s.view, s.zone, s.row_visible), ("series", "rail", False))
+        self.assertEqual((s.view, s.zone, s.row_visible), ("recent", "rail", False))
         s.move("nav.up")
         self.assertEqual(s.view, "library")
         s.move("nav.right")
@@ -275,21 +255,9 @@ class StateTests(unittest.TestCase):
         s.move("nav.left")
         self.assertEqual((s.zone, s.cursor), ("grid", 0))
 
-    def test_opening_and_leaving_a_series_page(self):
-        s = self.state()
-        s.rail = True
-        s.cursor = 3
-        s.open_series("Blue")
-        self.assertEqual((s.series, s.cursor, s.row_visible), ("Blue", 0, False))
-        s.move("nav.left")                                                   # no rail inside a series page
-        self.assertEqual(s.zone, "grid")
-        self.assertEqual(s.leave_series(), "Blue")
-        self.assertEqual(s.series, "")
-
     def test_views_cycle(self):
         s = self.state()
-        self.assertEqual([s.step_view(1) and s.view for _ in range(3)], ["series", "recent", "favourites"])
-        self.assertEqual([s.step_view(1) and s.view for _ in range(1)], ["library"])
+        self.assertEqual([s.step_view(1) and s.view for _ in range(3)], ["recent", "favourites", "library"])
 
     def test_empty(self):
         s = ShelfState()
@@ -311,15 +279,6 @@ class GeometryTests(unittest.TestCase):
 
     def test_columns_never_below_one(self):
         self.assertEqual(shelf_screen.shelf_columns(50, 100), 1)
-
-    def test_captions_and_headings(self):
-        self.assertEqual(entry(3, "reading", 0.42).caption, "#3 42%")
-        self.assertEqual(entry(12).caption, "#12")
-        self.assertEqual(Entry("/x", "x", "", None, 0, "new", 0.0, 0.0).caption, "")
-        self.assertEqual(Entry("/x", "Special", "Series", None, 0, "new", 0.0, 0.0).caption, "Special")
-        self.assertEqual(entry(1).heading, "S")
-        self.assertEqual(Entry("/x", "Alone", "", None, 0, "new", 0.0, 0.0).heading, "Alone")
-        self.assertEqual(SeriesEntry("Blue", "/c/1.cbz", 3, 1, "reading", 1 / 3, 0.0).caption, "3 issues")
 
 
 def build_library(root: Path, books: int = 6) -> Path:
@@ -453,48 +412,10 @@ class ShelfTests(AppCase):
         self.make(scan=False)
         self.assertEqual(sorted(p.name for p in folder.iterdir()), ["new.cbz"])
 
-    def library_with_series(self):
-        folder = self.r / "home" / "Comics"
-        for f in folder.iterdir():
-            f.unlink()
-        for name, count in (("Akira", 3), ("Blue", 2), ("Zed", 1)):
-            for n in range(1, count + 1):
-                with zipfile.ZipFile(folder / f"{name} {n:02d}.cbz", "w") as z:
-                    z.writestr("p1.png", png((n * 40, 80, 80)))
-
-    def test_the_series_view_and_the_series_page(self):
-        self.library_with_series()
-        app = self.make()
-        self.settle(app)
-        self.press(app, "v")
-        self.assertEqual((app.state.view, [e.heading for e in app.state.entries]), ("series", ["Akira", "Blue", "Zed"]))
-        self.press(app, "enter")
-        self.assertEqual(app.state.series, "Akira")
-        self.assertEqual([e.title for e in app.state.entries], ["Akira 01", "Akira 02", "Akira 03"])
-        self.press(app, "right", "space")                                     # reads the second issue from the page
-        reader = app.layers.top
-        self.addCleanup(reader.loader.stop)
-        self.assertEqual(reader.book.path.name, "Akira 02.cbz")
-        self.press(app, "escape")
-        app.tick()
-        self.assertEqual(app.state.series, "Akira")                           # back on the page, not on the shelf
-        self.press(app, "escape")
-        self.assertEqual((app.state.series, app.state.current.heading), ("", "Akira"))
-
-    def test_marking_a_series_marks_all_its_issues(self):
-        self.library_with_series()
-        app = self.make()
-        self.settle(app)
-        self.press(app, "v", "m")
-        self.assertEqual(app.state.entries[0].status, "finished")
-        self.assertEqual({e.status for e in app.catalogue.issues("Akira")}, {"finished"})
-        self.press(app, "m")
-        self.assertEqual({e.status for e in app.catalogue.issues("Akira")}, {"new"})
-
     def test_the_recent_view_lists_what_was_opened(self):
         app = self.make()
         self.settle(app)
-        self.press(app, "v", "v")
+        self.press(app, "v")
         self.assertEqual((app.state.view, app.state.entries), ("recent", []))
         app.catalogue.mark(app.catalogue.entries()[2].path, True)
         app.refresh()
@@ -505,11 +426,12 @@ class ShelfTests(AppCase):
         self.settle(app)
         self.press(app, "o")
         dialog = app.layers.top
-        dialog.cursor = 1                                                     # Title
+        self.assertEqual(dialog.cursor, 0)                                    # Title is the default
+        dialog.cursor = 2                                                     # Recently read
         dialog.handle("ui.confirm_dialog")
-        self.assertEqual(app.settings_store.get("comics_library.sort"), "title")
+        self.assertEqual(app.settings_store.get("comics_library.sort"), "read")
         self.press(app, "o")
-        self.assertEqual(app.layers.top.cursor, 1)                            # opens on the current choice
+        self.assertEqual(app.layers.top.cursor, 2)                            # opens on the current choice
 
     def test_the_rail_is_there_on_the_device_and_not_in_portrait(self):
         app = self.make()
@@ -609,37 +531,83 @@ class ShelfTests(AppCase):
                         app._apply_appearance()
                         app.draw()
 
-    def test_tagging_one_comic_with_completion_and_filtering_by_a_tag(self):
+    def new_tag(self, app, space, text):
+        """From the tag list on top: the last row, the namespace from the list ("" = none), then the value typed."""
+        picker = app.layers.top
+        picker.cursor = len(picker._rows()) - 1
+        self.press(app, "enter")
+        choice = app.layers.top
+        options = [r.label for r in choice._rows()]
+        choice.cursor = options.index(space) if space else len(options) - 2                  # "No namespace"
+        self.press(app, "enter")
+        app.layers.top.type_text(text)
+        app.layers.top.raw_chord("enter")
+        app.tick()
+        self.assertIs(app.layers.top, picker)
+
+    def test_tagging_one_comic_with_the_checklist_then_filtering_by_a_tag(self):
         app = self.make()
         self.settle(app)
         self.press(app, "t")
-        dialog = app.layers.top
-        dialog.type_text("artist:mimo sci-fi")
-        dialog.raw_chord("enter")
-        app.tick()
-        self.assertFalse(app.layers)
+        self.assertEqual([r.label for r in app.layers.top._rows()], ["New tag…"])             # no tag exists yet
+        self.new_tag(app, "artist", "mimo")
+        self.new_tag(app, "", "sci-fi")
         self.assertEqual(app.state.entries[0].tags, ("artist:mimo", "sci-fi"))
-        self.press(app, "g")                                                  # show only a tag
+        labels = [(r.label, r.checked) for r in app.layers.top._rows()]
+        self.assertEqual(labels, [("artist:mimo", True), ("sci-fi", True), ("New tag…", None)])
+        self.assertEqual(app.layers.top.cursor, 1)                                            # the new tag is under the cursor
+        self.press(app, "up", "enter")                                                        # A on a checked tag takes it off
+        self.assertEqual(app.state.entries[0].tags, ("sci-fi",))
+        self.press(app, "escape")
+        self.assertFalse(app.layers)
+        self.press(app, "g")                                                                  # show only a tag
         dialog = app.layers.top
-        dialog.type_text("artist:*")
+        dialog.type_text("sci-fi")
         dialog.raw_chord("enter")
         app.tick()
         self.assertEqual([e.title for e in app.state.entries], ["Series 01"])
-        self.assertEqual(app._crumbs()[-1], "#artist:*")
+        self.assertEqual(app._crumbs()[-1], "#sci-fi")
         self.press(app, "g")
         app.layers.top.field.set("", select="end")
         app.layers.top.raw_chord("enter")
         app.tick()
         self.assertEqual(len(app.state.entries), 6)
 
-    def test_tab_completes_a_namespace_in_the_tag_dialog(self):
+    def test_a_new_value_completes_among_those_of_its_namespace(self):
         app = self.make()
         self.settle(app)
-        self.press(app, "t")
+        app.catalogue.tag([app.state.entries[0].path], ["artist:mimo", "artist:minato"])
+        self.press(app, "right", "t")
+        picker = app.layers.top
+        picker.cursor = len(picker._rows()) - 1
+        self.press(app, "enter")
+        choice = app.layers.top
+        choice.cursor = [r.label for r in choice._rows()].index("artist")
+        self.press(app, "enter")
         dialog = app.layers.top
-        dialog.type_text("par")
+        dialog.type_text("mi")
         dialog.raw_chord("tab")
-        self.assertEqual(dialog.field.value, "parody:")
+        self.assertEqual(dialog.field.value, "mi")                                            # mimo and minato: nothing more in common
+        dialog.type_text("m")
+        dialog.raw_chord("tab")
+        self.assertEqual(dialog.field.value, "mimo")                                          # only mimo starts with "mim": finished
+
+    def test_the_checklist_on_a_selection_shows_some_and_gives_the_tag_to_all(self):
+        app = self.make()
+        self.settle(app)
+        app.catalogue.tag([app.state.entries[0].path], ["sci-fi"])
+        app.refresh()
+        self.press(app, "s", "s", "t")                                                        # the first two comics
+        picker = app.layers.top
+        self.assertEqual([(r.label, r.hint, r.checked) for r in picker._rows()][0], ("sci-fi", "some of them", False))
+        picker.cursor = 0
+        self.press(app, "enter")                                                              # some have it: all get it
+        self.assertEqual([e.tags for e in app.state.entries[:2]], [("sci-fi",), ("sci-fi",)])
+        self.assertTrue(picker._rows()[0].checked)
+        self.press(app, "enter")                                                              # all have it: none keeps it
+        self.assertEqual([e.tags for e in app.state.entries[:2]], [(), ()])
+        self.press(app, "escape")
+        self.assertEqual(app.state.selected, set())                                           # closing clears the selection
 
     def test_selecting_several_comics_tags_and_marks_them_together(self):
         app = self.make()
@@ -650,11 +618,9 @@ class ShelfTests(AppCase):
         self.assertEqual([e.status for e in app.state.entries[:4]], ["finished"] * 3 + ["new"])
         self.assertEqual(app.state.selected, set())                           # the action used and cleared the selection
         self.press(app, "ctrl+a", "t")
-        app.layers.top.type_text("all")
-        app.layers.top.raw_chord("enter")
-        app.tick()
+        self.new_tag(app, "", "all")
         self.assertEqual({e.tags for e in app.state.entries}, {("all",)})
-        self.press(app, "s", "escape")                                        # Esc clears a selection before anything else
+        self.press(app, "escape", "s", "escape")                              # Esc clears a selection before anything else
         self.assertEqual(app.state.selected, set())
 
     def test_favourites_are_starred_and_have_their_own_view(self):
@@ -662,7 +628,7 @@ class ShelfTests(AppCase):
         self.settle(app)
         self.press(app, "right", "ctrl+d")
         self.assertEqual([e.title for e in app.state.entries if e.favourite], ["Series 02"])
-        self.press(app, "v", "v", "v")
+        self.press(app, "v", "v")
         self.assertEqual((app.state.view, [e.title for e in app.state.entries]), ("favourites", ["Series 02"]))
         self.press(app, "ctrl+d")
         self.assertEqual(app.state.entries, [])
@@ -676,9 +642,8 @@ class ShelfTests(AppCase):
         sheet = self.open_sheet(app)
         self.assertEqual(dict(sheet.rows)["favourite"], "Remove from the favourites")
         self.pick(app, sheet, "tags")
-        app.layers.top.type_text("artist:mimo")
-        app.layers.top.raw_chord("enter")
-        app.tick()
+        self.new_tag(app, "artist", "mimo")
+        self.press(app, "escape")
         sheet = self.open_sheet(app)
         self.assertIn("artist: mimo", __import__("zettai_comics.sheet", fromlist=["facts_for"]).facts_for(sheet.entry))
 
@@ -722,7 +687,7 @@ class DrawingTests(AppCase):
                         app.state.zone = "rail"
                         app.draw()
                         app.state.zone = "grid"
-                        app.state.show_view("series")
+                        app.state.show_view("recent")
                         app.refresh()
                         app.draw()
                         app.state.show_view("library")

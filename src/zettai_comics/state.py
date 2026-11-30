@@ -3,21 +3,20 @@
 Zones: the "continue reading" row above the grid (library view only), the grid of the shelf, and, on wide screens, the rail
 of views on the side. Left/right move along a row (left from the first column goes to the rail, right comes back), up/down
 between rows and from one zone to the other; up/down in the rail change the view. A filter other than "all" hides the
-continue row. Inside a series (its page), the grid shows the issues and the rail is left alone."""
+continue row."""
 from __future__ import annotations
 
-from .catalogue import FILTERS, Entry, SeriesEntry
+from .catalogue import FILTERS, Entry
 
-VIEWS = ("library", "series", "recent", "favourites")
+VIEWS = ("library", "recent", "favourites")
 
 
 class ShelfState:
     def __init__(self):
-        self.entries: list[Entry | SeriesEntry] = []
+        self.entries: list[Entry] = []
         self.continuing: list[Entry] = []
         self.filter = "all"
         self.view = "library"
-        self.series = ""                   # the series whose page is open ("": none)
         self.tags: list[str] = []          # the tag filter: tag names, or `artist:*` (a whole namespace); all of them must match
         self.selected: set[str] = set()    # tiles picked for an action on several (by the path of their cover)
         self.rail = False                  # set by the screen: the rail of views is shown (wide screens)
@@ -29,7 +28,7 @@ class ShelfState:
     # --- data
     @property
     def row_visible(self) -> bool:
-        return self.filter == "all" and bool(self.continuing) and self.view == "library" and not self.series
+        return self.filter == "all" and bool(self.continuing) and self.view == "library"
 
     def set_data(self, entries: list, continuing: list[Entry]) -> None:
         """New data from the catalogue; the focus stays on the same comic when it is still there."""
@@ -68,7 +67,7 @@ class ShelfState:
             return False
         step = {"nav.left": -1, "nav.right": 1}.get(action)
         if step is not None:
-            if step < 0 and self.rail and not self.series and self.cursor % cols == 0 and self.zone == "grid":
+            if step < 0 and self.rail and self.cursor % cols == 0 and self.zone == "grid":
                 self.zone = "rail"
             else:
                 self.cursor = min(max(self.cursor + step, 0), len(items) - 1)
@@ -107,7 +106,7 @@ class ShelfState:
         else:
             self.cursor = target
 
-    # --- filter, views, series
+    # --- filter and views
     def step_filter(self, step: int) -> str:
         self.filter = FILTERS[(FILTERS.index(self.filter) + step) % len(FILTERS)]
         if not self.row_visible and self.zone == "continue":
@@ -117,20 +116,12 @@ class ShelfState:
         return self.filter
 
     def step_view(self, step: int) -> bool:
-        """Next or previous view (the rail, or the V key); leaving a series page first."""
+        """Next or previous view (the rail, or the V key)."""
         self.show_view(VIEWS[(VIEWS.index(self.view) + step) % len(VIEWS)])
         return True
 
     def show_view(self, view: str) -> None:
-        self.view, self.series, self.cursor, self.scroll = view, "", 0, 0
+        self.view, self.cursor, self.scroll = view, 0, 0
         self.selected.clear()
         if self.zone == "continue":
             self.zone = "grid"
-
-    def open_series(self, name: str) -> None:
-        self.series, self.zone, self.cursor, self.scroll = name, "grid", 0, 0
-
-    def leave_series(self) -> str:
-        """Back from a series page to the view it was opened from; returns the series left (to refocus on it)."""
-        name, self.series, self.scroll = self.series, "", 0
-        return name

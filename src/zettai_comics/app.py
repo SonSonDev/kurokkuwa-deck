@@ -113,17 +113,13 @@ class App(ShelfActions, AppShell):
     def refresh(self) -> None:
         """Read the shelf again from the catalogue (the focus stays on the same comic)."""
         s, cat = self.state, self.catalogue
-        if s.series:
-            entries = cat.issues(s.series, s.filter, s.tags)
-        elif s.view == "series":
-            entries = cat.series(s.filter, s.tags)
-        elif s.view == "recent":
+        if s.view == "recent":
             entries = cat.recent(s.filter, s.tags)
         elif s.view == "favourites":
             entries = cat.favourites(s.filter, s.tags)
         else:
             entries = cat.entries(s.filter, self._sort(), s.tags)
-        s.set_data(entries, cat.continuing() if s.view == "library" and not s.series else [])
+        s.set_data(entries, cat.continuing() if s.view == "library" else [])
         self.dirty = True
 
     def rescan(self) -> None:
@@ -195,8 +191,6 @@ class App(ShelfActions, AppShell):
     def _crumbs(self) -> tuple[str, ...]:
         s = self.state
         out = [tr_var(VIEW_NAMES[s.view])]
-        if s.series:
-            out.append(s.series)
         if s.filter != "all":
             out.append(tr_var(FILTER_NAMES[s.filter]))
         out += ["#" + t for t in s.tags]

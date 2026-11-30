@@ -3,6 +3,15 @@
 Status: **approved** (the owner's answers: as recommended). L0 and L1 done (2026-11-30). Replaces the "C1 shelf" paragraph of `MEDIA-APPS.md` section 6
 and builds on its sections 3 to 5 (shared index, scanner, pick mode). Page removal (`COMICS-PAGE-REMOVAL.md`) plugs into it.
 
+## 0. Revisions after the first tries (2026-11-30) — they win over the text below
+- **No guessed series.** The owner groups with tags, such as `serie:berserk`. The series inferred from file names and folders,
+  the Series view, the series page, `SeriesEntry`, the « Series, then number » sort and the planned `overrides` table
+  (series, number, title) are **gone**. The shelf shows a comic's own title; the default order is by title (numbers compared
+  as numbers). The Tags view (next) lists `serie` → `berserk` → its comics and takes the place of the Series view.
+- **Tags are added and removed with a checklist, not typed**: A checks or unchecks a tag for the comics aimed at (« some of
+  them » when a selection is mixed); the last row makes a new tag in two steps (namespace from a list, then the value typed
+  with Tab completion). Filtering by tag (`G`) is still typed for now; the Tags view will replace it.
+
 ## 1. What the owner asked
 1. Comics is a **library dedicated to comics**, with an excellent UX, yet consistent with the other apps.
 2. The owner can **tag, sort, organise and order** comics.
@@ -142,7 +151,7 @@ separate, later decision with its own packages and risks; the design below keeps
 |---|---|---|
 | L0 | Move `library.py` to `zettai_media` (explorer unchanged) — done | none |
 | L1 — done | `zettai_comics` skeleton, `Catalogue` + `Gate` seam, shelf of covers from the index, scanner and enrichment running, reader opened from the shelf | a shelf you can read from |
-| L2 | Home: Continue reading row, rail, filters, sort menu, series page, comic sheet, `comics PATH`, launcher entry, pick mode for folders | the library screen. **Done so far**: `comics` command and launcher entry, `comics FILE`, filters, folders by pick mode, purge of old copies at start. **Also done**: the three views (Library, Series, Recent) with the rail on wide windows and `V` everywhere, the series page (Enter on a series, Esc back), sort menu (`O`, setting `comics_library.sort`), marking a whole series. The comic sheet (Enter on a comic: cover, facts, Read / Continue / Start over / Mark read / All the pages… / Show in the explorer; Space reads at once, the continue row always does; setting `comics_library.sheet`) and a slim top bar instead of the skin's big header. **L2 is done**; Tags and Collections join the rail with L3/L4 |
+| L2 | Home: Continue reading row, rail, filters, sort menu, series page, comic sheet, `comics PATH`, launcher entry, pick mode for folders | the library screen. **Done so far**: `comics` command and launcher entry, `comics FILE`, filters, folders by pick mode, purge of old copies at start. **Also done**: the views (Library, Recent, Favourites; Series was removed again) with the rail on wide windows and `V` everywhere, the series page (Enter on a series, Esc back), sort menu (`O`, setting `comics_library.sort`), marking a whole series. The comic sheet (Enter on a comic: cover, facts, Read / Continue / Start over / Mark read / All the pages… / Show in the explorer; Space reads at once, the continue row always does; setting `comics_library.sheet`) and a slim top bar instead of the skin's big header. **L2 is done**; Tags and Collections join the rail with L3/L4 |
 | L3 — step 1 (two-level tags, colours table, merge: `tagging.py`) and step 2 (tags `T`, favourites `Ctrl+D` with a drawn star, selection `S`/`Ctrl+A`, tag filter `G`, Favourites view, tags on the sheet) done; **left**: the two-level Tags view, tag management and colours on screen, overrides | Tags and favourites (dialogs with namespace completion, two-level tag view, tag management, multi-select tagging), overrides (series, number, title) | tag and correct |
 | L4 | Collections and manual order (grab and move), views remembered | organise and order |
 | L5 | Page removal wired into the sheet and the reader (R5), purge of old copies at start | clean up books |

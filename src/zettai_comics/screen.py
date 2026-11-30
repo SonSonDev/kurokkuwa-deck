@@ -15,7 +15,7 @@ from .state import VIEWS, ShelfState
 AHEAD_ROWS = 2                                   # rows each way whose covers are prepared before they scroll into view
 RAIL_MIN_UNITS = 640                             # the rail of views needs a wide window (the uConsole in landscape is about 690 units)
 RAIL_UNITS = 96
-VIEW_NAMES = {"library": N_("Library"), "series": N_("Series"), "recent": N_("Recent"), "favourites": N_("Favourites")}
+VIEW_NAMES = {"library": N_("Library"), "recent": N_("Recent"), "favourites": N_("Favourites")}
 
 
 @dataclass(frozen=True)
@@ -78,7 +78,7 @@ def draw_shelf(p: Painter, area: pygame.Rect, state: ShelfState, size: str,
     cols = shelf_columns(area.w, cell[0])
     state.columns = cols
     cell_w = area.w // cols
-    grid_title = tr_var(VIEW_NAMES[state.view]) if not state.series else state.series
+    grid_title = tr_var(VIEW_NAMES[state.view])
     all_bands = bands(area.w, cell, head_h, len(state.continuing) if state.row_visible else 0, len(state.entries), grid_title)
     total = all_bands[-1].y + all_bands[-1].h if all_bands else 0
     focus = _focus_band(all_bands, state)

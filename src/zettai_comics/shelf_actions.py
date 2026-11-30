@@ -4,19 +4,20 @@ from __future__ import annotations
 
 import os
 
-from zettai_core.i18n import N_, tr, tr_var, trn
-from zettai_media.library import normalize_tag, parse_tag_edits
+from zettai_core.i18n import N_, tr, tr_var
+from zettai_media.library import normalize_tag
 from zettai_media.pick import PickRequest
 from zettai_media.pick_layer import PickWaitLayer
 from zettai_media.folders_layer import folders_layer
 from zettai_ui.dialogs import TextInputLayer, choice_layer
 
-from .catalogue import SORTS, SeriesEntry
+from .catalogue import SORTS
 from .screen import VIEW_NAMES
+from .tagpicker import TagPicker
 from .sheet import ComicSheetLayer, SheetActions, reveal_in_explorer
 
 SIZES = ("small", "medium", "large")
-SORT_NAMES = {"series": N_("Series, then number"), "title": N_("Title"), "added": N_("Recently added"), "read": N_("Recently read")}
+SORT_NAMES = {"title": N_("Title"), "added": N_("Recently added"), "read": N_("Recently read")}
 FILTER_NAMES = {"all": N_("All"), "unread": N_("Unread"), "reading": N_("Reading"), "finished": N_("Finished")}
 
 
@@ -31,7 +32,7 @@ class ShelfActions:
         elif action == "shelf.open":
             self._open_current()
         elif action == "shelf.read_now":
-            if s.zone != "rail" and s.current is not None and not isinstance(s.current, SeriesEntry):
+            if s.zone != "rail" and s.current is not None:
                 self.open_comic(s.current.path)
         elif action == "shelf.view_next":
             s.step_view(1)
@@ -65,7 +66,7 @@ class ShelfActions:
     # --- settings read here
     def _sort(self) -> str:
         value = self.settings_store.get("comics_library.sort")
-        return value if value in SORTS else "series"
+        return value if value in SORTS else "title"
 
     def _size(self) -> str:
         value = self.settings_store.get("comics_library.cover_size")
@@ -81,10 +82,7 @@ class ShelfActions:
             s.move("nav.right")
             return
         e = s.current
-        if isinstance(e, SeriesEntry):
-            s.open_series(e.name)
-            self.refresh()
-        elif e is not None:
+        if e is not None:
             if s.zone == "continue" or not self.settings_store.get("comics_library.sheet"):
                 self.open_comic(e.path)                   # the continue row resumes at once
             else:
@@ -112,18 +110,8 @@ class ShelfActions:
             self.toast(tr("Could not open the explorer: {reason}", reason=problem))
 
     def _back(self) -> None:
-        """Esc on the shelf: clears a selection, then leaves a series page; nothing else (the shelf is the home of the app)."""
-        if self.state.selected:
-            self.state.selected.clear()
-            return
-        if not self.state.series:
-            return
-        name = self.state.leave_series()
-        self.refresh()
-        for i, e in enumerate(self.state.entries):
-            if getattr(e, "heading", "") == name:
-                self.state.cursor = i
-                break
+        """Esc on the shelf: clears a selection; nothing else (the shelf is the home of the app)."""
+        self.state.selected.clear()
 
     # --- sorting and folders
     def _ask_sort(self) -> None:
@@ -162,13 +150,10 @@ class ShelfActions:
             s.move("nav.right")
 
     def _targets(self) -> list[str]:
-        """The comics an action applies to: the selection, else the one under the focus; a series stands for its issues."""
+        """The comics an action applies to: the selection, else the one under the focus."""
         s = self.state
         picked = [e for e in s.entries if e.path in s.selected] or ([s.current] if s.current is not None and s.zone != "rail" else [])
-        out: list[str] = []
-        for e in picked:
-            out += [i.path for i in self.catalogue.issues(e.name)] if isinstance(e, SeriesEntry) else [e.path]
-        return out
+        return [e.path for e in picked]
 
     def _mark(self) -> None:
         paths = self._targets()
@@ -185,27 +170,14 @@ class ShelfActions:
 
     # --- tags and favourites
     def _ask_tags(self, paths: list[str]) -> None:
-        cat = self.catalogue
         if not paths:
             return
-        if not cat.has_tags:
+        if not self.catalogue.has_tags:
             self.toast(tr("Tags are unavailable"))
             return
-        if len(paths) == 1:
-            prompt = tr("Tags: {tags}", tags=" ".join(cat.tags_of(paths[0])) or tr("none"))
-        else:
-            prompt = trn("{n} comic", "{n} comics", len(paths))
-
-        def submit(value: str) -> str | None:
-            add, remove = parse_tag_edits(value)
-            cat.tag(paths, add, remove)
-            self.state.selected.clear()
-            self.refresh()
-            self.toast(tr("Tags changed"))
-            return None
-
-        self.push(TextInputLayer(tr("Tags"), prompt, "", submit, select="end", complete=cat.complete,
-                                 hint=tr("artist:mimo adds · -sci-fi removes · Tab completes")))
+        layer = TagPicker(self.catalogue, paths, self, self.refresh).layer()
+        layer.after_close = self.state.selected.clear
+        self.push(layer)
 
     def _favourite(self, paths: list[str]) -> None:
         on = self.catalogue.toggle_favourite(paths)

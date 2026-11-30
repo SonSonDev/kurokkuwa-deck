@@ -1,5 +1,10 @@
 # Decisions (newest first)
 
+## 2026-11-30 — Comics: no guessed series, and tags edited with a checklist
+- Owner: « on va retirer ça et j'utiliserai le tag `serie:berserk` » and « je n'aime pas du tout la manière dont on ajoute ou retire les tags ».
+- Choice: removed the series guessed from file names/folders (Series view, series page, `SeriesEntry`, the series sort, the planned overrides). `Entry` has no series or number; a cover shows its title and its progress or page count. The scanner still fills `series` and `number` in the shared index (other apps and the index are untouched); Comics ignores them. Tags are added and removed with a **checklist** (`tagpicker.py`): A toggles a tag for all the comics aimed at, « some of them » for a mixed selection, a last row makes a new tag (namespace from a list, then the value typed with completion). Offered alternatives the owner did not pick: namespace/value as two lists, an improved text field.
+- Back out: `git revert` (the guessed series come back); tags already made stay in `library.db`.
+
 ## 2026-11-30 — Tags, favourites and selection in Comics (L3, step 2)
 - Choice: `Catalogue` takes the explorer's `library.db` (one vocabulary of tags and favourites everywhere) and hands out entries carrying `tags` and `favourite`; **everything stays behind the gate** (a hidden comic cannot be tagged, favourited, listed or counted, and the tag list is counted over the comics of the library only, not over every file the explorer tagged). A tag filter combines tags with AND (`artist:*` = any artist) and applies in every view and inside a series page. Actions apply to the selection (`S` toggles and moves on, `Ctrl+A` all, Esc clears), else to the comic under the focus; a series stands for all its issues. Favourite on a group makes all of it a favourite, or removes all if all were.
 - Marks drawn with lines instead of glyphs (the star, the tick): the skins' fonts do not all have ✓ or ★ (the monospace one showed an empty box). The gallery tile still types them (to fix on its own).

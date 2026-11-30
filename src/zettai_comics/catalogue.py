@@ -16,7 +16,7 @@ from zettai_media.library import Library
 from zettai_media.progress import ProgressStore
 
 FILTERS = ("all", "unread", "reading", "finished")
-SORTS = ("series", "title", "added", "read")        # "read": the ones read most recently first
+SORTS = ("title", "added", "read")        # "read": the ones read most recently first
 
 
 class Gate(Protocol):
@@ -35,8 +35,6 @@ class OpenGate:
 class Entry:
     path: str
     title: str
-    series: str
-    number: float | None
     pages: int                  # 0 while the archive has not been read yet
     status: str                 # "new", "reading" or "finished"
     fraction: float             # how far the reader got, 0..1
@@ -46,40 +44,16 @@ class Entry:
 
     @property
     def heading(self) -> str:
-        """The first line under a cover: its series, else its own title (the shelf is sorted by series, so it reads as a run)."""
-        return self.series or self.title
+        """The first line under a cover: its title. Comics are grouped by tags (`serie:berserk`), not by a guessed series."""
+        return self.title
 
     @property
     def caption(self) -> str:
-        """The second line: its number and how far the reader got; the title when the series has no number for it."""
-        bits = []
-        if self.number is not None:
-            bits.append("#" + number_text(self.number))
-        elif self.series and self.title != self.series:
-            bits.append(self.title)
+        """The second line: how far the reader got, else the number of pages when the archive was read."""
         if self.status == "reading":
-            bits.append(f"{round(self.fraction * 100)}%")
-        return " ".join(bits)
+            return f"{round(self.fraction * 100)}%"
+        return trn("{n} page", "{n} pages", self.pages) if self.pages else ""
 
-
-@dataclass(frozen=True)
-class SeriesEntry:
-    """Several comics of one series, shown as one cover (its first issue) that opens the series page."""
-    name: str
-    path: str                   # the first issue: its cover stands for the series, and it is what the covers' cache is keyed by
-    count: int
-    read: int                   # issues finished
-    status: str                 # "new" (none opened), "reading" or "finished" (all read)
-    fraction: float             # share of the issues finished
-    updated: float
-
-    @property
-    def heading(self) -> str:
-        return self.name
-
-    @property
-    def caption(self) -> str:
-        return trn("{n} issue", "{n} issues", self.count)
 
 def _tagged(entry: Entry, selectors) -> bool:
     """Every selector matches one of the comic's tags: a tag name, or `artist:*` for any tag of a namespace."""
@@ -92,19 +66,6 @@ def _wanted(entry, filter: str) -> bool:
     return filter == "all" or entry.status == {"unread": "new"}.get(filter, filter)
 
 
-def _series_entry(name: str, issues: list[Entry]) -> SeriesEntry:
-    read = sum(1 for e in issues if e.status == "finished")
-    started = any(e.status != "new" for e in issues)
-    status = "finished" if read == len(issues) else "reading" if started else "new"
-    return SeriesEntry(name, issues[0].path, len(issues), read, status, read / len(issues), max(e.updated for e in issues))
-
-
-def number_text(number: float | None) -> str:
-    if number is None:
-        return ""
-    return str(int(number)) if number == int(number) else f"{number:g}"
-
-
 class Catalogue:
     def __init__(self, store: ProgressStore, gate: Gate | None = None, library: Library | None = None):
         self.store, self.gate, self.library = store, gate or OpenGate(), library
@@ -114,11 +75,11 @@ class Catalogue:
         return self.store.index
 
     # --- reading the library
-    def entries(self, filter: str = "all", sort: str = "series", tags: tuple[str, ...] | list[str] = ()) -> list[Entry]:
+    def entries(self, filter: str = "all", sort: str = "title", tags: tuple[str, ...] | list[str] = ()) -> list[Entry]:
         self.store.flush()                                         # what the reader just recorded counts at once
         places = self.index.progress_map("comics")
         out = []
-        for item in self.index.items("comics", order="added" if sort == "added" else "series"):
+        for item in self.index.items("comics", order="added" if sort == "added" else "title"):
             if not self.gate.visible(item.path):
                 continue
             entry = self._entry(item, places.get(item.path))
@@ -131,29 +92,12 @@ class Catalogue:
         out = self._decorate(out)
         return [e for e in out if _tagged(e, tags)] if tags else out
 
-    def series(self, filter: str = "all", tags=()) -> list[Entry | SeriesEntry]:
-        """One tile per series (a comic alone in its series is shown as itself), in alphabetical order."""
-        groups: dict[str, list[Entry]] = {}
-        for e in self.entries("all", "series", tags):
-            groups.setdefault(e.heading, []).append(e)
-        out: list[Entry | SeriesEntry] = []
-        for name in sorted(groups, key=natural_key):
-            issues = groups[name]
-            tile = issues[0] if len(issues) == 1 else _series_entry(name, issues)
-            if _wanted(tile, filter):
-                out.append(tile)
-        return out
-
-    def issues(self, name: str, filter: str = "all", tags=()) -> list[Entry]:
-        """The comics of one series, in reading order."""
-        return [e for e in self.entries(filter, "series", tags) if e.heading == name]
-
     def recent(self, filter: str = "all", tags=()) -> list[Entry]:
         """What was opened, the latest first."""
         return [e for e in self.entries(filter, "read", tags) if e.updated > 0]
 
     def favourites(self, filter: str = "all", tags=()) -> list[Entry]:
-        return [e for e in self.entries(filter, "series", tags) if e.favourite]
+        return [e for e in self.entries(filter, "title", tags) if e.favourite]
 
     def continuing(self, limit: int = 12) -> list[Entry]:
         """Started and not finished, most recently read first."""
@@ -249,4 +193,4 @@ class Catalogue:
         else:
             total = place.total or pages or 1
             status, fraction, updated = "reading", min(1.0, (place.position + 1) / total), place.updated
-        return Entry(item.path, item.title or item.path, item.series, item.number, pages, status, fraction, updated)
+        return Entry(item.path, item.title or item.path, pages, status, fraction, updated)

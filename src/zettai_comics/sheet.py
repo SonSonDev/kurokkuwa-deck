@@ -18,7 +18,7 @@ from zettai_ui.layers import CLOSE
 from zettai_ui.painter import Painter
 from zettai_ui.views import MenuRow
 
-from .catalogue import Entry, number_text
+from .catalogue import Entry
 
 COVER_BUCKET = 384
 
@@ -57,10 +57,8 @@ def rows_for(e: Entry) -> list[tuple[str, str]]:
 
 
 def facts_for(e: Entry) -> list[str]:
-    """Plain lines under the title: series and number, pages, how far the reader got."""
+    """Plain lines under the title: pages, how far the reader got, the tags."""
     lines = []
-    if e.series:
-        lines.append(e.series + (" #" + number_text(e.number) if e.number is not None else ""))
     if e.pages:
         lines.append(trn("{n} page", "{n} pages", e.pages))
     if e.status == "finished":
