@@ -19,7 +19,8 @@ Personal tool. The explorer is the companion of [zettai-explorer](https://github
 ## Run and test
 
 ```
-PYTHONPATH=src python3 -m unittest discover -s tests   # unit tests
+PYTHONPATH=src python3 -m unittest discover -s tests   # unit tests (about 290 s on the Pi)
+python3 tools/runtests.py [-v] [filter…]               # same tests, one process per module, all cores (about 140 s)
 PYTHONPATH=src python3 -m zettai_explorer [folder]     # the explorer
 PYTHONPATH=src python3 -m zettai_explorer --select FILE        # open on its folder with the file under the cursor
 PYTHONPATH=src python3 -m zettai_explorer --pick --result R.json [--kind comic] [--multiple] [--dirs] [--start FOLDER]

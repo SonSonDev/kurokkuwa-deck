@@ -1,5 +1,14 @@
 # Decisions (newest first)
 
+## 2026-11-30 — Parallel test runner
+- Problem: the whole suite (1234 tests) takes ~290 s on the CM4 through `unittest discover`, so it was run rarely and a
+  run was once killed; most of the time is the skin contract tests (every skin x variant x size).
+- Choice: `tools/runtests.py` starts one `unittest` process per test module, as many at once as cores, biggest files first
+  (70 modules in ~140 s on 4 cores); `-v` lists the slowest modules, arguments filter modules by name. The tests are
+  unchanged and `unittest discover` stays the reference. Processes, not threads: a thread-pool version hung on the Pi.
+- Also fixed: a gallery test read the real `~/Pictures` (broke the "temporary folders only" rule).
+- Back out: delete `tools/runtests.py`.
+
 ## 2026-11-29 — Settings reorganised: categories, groups, sections, and no catch-all
 - Problem (owner): everything about viewing lived in one "Viewer" group (22 settings mixing pictures, comics, text, sound and
   video), the group list was a flat row of eleven names, and related settings were far apart (a comic strip step in "basic",

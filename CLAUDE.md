@@ -37,7 +37,7 @@
 - Every user-visible string goes through `tr()`/`trn()`/`N_()` with a **literal** English text and `{placeholders}` (no f-strings, no concatenation); data (file names, paths, app names) is never translated. After adding or changing a string run `python3 tools/i18n.py update`; the tests fail when catalogs and code drift apart.
 
 ## Quality gates
-- `PYTHONPATH=src python3 -m unittest discover -s tests` green before saying a task is done (say what was run). New logic ships with tests; bug fixes start with a failing test.
+- `PYTHONPATH=src python3 -m unittest discover -s tests` green before saying a task is done (say what was run); `python3 tools/runtests.py` runs the same tests in parallel, about twice as fast, and takes module names as filters while iterating. New logic ships with tests; bug fixes start with a failing test.
 - Tests use temporary directories, **never real user folders**.
 - Anything visual is checked headless: `python3 tools/shots.py OUTDIR [skin…]` renders every skin and variant at 1280x720, 720x1280, 800x480 and 1920x1080 (list, selection, help, menus, shortcut editor, grid); look at the images, then add a contract test for what went wrong.
 
