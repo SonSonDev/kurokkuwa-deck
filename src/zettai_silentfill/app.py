@@ -24,11 +24,11 @@ from zettai_ui.dialogs import TextInputLayer, choice_layer
 from zettai_ui.display import detect_ppi, hide_pointer
 from zettai_ui.input import chord_from_event, held_modifiers, wheel_chord
 from zettai_ui.layerstack import LayerStack
+from zettai_ui.shell import AppShell
 from zettai_ui.layers import HelpLayer, KeymapLayer, MenuItem, MenuLayer
-from zettai_ui.metrics import make_metrics
 from zettai_ui.painter import Painter
 from zettai_ui.settings_layer import SettingsLayer
-from zettai_ui.skin import make_skin, next_variant, skin_class, skin_keys
+from zettai_ui.skin import next_variant
 from zettai_ui.trackball_input import TrackballInput, route_ball_steps, trackball_test_layer
 
 from .actions import ACTIONS, CONTEXTS
@@ -45,14 +45,12 @@ from zettai_core.worker import Worker
 from .client import Cancelled
 
 APP_NAME = "zettai-silentfill"
-TOAST_SECONDS = 3.5
-SCALE_STEP = 0.1
 REFRESH_SECONDS = {"off": 0, "half": 30, "minute": 60, "five": 300}
 PREVIEW_DELAY_S = 0.15
 CACHE_ITEMS = 60               # thumbnails and text snippets kept in memory
 
 
-class App:
+class App(AppShell):
     def __init__(self, screen: pygame.Surface, *, server: str | None = None, cfg_dir: Path | None = None,
                  shared_dir: Path | None = None, ppi: float | None = None, use_default_keys: bool = False,
                  client_factory=SilentFillClient, downloads: Path | None = None):
@@ -99,32 +97,6 @@ class App:
         if key == "general.language":
             use_language(self.settings_store.get(key), self.appearance.language)
             self.dirty = True
-
-    def _apply_appearance(self) -> None:
-        a = self.appearance
-        self.skin = make_skin(a.skin, a.variant)
-        w, h = self.screen.get_size()
-        self.metrics = make_metrics(w, h, self.ppi, a.ui_scale)
-        self.dirty = True
-
-    def _save_appearance(self) -> None:
-        try:
-            self.appearance.save(self.shared_dir / "appearance.json")
-        except OSError as exc:
-            self.toast(tr("Could not save the appearance: {error}", error=exc))
-
-    def _set_look(self, skin_key: str, variant: str) -> None:
-        self.appearance.skin, self.appearance.variant = skin_key, variant
-        self._apply_appearance()
-        self._save_appearance()
-        self.toast(f"{self.skin.label} · {self.skin.variant_title()}")
-
-    def toast(self, text: str) -> None:
-        self._toast, self._toast_until, self.dirty = text, time.monotonic() + TOAST_SECONDS, True
-
-    def _save_keymap(self, km: Keymap) -> None:
-        if not self.use_default_keys:
-            km.save(self.keymap_path)
 
     @property
     def context(self) -> str:
@@ -327,11 +299,7 @@ class App:
         elif action == "app.theme":
             self._set_look(self.skin.key, next_variant(self.skin))
         elif action in ("app.scale_up", "app.scale_down"):
-            step = SCALE_STEP if action == "app.scale_up" else -SCALE_STEP
-            self.appearance.ui_scale = round(min(2.0, max(0.6, self.appearance.ui_scale + step)), 2)
-            self._apply_appearance()
-            self._save_appearance()
-            self.toast(tr("Interface size: {percent} %", percent=round(self.appearance.ui_scale * 100)))
+            self.scale_ui(action)
         elif self.layers:
             self.layers.dispatch(action)
         elif action == "nav.cancel" and self.transfer is not None:
@@ -572,20 +540,9 @@ class App:
         items.append(MenuItem(tr("Customize shortcuts…"), run=lambda: self.run_action("app.keymap")))
         self.layers.append(MenuLayer(tr("Actions"), items))
 
-    def _look_menu(self) -> MenuLayer:
-        items, current = [], 0
-        for key in skin_keys():
-            cls = skin_class(key)
-            for variant in cls.variants:
-                on = key == self.skin.key and variant == self.skin.variant
-                current = len(items) if on else current
-                items.append(MenuItem(f"{cls.label} · {cls(variant).variant_title()}", checked=on, run=lambda k=key, v=variant: self._set_look(k, v)))
-        return MenuLayer(tr("Appearance"), items, cursor=current, key="look")
-
     # --- drawing
     def draw(self) -> None:
-        if self._toast and time.monotonic() > self._toast_until:
-            self._toast = ""
+        self.current_toast()
         p = Painter(self.screen, self.skin, self.metrics)
         panes = self._panes()
         self.state.follow(list_viewport(panes))

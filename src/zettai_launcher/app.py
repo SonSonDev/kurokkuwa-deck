@@ -28,12 +28,13 @@ from zettai_ui.input import chord_from_event, held_modifiers, lone_modifier, whe
 from zettai_ui.homeview import draw_home, home_viewport
 from zettai_ui.dialogs import choice_layer
 from zettai_ui.layerstack import LayerStack
+from zettai_ui.shell import AppShell
 from zettai_ui.layers import HelpLayer, KeymapLayer, MenuItem, MenuLayer
 from zettai_ui.settings_layer import SettingsLayer
 from zettai_ui.trackball_input import TrackballInput, route_ball_steps, trackball_test_layer
 from zettai_ui.metrics import Viewport, make_metrics, scroll_to
 from zettai_ui.painter import Painter
-from zettai_ui.skin import make_skin, next_variant, skin_class, skin_keys
+from zettai_ui.skin import make_skin, next_variant
 from zettai_ui.views import AppView, FooterView, HomeHeaderView
 
 from .actions import ACTIONS, CONTEXTS
@@ -50,12 +51,12 @@ from zettai_core.log import get as get_logger, setup as setup_log
 _log = get_logger(__name__)
 
 APP_ID = "launcher-ui"  # Wayland app_id of the launcher window: launcher-home and launcher-kill look for it
-TOAST_SECONDS = 15
-SCALE_STEP = 0.1
 SORT_LABELS = {"az": N_("Alphabetical"), "custom": N_("Custom"), "usage": N_("Most used")}
 
 
-class LauncherApp:
+class LauncherApp(AppShell):
+    TOAST_SECONDS = 15                    # long enough to read « did not open — H hides it »
+
     def __init__(self, screen: pygame.Surface, paths: Paths | None = None, *, windows: Windows | None = None,
                  popen=subprocess.Popen, ppi: float | None = None, use_default_keys: bool = False,
                  on_progress=None):
@@ -86,7 +87,7 @@ class LauncherApp:
         self.layers = LayerStack()
         self.running_flag, self.dirty, self.focused = True, True, True
         self.asking_quit = False
-        self._toast, self._toast_until, self._toast_app = "", 0.0, ""
+        self._toast_app = ""
         self._pending_mod: str | None = None
         self._last_poll, self._last_minute = 0.0, ""
         for problem in (*self.state.problems, *self.appearance.problems, *self.keymap.problems,
@@ -111,19 +112,6 @@ class LauncherApp:
             self._save_state()
             self.dirty = True
 
-    def _apply_appearance(self) -> None:
-        a = self.appearance
-        self.skin = make_skin(a.skin, a.variant)
-        w, h = self.screen.get_size()
-        self.metrics = make_metrics(w, h, self.ppi, a.ui_scale)
-        self.dirty = True
-
-    def _set_look(self, skin_key: str, variant: str) -> None:
-        self.appearance.skin, self.appearance.variant = skin_key, variant
-        self._apply_appearance()
-        self._save(lambda: self.appearance.save(self.paths.shared / "appearance.json"), tr("appearance"))
-        self._set_toast(f"{self.skin.label} · {self.skin.variant_title()}")
-
     def _save(self, fn, what: str) -> None:
         try:
             fn()
@@ -134,7 +122,8 @@ class LauncherApp:
         self._save(lambda: self.state.save(self.paths.state), tr("launcher state"))
 
     def _set_toast(self, text: str, app: str = "") -> None:
-        self._toast, self._toast_until, self._toast_app, self.dirty = text, time.monotonic() + TOAST_SECONDS, app, True
+        self._toast_app = app                 # the app the notice is about: H hides it
+        self.toast(text)
 
     # --- gamepad
     def _set_pad_mode(self, mode: str) -> None:
@@ -147,6 +136,14 @@ class LauncherApp:
         write_map(self.paths.pad_map, self.pad_store.profile_for(self.pad_ctx) if self.pad_ctx else None)
 
     # --- helpers
+    @property
+    def shared_dir(self):
+        return self.paths.shared
+
+    @property
+    def keymap_path(self):
+        return self.paths.keymap
+
     @property
     def context(self) -> str:
         return self.layers.context("home")
@@ -266,19 +263,11 @@ class LauncherApp:
             names = list(self.skin.variants)
             self._set_look(self.skin.key, names[(names.index(self.skin.variant) - 1) % len(names)])
         elif action in ("app.scale_up", "app.scale_down"):
-            step = SCALE_STEP if action == "app.scale_up" else -SCALE_STEP
-            self.appearance.ui_scale = round(min(2.0, max(0.6, self.appearance.ui_scale + step)), 2)
-            self._apply_appearance()
-            self._save(lambda: self.appearance.save(self.paths.shared / "appearance.json"), tr("appearance"))
-            self._set_toast(tr("Interface size: {percent} %", percent=round(self.appearance.ui_scale * 100)))
+            self.scale_ui(action)
         elif self.layers:
             self.layers.dispatch(action)
         else:
             self._home_action(action)
-
-    def _save_keymap(self, km: Keymap) -> None:
-        if not self.use_default_keys:
-            km.save(self.paths.keymap)
 
     # --- the home screen
     def _home_action(self, action: str) -> None:
@@ -404,16 +393,6 @@ class LauncherApp:
         self.home.reset_order()
         self._save_state()
 
-    def _look_menu(self) -> MenuLayer:
-        items, current = [], 0
-        for key in skin_keys():
-            cls = skin_class(key)
-            for variant in cls.variants:
-                on = key == self.skin.key and variant == self.skin.variant
-                current = len(items) if on else current
-                items.append(MenuItem(f"{cls.label} · {cls(variant).variant_title()}", checked=on, run=lambda k=key, v=variant: self._set_look(k, v)))
-        return MenuLayer(tr("Appearance"), items, cursor=current, key="look")
-
     def _pad_screen(self):
         scopes = ["launcher", "default"]
         if not self.home.current.special:
@@ -446,8 +425,7 @@ class LauncherApp:
 
     # --- drawing
     def draw(self) -> None:
-        if self._toast and time.monotonic() > self._toast_until:
-            self._toast = ""
+        self.current_toast()
         p = Painter(self.screen, self.skin, self.metrics)
         vp, h = self.viewport(), self.home
         total_rows = -(-len(h.apps) // vp.columns)

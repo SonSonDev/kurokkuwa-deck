@@ -23,15 +23,16 @@ from zettai_ui.display import detect_ppi, hide_pointer
 from zettai_core.settings_store import SettingsStore
 from zettai_ui.input import chord_from_event, held_modifiers, wheel_chord
 from zettai_ui.layerstack import LayerStack
+from zettai_ui.shell import AppShell
 from zettai_ui.layers import HelpLayer, KeymapLayer, MenuItem, MenuLayer
 from zettai_ui.settings_layer import SettingsLayer
 from zettai_ui.trackball_input import TrackballInput, route_ball_steps, trackball_test_layer
 from zettai_ui.actionmenu import actions_menu
 from zettai_ui.framerate import frame_rate
-from zettai_ui.metrics import Viewport, make_metrics
+from zettai_ui.metrics import Viewport
 from zettai_ui.painter import Painter
 from zettai_ui.views import PreviewView
-from zettai_ui.skin import make_skin, next_variant, skin_class, skin_keys
+from zettai_ui.skin import next_variant
 from zettai_ui import skins
 
 from .action_groups import group_title, grouped
@@ -66,11 +67,9 @@ from zettai_core.log import get as get_logger
 log = get_logger(__name__)
 
 APP_NAME = "zettai-explorer"
-TOAST_SECONDS = 3.5
-SCALE_STEP = 0.1
 
 
-class App:
+class App(AppShell):
     def __init__(self, screen: pygame.Surface, *, start_dir: str, cfg_dir: Path | None = None,
                  shared_dir: Path | None = None, ppi: float | None = None, use_default_keys: bool = False,
                  trash: Trash | None = None, cache_dir: Path | None = None, data_dir: Path | None = None,
@@ -143,29 +142,7 @@ class App:
         self._apply_appearance()
 
     # --- appearance
-    def _apply_appearance(self) -> None:
-        a = self.appearance
-        self.skin = make_skin(a.skin, a.variant)
-        w, h = self.screen.get_size()
-        self.metrics = make_metrics(w, h, self.ppi, a.ui_scale)
-        self.dirty = True
-
-    def _save_appearance(self) -> None:
-        try:
-            self.appearance.save(self.shared_dir / "appearance.json")
-        except OSError as exc:
-            self.toast(tr("Could not save the appearance: {error}", error=exc))
-
-    def _set_look(self, skin_key: str, variant: str) -> None:
-        self.appearance.skin, self.appearance.variant = skin_key, variant
-        self._apply_appearance()
-        self._save_appearance()
-        self.toast(f"{self.skin.label} · {self.skin.variant_title()}")
-
     # --- helpers
-    def toast(self, text: str) -> None:
-        self._toast, self._toast_until, self.dirty = text, time.monotonic() + TOAST_SECONDS, True
-
     def _sort_setting(self) -> SortSpec:
         get = self.settings_store.get
         return SortSpec(SortKey(get("explorer.sort_key")), get("explorer.sort_reverse"), get("explorer.dirs_first"))
@@ -216,10 +193,6 @@ class App:
                     store.set("explorer." + name, value)
         finally:
             self._syncing = False
-
-    def _save_keymap(self, km: Keymap) -> None:
-        if not self.use_default_keys:
-            km.save(self.keymap_path)
 
     @property
     def context(self) -> str:
@@ -419,11 +392,7 @@ class App:
         elif action == "app.theme":
             self._set_look(self.skin.key, next_variant(self.skin))
         elif action in ("app.scale_up", "app.scale_down"):
-            step = SCALE_STEP if action == "app.scale_up" else -SCALE_STEP
-            self.appearance.ui_scale = round(min(2.0, max(0.6, self.appearance.ui_scale + step)), 2)
-            self._apply_appearance()
-            self._save_appearance()
-            self.toast(tr("Interface size: {percent} %", percent=round(self.appearance.ui_scale * 100)))
+            self.scale_ui(action)
         elif action.startswith("media."):
             self._media_action(action)
         elif top is not None:
@@ -536,16 +505,6 @@ class App:
                   MenuItem(tr("Customize shortcuts…"), run=lambda: self.run_action("app.keymap"))]
         return actions_menu(sections, self.keymap, self.run_action, self.layers.append, extras, cursor=cursor)
 
-    def _look_menu(self) -> MenuLayer:
-        items, current = [], 0
-        for key in skin_keys():
-            cls = skin_class(key)
-            for variant in cls.variants:
-                on = key == self.skin.key and variant == self.skin.variant
-                current = len(items) if on else current
-                items.append(MenuItem(f"{cls.label} · {cls(variant).variant_title()}", checked=on, run=lambda k=key, v=variant: self._set_look(k, v)))
-        return MenuLayer(tr("Appearance"), items, cursor=current, key="look")
-
     def _sort_menu(self) -> MenuLayer:
         b = self.browser
         items = [MenuItem(tr_var(SORT_NAMES[k.value]).capitalize(), checked=b.sort.key is k, run=lambda k=k: self._set_sort(key=k)) for k in SortKey]
@@ -570,8 +529,7 @@ class App:
 
     # --- drawing
     def draw(self) -> None:
-        if self._toast and time.monotonic() > self._toast_until:
-            self._toast = ""
+        self.current_toast()
         p = Painter(self.screen, self.skin, self.metrics)
         geoms = self.geometry()
         if not self._is_dual():
