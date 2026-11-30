@@ -40,7 +40,7 @@ from .state import FILTER_LABELS, ListState
 from .system import copy_to_clipboard, download_dir, is_web_address, open_in_browser, read_clipboard
 from .localfiles import check_uploadable, complete_path, expand
 from .transfer import TransferJob
-from .worker import Worker
+from zettai_core.worker import Worker
 from .client import Cancelled
 
 APP_NAME = "zettai-silentfill"
@@ -77,8 +77,8 @@ class App:
         self.client_factory = client_factory
         self.client: SilentFillClient | None = None
         self.downloads = downloads or download_dir()
-        self.worker = Worker()
-        self.uploader = Worker()                  # its own thread: a big upload must not hold up the list and the previews
+        self.worker = Worker("silentfill-net")
+        self.uploader = Worker("silentfill-upload")                  # its own thread: a big upload must not hold up the list and the previews
         self.transfer: TransferJob | None = None
         self.state = ListState()
         self.layers: list = []

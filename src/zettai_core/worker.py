@@ -1,5 +1,5 @@
-"""Runs network calls off the UI thread. Results come back through `poll()`, called by the main loop, so every callback
-runs on the UI thread and screens never need locks. Pure (no Pygame)."""
+"""Runs slow calls (network, disk) off the UI thread. Results come back through `poll()`, called by the main loop, so every
+callback runs on the UI thread and screens never need locks. Pure (no Pygame)."""
 from __future__ import annotations
 
 import queue
@@ -7,14 +7,21 @@ import threading
 from collections.abc import Callable
 from typing import Any
 
+from .log import get as get_logger
+
+log = get_logger(__name__)
+
 Done = Callable[[Any, "Exception | None"], None]
 
 
 class Worker:
-    def __init__(self) -> None:
+    """One background thread running submitted jobs in order. `done(value, error)` runs on the thread that calls `poll()`."""
+
+    def __init__(self, name: str = "zettai-worker") -> None:
+        self.name = name
         self._jobs: queue.Queue = queue.Queue()
         self._results: queue.Queue = queue.Queue()
-        self._thread = threading.Thread(target=self._run, name="silentfill-net", daemon=True)
+        self._thread = threading.Thread(target=self._run, name=name, daemon=True)
         self._thread.start()
         self.pending = 0                      # jobs submitted whose callback has not run yet (UI thread only)
 
@@ -28,6 +35,7 @@ class Worker:
             try:
                 self._results.put((done, fn(), None))
             except Exception as exc:          # noqa: BLE001 - handed to the callback, which decides what to tell the user
+                log.debug("%s: a job failed: %r", self.name, exc)
                 self._results.put((done, None, exc))
 
     def poll(self) -> bool:
@@ -42,5 +50,9 @@ class Worker:
             done(value, error)
             ran = True
 
-    def stop(self) -> None:
+    def stop(self, join: bool = False) -> None:
+        """Ask the thread to end (a job being run is finished first); `join` waits for it, so nothing is still writing when
+        the caller removes the folder it wrote in."""
         self._jobs.put(None)
+        if join:
+            self._thread.join(5)

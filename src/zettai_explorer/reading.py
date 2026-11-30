@@ -3,13 +3,11 @@
 Pure functions; widths are measured through a callable the viewer supplies, so nothing here needs a window."""
 from __future__ import annotations
 
-import os
 import re
-import shutil
-import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from zettai_core.atomic import write_atomic
 from zettai_core.log import get as get_logger
 log = get_logger(__name__)
 
@@ -49,27 +47,8 @@ def load_text(path: str | Path, limit: int = MAX_BYTES) -> TextFile:
 
 
 def save_text(path: str | Path, text: str, *, encoding: str = "utf-8", newline: str = "\n") -> None:
-    """Replace the file's content atomically: written beside it under a temporary name, then renamed over it. Keeps the
-    permissions. Raises OSError (the original is then untouched) or UnicodeEncodeError if `encoding` cannot hold the text."""
-    path = Path(path)
-    data = text.replace("\n", newline).encode(encoding)
-    fd, tmp = tempfile.mkstemp(prefix="." + path.name + ".", suffix=".zettai-part", dir=path.parent)
-    try:
-        with os.fdopen(fd, "wb") as f:
-            f.write(data)
-            f.flush()
-            os.fsync(f.fileno())
-        try:
-            shutil.copymode(path, tmp)
-        except OSError as exc:
-            log.debug("save_text: ignored %s", exc)
-        os.replace(tmp, path)
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError as exc:
-            log.debug("save_text: ignored %s", exc)
-        raise
+    """Replace the file's content atomically (`zettai_core.atomic`), keeping its permissions. Raises OSError (the original is then untouched) or UnicodeEncodeError if `encoding` cannot hold the text."""
+    write_atomic(path, text.replace("\n", newline).encode(encoding), fsync=True)
 
 
 def newline_of(lines_text: str) -> str:

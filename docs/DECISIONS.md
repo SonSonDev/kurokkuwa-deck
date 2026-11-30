@@ -1,5 +1,10 @@
 # Decisions (newest first)
 
+## 2026-11-30 — One Worker and one atomic writer
+- Problem (audit): `Worker` existed twice (Silent Fill, EH) and the « temporary file, then rename » dance was written nine times, each slightly different (permissions, cleanup after a failure, fsync).
+- Choice: `zettai_core.worker.Worker(name)` and `zettai_core.atomic.write_atomic(path, data, private=, fsync=)`. The temporary file never survives a failure (the old `write_json` left `.tmp` behind), permissions of the replaced file are kept, secrets are `0o600`. EH's pure layers may not import the toolkit, so they share one local copy (`zettai_eh/store/atomic.py`) until the toolkit has its own repository.
+- Back out: revert the commit; behaviour is unchanged for callers.
+
 ## 2026-11-30 — Quality ratchet instead of a linter
 - Problem: no linter is installed on the Pi and the audit (`AUDIT.md`) found debt that nothing stops from growing.
 - Choice: `tests/test_quality.py` (standard library only): no unused import (`# noqa` for a deliberate one), no new file over

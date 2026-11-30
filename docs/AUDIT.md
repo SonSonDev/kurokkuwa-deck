@@ -67,7 +67,7 @@ The ten modules above have no test naming them; `jsonstore` (the atomic writer e
 ## Suggested order
 1. Quick wins — **done 2026-11-30**: 32 unused imports removed (zettai-deck, zettai-eh, blackbox), stray `.bak` files deleted, `tests/test_jsonstore.py`, `tests/test_quality.py` (ratchet: no unused import, no new file over 400 lines, swallowed handlers at most 59, broad `except` at most 28; lower the numbers as they are fixed), `App.shutdown()` so tests stop every thread (a flaky « Directory not empty » in the gallery tests).
 2. `zettai_core.log` and the sweep of the swallowing handlers — **done 2026-11-30**: 57 handlers in zettai-deck and 14 in zettai-eh now log what they survive, the five apps call `setup()`, the ratchet is at 2 silent handlers (`queue.Full` flow control). 28 broad `except Exception` remain to be narrowed.
-3. `zettai_core.worker` and `write_atomic`, used by eh, silentfill, media.
+3. `zettai_core.worker` and `write_atomic` — **done 2026-11-30**: one `Worker` (silentfill and eh use it, two copies deleted), one `write_atomic` (jsonstore, `save_text`, pick result; eh has one local copy replacing seven). The launcher's plain `write_text` of pad mode and pid and the trash info file remain.
 4. `Layer` / `LayerStack`, then `AppShell`, one app at a time (launcher first: smallest), tests green after each.
 5. Action tables instead of `if/elif`, then split `eh/ui/app.py` and the explorer's.
 6. Only then the new apps (Comics C1…): they start from the shell.

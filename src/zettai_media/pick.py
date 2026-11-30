@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .filekinds import KINDS
+from zettai_core.atomic import write_atomic
 from zettai_core.log import get as get_logger
 log = get_logger(__name__)
 
@@ -58,17 +59,7 @@ def command(request: PickRequest, result: str | Path, executable: list[str] | No
 
 def write_result(path: str | Path, paths: list[str]) -> None:
     """Atomic: the app never reads half a file."""
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump({"paths": [str(p) for p in paths]}, f, ensure_ascii=False)
-        os.replace(tmp, path)
-    except BaseException:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
-        raise
+    write_atomic(path, json.dumps({"paths": [str(p) for p in paths]}, ensure_ascii=False))
 
 
 def read_result(path: str | Path) -> list[str] | None:

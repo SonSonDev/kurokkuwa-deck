@@ -38,10 +38,11 @@ class JsonStoreTests(unittest.TestCase):
     def test_a_crash_while_writing_keeps_the_old_file_whole(self):
         path = self.dir / "a.json"
         write_json(path, {"v": 1})
-        with mock.patch("zettai_core.jsonstore.os.replace", side_effect=OSError("disk gone")):
+        with mock.patch("zettai_core.atomic.os.replace", side_effect=OSError("disk gone")):
             with self.assertRaises(OSError):
                 write_json(path, {"v": 2})
         self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {"v": 1})
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["a.json"])        # the temporary file did not survive
 
     def test_a_replaced_file_has_no_temporary_left_behind(self):
         path = self.dir / "a.json"
