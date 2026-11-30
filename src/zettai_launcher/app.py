@@ -18,7 +18,6 @@ from zettai_core.appearance import Appearance, load_appearance
 from zettai_core.formatting import format_day
 from zettai_core.i18n import N_, tr, trn, tr_var, use_language
 from zettai_core.keymap import Keymap, format_chord, load_keymap
-from zettai_core.keymap_editor import KeymapEditor
 from zettai_core.status import battery_text
 from zettai_ui import skins
 from zettai_ui.display import detect_ppi, hide_pointer
@@ -29,12 +28,11 @@ from zettai_ui.homeview import draw_home, home_viewport
 from zettai_ui.dialogs import choice_layer
 from zettai_ui.layerstack import LayerStack
 from zettai_ui.shell import AppShell
-from zettai_ui.layers import HelpLayer, KeymapLayer, MenuItem, MenuLayer
-from zettai_ui.settings_layer import SettingsLayer
+from zettai_ui.layers import MenuItem, MenuLayer
 from zettai_ui.trackball_input import TrackballInput, trackball_test_layer
 from zettai_ui.metrics import Viewport, make_metrics, scroll_to
 from zettai_ui.painter import Painter
-from zettai_ui.skin import make_skin, next_variant
+from zettai_ui.skin import make_skin
 from zettai_ui.views import AppView, FooterView, HomeHeaderView
 
 from .actions import ACTIONS, CONTEXTS
@@ -174,8 +172,15 @@ class LauncherApp(AppShell):
                                         [tr("Stay"), tr("Quit")], chosen, cancel_index=0, default=0))
         self.dirty = True
 
-    def on_quit_request(self) -> None:
-        self.ask_quit("window closed by the compositor (pygame.QUIT: Alt+F4, or the display went away)")
+    def on_quit_request(self, reason: str = "") -> None:
+        self.ask_quit(reason)
+
+    def _toggle_actions_menu(self) -> None:
+        """The menu button opens the launcher's own menu (sort, background apps, hidden apps…)."""
+        if isinstance(self.layers.top, MenuLayer) and self.layers.top.key == "settings":
+            self.layers.pop()
+        else:
+            self.layers.append(self._settings_menu())
 
     def handle_event(self, ev: pygame.event.Event) -> None:
         if ev.type == pygame.WINDOWFOCUSLOST:
@@ -193,37 +198,11 @@ class LauncherApp(AppShell):
 
     def run_action(self, action: str) -> None:
         self.dirty = True
-        top = self.layers.top
-        if action == "app.quit":
-            self.ask_quit("app.quit action (Ctrl+Q)")
-        elif action == "app.help":
-            if isinstance(top, HelpLayer):
-                self.layers.pop()
-            else:
-                self.layers.append(HelpLayer(self.keymap, self.context))
-        elif action == "app.menu":
-            if isinstance(top, MenuLayer) and top.key == "settings":
-                self.layers.pop()
-            else:
-                self.layers.append(self._settings_menu())
-        elif action == "app.look":
-            if not (isinstance(top, MenuLayer) and top.key == "look"):
-                self.layers.append(self._look_menu())
-        elif action == "app.settings":
-            if isinstance(top, SettingsLayer):
-                self.layers.pop()
-            else:
-                self.layers.append(SettingsLayer(self.settings_store, self._settings_action))
-        elif action == "app.keymap":
-            if not isinstance(top, KeymapLayer):
-                self.layers.append(KeymapLayer(KeymapEditor(self.keymap, self._save_keymap)))
-        elif action in ("app.theme", "home.theme_next"):
-            self._set_look(self.skin.key, next_variant(self.skin))
-        elif action == "home.theme_prev":
+        if self.run_shell_action("app.theme" if action == "home.theme_next" else action):
+            return
+        if action == "home.theme_prev":
             names = list(self.skin.variants)
             self._set_look(self.skin.key, names[(names.index(self.skin.variant) - 1) % len(names)])
-        elif action in ("app.scale_up", "app.scale_down"):
-            self.scale_ui(action)
         elif self.layers:
             self.layers.dispatch(action)
         else:

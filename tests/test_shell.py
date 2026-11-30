@@ -12,6 +12,7 @@ import pygame
 from zettai_core.actions import Action, Context
 from zettai_core.appearance import Appearance
 from zettai_core.keymap import Keymap
+from zettai_core.settings_store import SettingsStore
 from zettai_ui.layers import MenuLayer
 from zettai_ui.layerstack import LayerStack
 from zettai_ui.shell import SCALE_MAX, SCALE_MIN, AppShell
@@ -160,11 +161,12 @@ class EventTests(unittest.TestCase):
         self.assertFalse(self.app.running)
 
         class Asking(Bare):
-            def on_quit_request(self):
-                self.asked = True
+            def on_quit_request(self, reason=""):
+                self.asked = reason
         asking = Asking(Path(tempfile.mkdtemp()))
         asking.handle_event(pygame.event.Event(pygame.QUIT))
         self.assertTrue(asking.asked and asking.running)
+        self.assertIn("Alt+F4", asking.asked)                         # the reason reaches the app, for its log
 
     def test_resizing_the_window_rebuilds_the_metrics_for_the_new_size(self):
         before = self.app.metrics
@@ -208,6 +210,71 @@ class EventTests(unittest.TestCase):
         self.app.ball = mock.Mock()
         self.app.handle_event(key(pygame.K_RETURN))
         self.app.ball.note_key.assert_called_once()
+
+
+class SharedActionTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.app = Bare(Path(tmp.name))
+        self.app.menus = []
+        self.app._toggle_actions_menu = lambda: self.app.menus.append("actions")
+
+    def names(self):
+        return [type(layer).__name__ for layer in self.app.layers]
+
+    def test_an_action_that_is_not_the_shells_is_left_to_the_app(self):
+        self.assertFalse(self.app.run_shell_action("s.open"))
+        self.assertEqual(self.app.layers, [])
+
+    def test_quit_asks_the_app_with_a_reason(self):
+        self.app.on_quit_request = mock.Mock()
+        self.assertTrue(self.app.run_shell_action("app.quit"))
+        self.app.on_quit_request.assert_called_once_with("app.quit action (Ctrl+Q)")
+
+    def test_help_opens_then_closes_on_the_same_key(self):
+        self.app.run_shell_action("app.help")
+        self.assertEqual(self.names(), ["HelpLayer"])
+        self.app.run_shell_action("app.help")
+        self.assertEqual(self.app.layers, [])
+
+    def test_the_menu_button_opens_the_actions_menu_unless_the_layer_has_its_own_use_for_it(self):
+        self.app.run_shell_action("app.menu")
+        self.assertEqual(self.app.menus, ["actions"])
+        used = []
+        layer = Capturing()
+        layer.own_menu = lambda: used.append(True)
+        self.app.layers.push(layer)
+        self.app.run_shell_action("app.menu")
+        self.assertEqual((used, self.app.menus), ([True], ["actions"]))
+
+    def test_the_look_menu_opens_once(self):
+        self.app.run_shell_action("app.look")
+        self.app.run_shell_action("app.look")
+        self.assertEqual(self.names(), ["MenuLayer"])
+
+    def test_the_settings_screen_toggles_when_the_app_has_settings_and_is_ignored_otherwise(self):
+        self.assertFalse(self.app.run_shell_action("app.settings"))
+        self.app.settings_store = SettingsStore(self.app.shared_dir / "settings.json")
+        self.app._settings_action = lambda *_: None
+        self.assertTrue(self.app.run_shell_action("app.settings"))
+        self.assertEqual(self.names(), ["SettingsLayer"])
+        self.app.run_shell_action("app.settings")
+        self.assertEqual(self.app.layers, [])
+
+    def test_the_shortcut_editor_opens_once(self):
+        self.app.run_shell_action("app.keymap")
+        self.app.run_shell_action("app.keymap")
+        self.assertEqual(self.names(), ["KeymapLayer"])
+
+    def test_the_theme_action_moves_to_the_next_variant_and_the_size_actions_change_the_scale(self):
+        before = self.app.skin.variant
+        self.app.run_shell_action("app.theme")
+        self.assertGreater(len(self.app.skin.variants), 1)
+        self.assertNotEqual(self.app.skin.variant, before)
+        self.app.appearance.ui_scale = 1.0
+        self.assertTrue(self.app.run_shell_action("app.scale_up"))
+        self.assertEqual(self.app.appearance.ui_scale, 1.1)
 
 
 if __name__ == "__main__":

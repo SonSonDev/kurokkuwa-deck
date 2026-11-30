@@ -12,7 +12,7 @@ MAX_FILE_LINES = 400
 # Files already above the limit when the ratchet was set (2026-11-30): they may not grow, new ones may not join them.
 # Re-set to the exact sizes on 2026-11-30 after the logging change (a few lines per file); they only shrink from here.
 BIG_FILES = {
-    "zettai_explorer/app.py": 624, "zettai_silentfill/app.py": 568, "zettai_ui/skin.py": 579, "zettai_launcher/app.py": 499,
+    "zettai_explorer/app.py": 598, "zettai_silentfill/app.py": 542, "zettai_ui/skin.py": 579, "zettai_launcher/app.py": 478,
     "zettai_explorer/operations.py": 561, "zettai_explorer/browser.py": 456, "zettai_explorer/archives.py": 454,
     "zettai_explorer/fileops.py": 430, "zettai_media/image_viewer.py": 407,
 }

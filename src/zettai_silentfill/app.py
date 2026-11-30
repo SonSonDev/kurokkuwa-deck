@@ -16,7 +16,6 @@ from zettai_core.appearance import Appearance, load_appearance
 from zettai_core.formatting import format_size
 from zettai_core.i18n import tr, tr_var, use_language
 from zettai_core.keymap import Keymap, format_chord, load_keymap
-from zettai_core.keymap_editor import KeymapEditor
 from zettai_core.paths import app_config_dir, shared_config_dir
 from zettai_core.settings_store import SettingsStore
 from zettai_ui import skins
@@ -25,10 +24,8 @@ from zettai_ui.display import detect_ppi, hide_pointer
 from zettai_ui.input import held_modifiers
 from zettai_ui.layerstack import LayerStack
 from zettai_ui.shell import AppShell
-from zettai_ui.layers import HelpLayer, KeymapLayer, MenuItem, MenuLayer
+from zettai_ui.layers import MenuItem, MenuLayer
 from zettai_ui.painter import Painter
-from zettai_ui.settings_layer import SettingsLayer
-from zettai_ui.skin import next_variant
 from zettai_ui.trackball_input import TrackballInput, trackball_test_layer
 
 from .actions import ACTIONS, CONTEXTS
@@ -242,32 +239,9 @@ class App(AppShell):
     # --- events
     def run_action(self, action: str) -> None:
         self.dirty = True
-        top = self.layers.top
-        if action == "app.quit":
-            self.running = False
-        elif action == "app.help":
-            if isinstance(top, HelpLayer):
-                self.layers.pop()
-            else:
-                self.layers.append(HelpLayer(self.keymap, self.context))
-        elif action == "app.menu":
-            self._toggle_actions_menu()
-        elif action == "app.look":
-            if not (isinstance(top, MenuLayer) and top.key == "look"):
-                self.layers.append(self._look_menu())
-        elif action == "app.settings":
-            if isinstance(top, SettingsLayer):
-                self.layers.pop()
-            else:
-                self.layers.append(SettingsLayer(self.settings_store, self._settings_action))
-        elif action == "app.keymap":
-            if not isinstance(top, KeymapLayer):
-                self.layers.append(KeymapLayer(KeymapEditor(self.keymap, self._save_keymap)))
-        elif action == "app.theme":
-            self._set_look(self.skin.key, next_variant(self.skin))
-        elif action in ("app.scale_up", "app.scale_down"):
-            self.scale_ui(action)
-        elif self.layers:
+        if self.run_shell_action(action):
+            return
+        if self.layers:
             self.layers.dispatch(action)
         elif action == "nav.cancel" and self.transfer is not None:
             self.transfer.cancel.set()

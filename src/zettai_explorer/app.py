@@ -16,7 +16,6 @@ import pygame
 from zettai_core.appearance import Appearance, load_appearance
 from zettai_core.i18n import tr, tr_var, trn, use_language
 from zettai_core.keymap import Keymap, format_chord, load_keymap
-from zettai_core.keymap_editor import KeymapEditor
 from zettai_core.formatting import format_date, format_size
 from zettai_core.paths import app_config_dir, migrate_config, shared_cache_dir, shared_config_dir, shared_data_dir
 from zettai_ui.display import detect_ppi, hide_pointer
@@ -24,15 +23,13 @@ from zettai_core.settings_store import SettingsStore
 from zettai_ui.input import held_modifiers
 from zettai_ui.layerstack import LayerStack
 from zettai_ui.shell import AppShell
-from zettai_ui.layers import HelpLayer, KeymapLayer, MenuItem, MenuLayer
-from zettai_ui.settings_layer import SettingsLayer
+from zettai_ui.layers import MenuItem, MenuLayer
 from zettai_ui.trackball_input import TrackballInput, trackball_test_layer
 from zettai_ui.actionmenu import actions_menu
 from zettai_ui.framerate import frame_rate
 from zettai_ui.metrics import Viewport
 from zettai_ui.painter import Painter
 from zettai_ui.views import PreviewView
-from zettai_ui.skin import next_variant
 from zettai_ui import skins
 
 from .action_groups import group_title, grouped
@@ -335,32 +332,9 @@ class App(AppShell):
             if self.picker.outcome is not None:
                 self.running = False
             return
-        if action == "app.quit":
-            self.running = False
-        elif action == "app.help":
-            if isinstance(top, HelpLayer):
-                self.layers.pop()
-            else:
-                self.layers.append(HelpLayer(self.keymap, self.context))
-        elif action == "app.menu":
-            own = getattr(top, "own_menu", None)             # a layer may have its own use for the menu button
-            own() if own else self._toggle_actions_menu()
-        elif action == "app.look":
-            if not (isinstance(top, MenuLayer) and top.key == "look"):
-                self.layers.append(self._look_menu())
-        elif action == "app.settings":
-            if isinstance(top, SettingsLayer):
-                self.layers.pop()
-            else:
-                self.layers.append(SettingsLayer(self.settings_store, self._settings_action))
-        elif action == "app.keymap":
-            if not isinstance(top, KeymapLayer):
-                self.layers.append(KeymapLayer(KeymapEditor(self.keymap, self._save_keymap)))
-        elif action == "app.theme":
-            self._set_look(self.skin.key, next_variant(self.skin))
-        elif action in ("app.scale_up", "app.scale_down"):
-            self.scale_ui(action)
-        elif action.startswith("media."):
+        if self.run_shell_action(action):
+            return
+        if action.startswith("media."):
             self._media_action(action)
         elif top is not None:
             self.layers.dispatch(action, self._adopt_background)     # also reaps what the dialog closed below it (the editor after "Discard")

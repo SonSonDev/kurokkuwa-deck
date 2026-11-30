@@ -7,7 +7,9 @@ An app subclasses `AppShell` and provides:
   shared_dir                                  the folder holding `appearance.json` (shared by every app)
   keymap_path                                 where this app saves its shortcuts
   context                                     property: the shortcut context of the screen below the layers
-  run_action(action)                          what an action does in this app
+  run_action(action)                          what an action does in this app: start with `run_shell_action`
+  settings_store, _settings_action            optional: the Settings screen (`app.settings`)
+  _toggle_actions_menu()                      what the menu button opens
 and gets `_apply_appearance`, `_set_look`, `_look_menu`, `scale_ui`, `toast`, `_save_keymap`, and `handle_event` with
 `on_chord`, `on_text`, `on_ball`, `on_wheel`, `on_quit_request`. It keeps `skin`, `metrics` and `dirty` up to date; the draw
 loop reads `skin`/`metrics` and calls `current_toast()`. An app that needs more overrides the hook and calls `super()`.
@@ -20,11 +22,13 @@ import pygame
 
 from zettai_core.i18n import tr
 from zettai_core.keymap import Keymap
+from zettai_core.keymap_editor import KeymapEditor
 
 from .input import chord_from_event, lone_modifier, wheel_chord
-from .layers import MenuItem, MenuLayer
+from .layers import HelpLayer, KeymapLayer, MenuItem, MenuLayer
 from .metrics import make_metrics
-from .skin import make_skin, skin_class, skin_keys
+from .settings_layer import SettingsLayer
+from .skin import make_skin, next_variant, skin_class, skin_keys
 from .trackball_input import route_ball_steps
 
 SCALE_STEP = 0.1
@@ -38,6 +42,7 @@ class AppShell:
     dirty = True
     running = True
     ball = None                  # the trackball reader, when the app has one
+    settings_store = None        # the app's settings, when it has a Settings screen
     _pending_mod = None          # a modifier pressed alone while a layer captures keys
 
     # --- look
@@ -99,7 +104,7 @@ class AppShell:
     # --- window events -> actions
     def handle_event(self, ev: pygame.event.Event) -> None:
         if ev.type == pygame.QUIT:
-            self.on_quit_request()
+            self.on_quit_request("window closed (pygame.QUIT: Alt+F4, or the display went away)")
         elif ev.type in (pygame.VIDEORESIZE, pygame.WINDOWRESIZED, pygame.WINDOWSIZECHANGED):
             self._apply_appearance()
         elif ev.type == pygame.TEXTINPUT:
@@ -109,8 +114,8 @@ class AppShell:
         elif ev.type in (pygame.KEYDOWN, pygame.KEYUP):
             self._key_event(ev)
 
-    def on_quit_request(self) -> None:
-        """The window was asked to close (Alt+F4, or the display went away)."""
+    def on_quit_request(self, reason: str = "") -> None:
+        """The app was asked to end: the window closed (Alt+F4, or the display went away) or `app.quit`. `reason` is for the log."""
         self.running = False
 
     def on_wheel(self, ev: pygame.event.Event) -> None:
@@ -160,3 +165,36 @@ class AppShell:
         """Trackball steps become actions through the keymap (so they are remappable and depend on the context)."""
         if route_ball_steps(steps, self.keymap, self.context, self.layers.top, self.run_action):
             self.dirty = True
+
+    # --- the actions every app has
+    def run_shell_action(self, action: str) -> bool:
+        """Run an `app.*` action (quit, help, menu, look, settings, shortcuts, theme, size). True when `action` was one of them."""
+        top = self.layers.top
+        if action == "app.quit":
+            self.on_quit_request("app.quit action (Ctrl+Q)")
+        elif action == "app.help":
+            if isinstance(top, HelpLayer):
+                self.layers.pop()
+            else:
+                self.layers.append(HelpLayer(self.keymap, self.context))
+        elif action == "app.menu":
+            own = self.layers.own_menu()             # a layer may have its own use for the menu button
+            own() if own else self._toggle_actions_menu()
+        elif action == "app.look":
+            if not (isinstance(top, MenuLayer) and top.key == "look"):
+                self.layers.append(self._look_menu())
+        elif action == "app.settings" and self.settings_store is not None:
+            if isinstance(top, SettingsLayer):
+                self.layers.pop()
+            else:
+                self.layers.append(SettingsLayer(self.settings_store, self._settings_action))
+        elif action == "app.keymap":
+            if not isinstance(top, KeymapLayer):
+                self.layers.append(KeymapLayer(KeymapEditor(self.keymap, self._save_keymap)))
+        elif action == "app.theme":
+            self._set_look(self.skin.key, next_variant(self.skin))
+        elif action in ("app.scale_up", "app.scale_down"):
+            self.scale_ui(action)
+        else:
+            return False
+        return True
