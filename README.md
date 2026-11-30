@@ -37,3 +37,6 @@ Programs the apps call when present (each feature says so when one is missing): 
 
 `docs/BRIEF.md` (why), `docs/ROADMAP.md` (what comes next and in which order), `docs/SPEC.md` (features and status), `docs/ARCHITECTURE.md` (code map), `docs/SKINS.md` (how to add a look), `docs/I18N.md` (translation), `docs/DECISIONS.md` (decision log).
 Device rules (screen, buttons, shortcuts): `~/docs/ETAT-INTERFACES.md` on the uConsole.
+
+## Writing another app
+zettai-deck is also the toolbox of the other Zettai apps. `examples/hello/` is a complete app in about 110 lines and `docs/NEW-APP.md` says what the toolbox gives and what an app writes.
