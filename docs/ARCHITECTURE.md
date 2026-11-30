@@ -83,6 +83,9 @@ Pygame event → `zettai_ui.input` builds a chord → `Keymap.resolve(active con
 - `Skin` declares unit sizes (`header_u`, `row_u`…), `type` roles, `fonts`, `variants` (palettes) and implements the `paint_*` hooks. Layers (menus, help, editor) have palette-based defaults in the base class, so a minimal skin only needs header, footer, row and tile.
 - The skin is chosen at run time (`appearance.json`, the Appearance menu, Ctrl+T) and applies to the whole app at once.
 
+## Position (decided 2026-11-30)
+zettai-deck does two jobs and stays independent: it ships the **base apps** (explorer, launcher, Silent Fill, later Comics, Gallery, Player, Videos) and it is the **toolbox** the other repositories build on (`zettai-eh`, `blackbox-view`, future apps). The dependency goes one way only: apps depend on deck, deck never imports another repository, and it runs alone. What an app may use is the toolbox's public surface (`zettai_core`, `zettai_ui`, `zettai_media`), which is to be declared explicitly and kept stable (see `AUDIT.md`, step 4).
+
 ## Rules
 - Pure logic (`zettai_core`, listing, browser state, file operations) never imports Pygame; `zettai_ui` never imports an app; apps never call `pygame.draw` or load fonts.
 - Layout is computed from the window size at every resize; no pixel constant outside skins (in units) and metrics.
