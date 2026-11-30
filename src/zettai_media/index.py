@@ -264,6 +264,12 @@ class MediaIndex:
         row = self.db.execute("SELECT path, position, total, finished, updated FROM progress WHERE path = ?", (path,)).fetchone()
         return Progress(row[0], row[1], row[2], bool(row[3]), row[4]) if row else None
 
+    def progress_map(self, kind: str) -> dict[str, Progress]:
+        """The places of every item of a medium at once (a shelf shows hundreds: one query, not one per cover)."""
+        rows = self.db.execute("SELECT p.path, p.position, p.total, p.finished, p.updated FROM progress p "
+                               "JOIN items i ON i.path = p.path WHERE i.kind = ?", (kind,))
+        return {r[0]: Progress(r[0], r[1], r[2], bool(r[3]), r[4]) for r in rows}
+
     def forget_progress(self, path: str) -> None:
         with self.db:
             self.db.execute("DELETE FROM progress WHERE path = ?", (path,))

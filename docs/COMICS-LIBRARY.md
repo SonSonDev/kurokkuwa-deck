@@ -1,6 +1,6 @@
 # Comics — a library, not a file viewer (proposal, to review before any code)
 
-Status: **proposal**, written 2026-11-30. Nothing started. Replaces the "C1 shelf" paragraph of `MEDIA-APPS.md` section 6
+Status: **approved** (the owner's answers: as recommended). L0 and L1 done (2026-11-30). Replaces the "C1 shelf" paragraph of `MEDIA-APPS.md` section 6
 and builds on its sections 3 to 5 (shared index, scanner, pick mode). Page removal (`COMICS-PAGE-REMOVAL.md`) plugs into it.
 
 ## 1. What the owner asked
@@ -140,8 +140,8 @@ separate, later decision with its own packages and risks; the design below keeps
 ## 9. Milestones (no durations promised; each ends with tests green, screenshots, docs, a small commit)
 | | Content | Visible result |
 |---|---|---|
-| L0 | Move `library.py` to `zettai_media` (explorer unchanged) | none |
-| L1 | `zettai_comics` skeleton, `Catalogue` + `Gate` seam, shelf of covers from the index, scanner and enrichment running, reader opened from the shelf | a shelf you can read from |
+| L0 | Move `library.py` to `zettai_media` (explorer unchanged) — done | none |
+| L1 — done | `zettai_comics` skeleton, `Catalogue` + `Gate` seam, shelf of covers from the index, scanner and enrichment running, reader opened from the shelf | a shelf you can read from |
 | L2 | Home: Continue reading row, rail, filters, sort menu, series page, comic sheet, `comics PATH`, launcher entry, pick mode for folders | the library screen |
 | L3 | Tags and favourites (dialogs with namespace completion, two-level tag view, tag management, multi-select tagging), overrides (series, number, title) | tag and correct |
 | L4 | Collections and manual order (grab and move), views remembered | organise and order |

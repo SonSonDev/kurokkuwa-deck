@@ -41,6 +41,7 @@ src/
     app.py                        window, loop, signals (USR1), polling every 0.5 s, routing chord -> action -> layer or grid
   zettai_media/           what the media apps share (modules move in step by step, docs/MEDIA-APPS.md section 8)
     filekinds.py viewing.py thumbs.py   file kinds by extension, page sources and loader, thumbnail cache and worker   (pure)
+    covers.py       the thumbnail cache filled from the first page of a comic   (pure)
     library.py      favourites, tags, excluded folders in SQLite with migrations, export/import; shared by the explorer and the media apps   (pure)
     comic_edit.py   removing pages from a CBZ (rewrite beside, check, atomic rename; optional backup)   (pure)
     comic_pages_layer.py   the grid of a comic's pages: select, jump, remove (worker thread), reader notified   (layer)
@@ -69,6 +70,10 @@ src/
     operations.py job_layers.py   the file actions (clipboard, paste, rename, trash…) and the progress / name-clash / report layers
     browser_screen.py     BrowserState -> view models -> skin
     app.py                window, event loop, routing chord -> action -> layer or screen
+  zettai_comics/          the Comics library app (`python3 -m zettai_comics`); see docs/COMICS-LIBRARY.md
+    catalogue.py          PURE: the comics as entries with their reading state, filters, sorts; EVERY screen reads through it, and every comic goes through its `Gate` (the future vault's door)
+    state.py screen.py    PURE focus state of the shelf (continue row + grid); band geometry and drawing through the skin's `paint_shelf_tile`
+    actions.py app.py     actions and menu sections; window, loop, scan and page counts in the background, the reader, the page grid
   zettai_silentfill/      client of the Silent Fill drive (a web service on the owner's Pi), the third app on the toolkit
     client.py             HTTP client on `urllib` (cookie session, items, tags, download that never overwrites or escapes its folder)   (pure)
     connection.py state.py rows.py system.py worker.py actions.py   saved address + session token (0600), list state (filter, cursor, paging), items → row/preview view models, clipboard/browser helpers, network worker thread, actions   (pure)

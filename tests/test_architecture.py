@@ -11,6 +11,7 @@ ALLOWED = {
     "zettai_media": {"zettai_core", "zettai_ui", "zettai_media", "pygame", "PIL"},
     "zettai_explorer": {"zettai_core", "zettai_ui", "zettai_media", "zettai_explorer", "pygame", "PIL"},
     "zettai_launcher": {"zettai_core", "zettai_ui", "zettai_launcher", "pygame"},
+    "zettai_comics": {"zettai_core", "zettai_ui", "zettai_media", "zettai_comics", "pygame", "PIL"},
     "zettai_silentfill": {"zettai_core", "zettai_ui", "zettai_silentfill", "pygame"},
 }
 # modules of the app that must stay free of Pygame (pure logic: unit-tested without a display)

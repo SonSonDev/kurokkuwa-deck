@@ -19,6 +19,7 @@ from zettai_core.i18n import tr, tr_var
 
 from .flags import FlagStyle
 from .metrics import Metrics
+from .skin_media import MediaHooks
 from .views import (AppView, ChartView, Columns, FooterView, HeaderView, HelpRow, HomeHeaderView, HomeLayout, MenuRow, PreviewView,
                     RowView, StatView)
 
@@ -99,7 +100,7 @@ class SkinLayout:
 TYPE_ROLES = ("small", "label", "body", "cell", "title", "display", "clock", "heading")
 
 
-class Skin:
+class Skin(MediaHooks):
     key = ""
     label = ""
     variants: dict[str, Palette] = {}
@@ -474,63 +475,6 @@ class Skin:
             y += p.line_h("small") + m.px(1)
             p.text(value, "cell", pal.text, (rect.x + pad, y), max_w=rect.w - 2 * pad, mode="middle")
             y += line_h
-
-    # --- gallery: the picture wall
-    gallery_tile_u = {"small": 38, "medium": 54, "large": 80}
-
-    def gallery_header_h(self, m: Metrics) -> int:
-        return m.px(self.row_u * 0.7)
-
-    def paint_gallery_header(self, p: "Painter", rect: pygame.Rect, title: str, count: int) -> None:
-        pal, pad = self.palette, p.m.px(self.margin_u)
-        r = p.text(str(count), "small", pal.dim, (rect.right - pad, rect.centery), anchor="midright")
-        p.text(title, "label", pal.accent, (rect.x + pad, rect.centery), anchor="midleft", max_w=max(1, rect.w - 3 * pad - r.w), mode="middle")
-        p.hline(rect.x + pad, rect.right - pad, rect.bottom - 1, pal.line)
-
-    def paint_gallery_tile(self, p: "Painter", rect: pygame.Rect, image: "pygame.Surface | None", *, whole: bool, focused: bool,
-                           selected: bool, favourite: bool, failed: bool) -> None:
-        """One thumbnail: the picture (cropped to fill, or whole), a frame when focused, marks for selection and favourite."""
-        pal, m = self.palette, p.m
-        gap = m.px(2)
-        cell = rect.inflate(-gap, -gap)
-        p.fill(cell, pal.surface_alt if image is None else pal.surface)
-        if image is not None:
-            iw, ih = image.get_size()
-            if whole:
-                scale = min(cell.w / iw, cell.h / ih)
-                size = (max(1, round(iw * scale)), max(1, round(ih * scale)))
-                dest = pygame.Rect((0, 0), size)
-                dest.center = cell.center
-                p.surface.blit(pygame.transform.smoothscale(image, size), dest)
-            else:
-                scale = max(cell.w / iw, cell.h / ih)
-                src = pygame.Rect(0, 0, min(iw, round(cell.w / scale)), min(ih, round(cell.h / scale)))
-                src.center = (iw // 2, ih // 2)
-                piece = image.subsurface(src.clip(image.get_rect()))
-                p.surface.blit(pygame.transform.smoothscale(piece, cell.size), cell)
-        elif failed:
-            p.text("?", "title", pal.dim, cell.center, anchor="center")
-        if selected:
-            p.fill(pygame.Rect(cell.x, cell.y, cell.w, m.px(2)), pal.accent)
-            badge = pygame.Rect(cell.right - m.px(14), cell.y + m.px(3), m.px(11), m.px(11))
-            p.fill(badge, pal.accent, 2)
-            p.text("✓", "small", pal.on_accent, badge.center, anchor="center")
-        if favourite:
-            p.text("★", "small", pal.accent, (cell.x + m.px(4), cell.bottom - m.px(3)), anchor="bottomleft")
-        if focused:
-            p.border(cell, pal.accent, 3)
-
-    def paint_gallery_rail(self, p: "Painter", rect: pygame.Rect, titles: list[str], current: int) -> None:
-        """A narrow column of section names down the side (wide screens): where am I, and what else is there."""
-        pal, m = self.palette, p.m
-        p.vline(rect.x, rect.y, rect.bottom, pal.line)
-        line_h = p.line_h("small") + m.px(3)
-        room = max(1, rect.h // line_h)
-        start = min(max(0, current - room // 2), max(0, len(titles) - room))
-        for i, t in enumerate(titles[start:start + room]):
-            y = rect.y + i * line_h
-            on = start + i == current
-            p.text(t, "small", pal.accent if on else pal.dim, (rect.x + m.px(6), y), bold=on, max_w=rect.w - m.px(10), mode="middle")
 
     def paint_banner(self, p: "Painter", rect: pygame.Rect, text: str, active: bool) -> None:
         pal, pad = self.palette, p.m.px(self.margin_u)

@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parent.parent / "src"
-PACKAGES = ("zettai_core", "zettai_ui", "zettai_media", "zettai_explorer", "zettai_launcher", "zettai_silentfill")
+PACKAGES = ("zettai_core", "zettai_ui", "zettai_media", "zettai_explorer", "zettai_launcher", "zettai_silentfill", "zettai_comics")
 LANGUAGES = ("fr",)  # languages that must have a catalog in every package
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")
 

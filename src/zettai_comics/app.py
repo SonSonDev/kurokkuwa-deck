@@ -1,0 +1,310 @@
+"""The Comics application: window, loop and the routing chord → action → layer or screen (same shape as the other apps).
+
+The shelf reads comics through the `Catalogue` only (see catalogue.py); the scan of the chosen folders and the reading of the
+archives (page counts) run in background threads and the screen refreshes as they find things."""
+from __future__ import annotations
+
+import os
+import time
+from pathlib import Path
+
+import pygame
+
+from zettai_core.appearance import Appearance, load_appearance
+from zettai_core.i18n import N_, tr, tr_var, trn, use_language
+from zettai_core.keymap import Keymap, format_chord, load_keymap
+from zettai_core.paths import app_config_dir, shared_cache_dir, shared_config_dir
+from zettai_core.settings_store import SettingsStore
+from zettai_media.comic_pages_layer import open_page_grid
+from zettai_media.comic_viewer import ComicViewerLayer
+from zettai_media.comics import CbzSource, ReadingProgress
+from zettai_media.covers import CoverCache
+from zettai_media.enrich import Enricher
+from zettai_media.folders import LibraryFolders
+from zettai_media.folders_layer import folders_layer
+from zettai_media.pick import PickRequest
+from zettai_media.pick_layer import PickWaitLayer
+from zettai_media.progress import store_for
+from zettai_media.scanner import Scanner
+from zettai_media.thumbs import ThumbWorker, bucket_for
+from zettai_ui import skins
+from zettai_ui.actionmenu import actions_menu, place_in_groups
+from zettai_ui.display import detect_ppi
+from zettai_ui.framerate import frame_rate
+from zettai_ui.input import held_modifiers
+from zettai_ui.layers import MenuItem, MenuLayer
+from zettai_ui.layerstack import LayerStack
+from zettai_ui.painter import Painter
+from zettai_ui.shell import AppShell
+from zettai_ui.trackball_input import TrackballInput, trackball_test_layer
+from zettai_ui.views import FooterView, HeaderView
+
+from .actions import ACTIONS, CONTEXTS, MENU_GROUPS
+from .catalogue import Catalogue, Gate
+from .screen import draw_shelf
+from .state import ShelfState
+
+APP_NAME = "zettai-comics"
+SIZES = ("small", "medium", "large")
+REFRESH_SECONDS = 0.7             # while the scan and the page counts are still coming in
+FILTER_NAMES = {"all": N_("All"), "unread": N_("Unread"), "reading": N_("Reading"), "finished": N_("Finished")}
+
+
+class App(AppShell):
+    def __init__(self, screen: pygame.Surface, *, cfg_dir: Path | None = None, shared_dir: Path | None = None,
+                 data_dir: Path | None = None, cache_dir: Path | None = None, home: Path | None = None,
+                 ppi: float | None = None, use_default_keys: bool = False, gate: Gate | None = None, scan: bool = True):
+        self.screen = screen
+        self.cfg_dir = cfg_dir or app_config_dir(APP_NAME)
+        self.shared_dir = shared_dir or shared_config_dir()
+        self.ppi = ppi if ppi else detect_ppi()
+        self.appearance: Appearance = load_appearance(self.shared_dir / "appearance.json")
+        use_language("", self.appearance.language)
+        self.keymap_path = self.cfg_dir / "keymap.json"
+        self.use_default_keys = use_default_keys
+        self.keymap = Keymap(ACTIONS, CONTEXTS) if use_default_keys else load_keymap(ACTIONS, CONTEXTS, self.keymap_path)
+        self.settings_store = SettingsStore(self.shared_dir / "settings.json")
+        use_language(self.settings_store.get("general.language"), self.appearance.language)
+        self.settings_store.subscribe(self._on_setting)
+        self.ball = TrackballInput(self.settings_store)
+        self.layers = LayerStack()
+        self.running, self.dirty = True, True
+        self._toast, self._toast_until = "", 0.0
+        # the library
+        self.store = store_for(data_dir, self.shared_dir)
+        self.catalogue = Catalogue(self.store, gate)
+        self.folders = LibraryFolders(self.store.index, "comics", home)
+        self.state = ShelfState()
+        self.covers = ThumbWorker(CoverCache((cache_dir or shared_cache_dir()) / "covers"))
+        self._surfaces: dict[str, pygame.Surface] = {}
+        self._wanted: list[str] = []
+        self._scan_enabled = scan
+        self.scanner: Scanner | None = None
+        self.enricher: Enricher | None = None
+        self._last_refresh = 0.0
+        self._busy = False
+        for problem in (*self.appearance.problems, *self.keymap.problems, *self.settings_store.problems, *skins.CUSTOM_PROBLEMS):
+            self.toast(problem)
+        self._apply_appearance()
+        self.refresh()
+        self.rescan()
+
+    # --- plumbing
+    def _on_setting(self, key: str) -> None:
+        if key == "general.language":
+            use_language(self.settings_store.get(key), self.appearance.language)
+        self.dirty = True
+
+    @property
+    def context(self) -> str:
+        return self.layers.context("shelf")
+
+    def push(self, layer) -> None:
+        self.layers.append(layer)
+        self.dirty = True
+
+    def _settings_action(self, action: str) -> None:
+        if action == "trackball.test":
+            self.layers.append(trackball_test_layer(self.ball))
+
+    # --- the library
+    def refresh(self) -> None:
+        """Read the shelf again from the catalogue (the focus stays on the same comic)."""
+        self.state.set_data(self.catalogue.entries(self.state.filter), self.catalogue.continuing())
+        self._last_refresh = time.monotonic()
+        self.dirty = True
+
+    def rescan(self) -> None:
+        """Start looking for comics in the chosen folders, and reading what the archives say about themselves."""
+        if not self._scan_enabled:
+            return
+        self._stop_background()
+        path = self.store.index.path
+        self.scanner = Scanner(path, "comics", self.folders.usable()).start()
+        self.enricher = None                                    # started when the scan is over: it reads what the scan found
+        self._busy = True
+
+    def _stop_background(self) -> None:
+        for job in (self.scanner, self.enricher):
+            if job is not None:
+                job.cancel()
+                job.wait(2)
+
+    def _poll_background(self) -> None:
+        if not self._busy:
+            return
+        if self.enricher is None and self.scanner is not None and not self.scanner.running:
+            self.enricher = Enricher(self.store.index.path, "comics", first=lambda: self._wanted).start()
+        running = self.enricher is None or self.enricher.running or bool(self.scanner and self.scanner.running)
+        if time.monotonic() - self._last_refresh >= REFRESH_SECONDS or not running:
+            self.refresh()
+        if not running:
+            self._busy = False
+
+    # --- reading
+    def open_comic(self, path: str) -> None:
+        """The one way a comic is opened: the gate is asked first."""
+        if not self.catalogue.can_open(path):
+            self.toast(tr("This comic is not in the library"))
+            return
+        book = CbzSource(Path(path))
+        if not book.count:
+            self.toast(tr("This comic cannot be read"))
+            return
+        book.default_mode = self.settings_store.get("comics.zoom")
+        reader = ComicViewerLayer(book, self.settings_store.get, ReadingProgress(self.store), self.settings_store.set,
+                                  lambda viewer: open_page_grid(viewer, self.settings_store.get, self.settings_store.set, self, self.toast))
+        reader.after_close = self._reader_closed
+        self.push(reader)
+
+    def _reader_closed(self) -> None:
+        self.store.flush()
+        self.refresh()
+
+    # --- actions
+    def run_action(self, action: str) -> None:
+        self.dirty = True
+        if self.run_shell_action(action):
+            return
+        if self.layers:
+            self.layers.dispatch(action)
+            return
+        if action.startswith("nav."):
+            if action == "nav.cancel":
+                return
+            self.state.move(action, self._page_rows())
+        elif action == "shelf.open":
+            if self.state.current is not None:
+                self.open_comic(self.state.current.path)
+        elif action == "shelf.mark":
+            self._mark()
+        elif action in ("shelf.filter_next", "shelf.filter_prev"):
+            name = self.state.step_filter(1 if action == "shelf.filter_next" else -1)
+            self.refresh()
+            self.toast(tr_var(FILTER_NAMES[name]))
+        elif action in ("shelf.bigger", "shelf.smaller"):
+            i = SIZES.index(self._size()) + (1 if action == "shelf.bigger" else -1)
+            self.settings_store.set("comics_library.cover_size", SIZES[min(max(i, 0), len(SIZES) - 1)])
+        elif action == "shelf.folders":
+            self._choose_folders()
+        elif action == "shelf.rescan":
+            self.rescan()
+            self.toast(tr("Looking for new comics…"))
+
+    def _size(self) -> str:
+        value = self.settings_store.get("comics_library.cover_size")
+        return value if value in SIZES else "medium"
+
+    def _page_rows(self) -> int:
+        return max(1, getattr(self, "_rows_on_screen", 3) - 1)
+
+    def _mark(self) -> None:
+        e = self.state.current
+        if e is None:
+            return
+        finished = e.status != "finished"
+        self.catalogue.mark(e.path, finished)
+        self.store.flush()
+        self.refresh()
+        self.toast(tr("Marked as read") if finished else tr("Marked as unread"))
+
+    def _choose_folders(self) -> None:
+        def closed() -> None:
+            if self.folders.changed:
+                self.folders.changed = False
+                self.rescan()
+
+        def add(done) -> None:
+            home = str(self.folders.home)
+            self.push(PickWaitLayer.start(PickRequest(dirs=True, start=home if os.path.isdir(home) else "/"),
+                                          lambda paths: [done(p) for p in paths]))
+
+        self.push(folders_layer(self.folders, tr("Comics folders"), add, closed))
+
+    # --- the actions menu
+    def _toggle_actions_menu(self) -> None:
+        if isinstance(self.layers.top, MenuLayer):
+            self.layers.pop()
+            return
+        sections = [(tr_var(title), ids) for _, title, ids in place_in_groups(MENU_GROUPS, [a.id for a in ACTIONS if a.context == "shelf"])]
+        extras = [MenuItem(tr("Settings…"), run=lambda: self.run_action("app.settings")),
+                  MenuItem(tr("Appearance…"), run=lambda: self.run_action("app.look")),
+                  MenuItem(tr("Customize shortcuts…"), run=lambda: self.run_action("app.keymap"))]
+        self.layers.append(actions_menu(sections, self.keymap, self.run_action, self.push, extras))
+
+    # --- drawing
+    def _cover(self, path: str) -> pygame.Surface | None:
+        thumb = self.covers.get(path)
+        if thumb is None or thumb.error or not thumb.rgb:
+            return None
+        s = self._surfaces.get(path)
+        if s is None or s.get_size() != thumb.size:
+            if len(self._surfaces) > 600:
+                self._surfaces.clear()
+            s = self._surfaces[path] = pygame.image.frombuffer(thumb.rgb, thumb.size, "RGB").convert()
+        return s
+
+    def draw(self) -> None:
+        self.current_toast()
+        p = Painter(self.screen, self.skin, self.metrics)
+        skin, m = self.skin, self.metrics
+        lay = skin.layout(m, col_heads=False)
+        skin.paint_background(p)
+        n = len(self.state.entries)
+        meta = trn("{n} comic", "{n} comics", n)
+        skin.paint_header(p, pygame.Rect(0, 0, m.width, lay.header_h),
+                          HeaderView(tr("Comics"), "", (tr_var(FILTER_NAMES[self.state.filter]),), meta))
+        size = self._size()
+        cell_w, cell_h = skin.shelf_cell(m, size)
+        if self.state.entries or self.state.continuing:
+            self._wanted = draw_shelf(p, lay.body, self.state, size, self._cover)
+            self._rows_on_screen = max(1, lay.body.h // max(1, cell_h))
+            self.covers.want(self._wanted, bucket_for(cell_w))
+        elif self._busy:
+            skin.paint_message(p, lay.body, tr("Looking for comics…"), "")
+        elif self.state.filter != "all":
+            skin.paint_message(p, lay.body, tr("Nothing here"), tr("Another filter shows the other comics"))
+        else:
+            skin.paint_message(p, lay.body, tr("No comics yet"), tr("Choose the folders that hold them with the Actions menu"))
+        keys = self.keymap.keys_for("app.help")
+        status = tr("looking for comics…") if self._busy else ""
+        skin.paint_footer(p, pygame.Rect(0, m.height - lay.footer_h, m.width, lay.footer_h),
+                          FooterView(format_chord(keys[0]) if keys else "–", tr("shortcuts"), status, self.current_toast()))
+        for layer in self.layers:
+            layer.draw(p)
+        skin.paint_foreground(p)
+        self.dirty = False
+
+    # --- loop
+    def tick(self) -> None:
+        """One turn of the loop (also driven by the tests)."""
+        for ev in pygame.event.get():
+            self.handle_event(ev)
+        self.layers.reap()
+        self._poll_background()
+        self.on_ball(self.ball.poll(held_modifiers(), active=pygame.key.get_focused()))
+        if self.covers.pending() or self._busy or self.layers.is_live():
+            self.dirty = True
+        if self._toast and time.monotonic() > self._toast_until:
+            self.dirty = True
+        if self.dirty:
+            self.draw()
+            pygame.display.flip()
+
+    def run(self) -> None:
+        clock = pygame.time.Clock()
+        pygame.key.set_repeat(350, 45)
+        self.ball.start()
+        try:
+            while self.running:
+                self.tick()
+                clock.tick(frame_rate(self.layers))
+        finally:
+            self.shutdown()
+
+    def shutdown(self) -> None:
+        """Stop every thread and write what is pending (also what the tests call)."""
+        self._stop_background()
+        self.covers.stop()
+        self.store.flush()
+        self.ball.stop()

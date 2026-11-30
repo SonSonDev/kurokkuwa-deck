@@ -44,7 +44,7 @@ class GridCase(unittest.TestCase):
         with zipfile.ZipFile(self.path, "w") as z:
             for i in range(1, self.PAGES + 1):
                 z.writestr(f"p{i:02d}.png", png(i))
-        self.settings = {"comic_edit.confirm": True, "comic_edit.backup": False}
+        self.settings = {"comics_library.confirm": True, "comics_library.backup": False}
         self.host, self.notes, self.went, self.removed = Host(), [], [], []
         pygame.display.set_mode((64, 64))
         self.layer = self.make()
@@ -167,18 +167,18 @@ class Removing(GridCase):
         self.assertEqual(self.removed[0][1], 2)                                     # the page being read is gone: the one before
 
     def test_no_question_when_the_setting_says_so(self):
-        self.settings["comic_edit.confirm"] = False
+        self.settings["comics_library.confirm"] = False
         self.press("pages.remove")
         self.assertEqual(self.host.pushed, [])
         self.settle()
         self.assertEqual(len(self.names()), self.PAGES - 1)
 
     def test_a_copy_is_kept_when_asked(self):
-        self.settings["comic_edit.backup"] = True
+        self.settings["comics_library.backup"] = True
         folder = self.r / "bak"
         from unittest import mock
         with mock.patch.object(edit, "backup_folder", return_value=folder):
-            self.settings["comic_edit.confirm"] = False
+            self.settings["comics_library.confirm"] = False
             self.press("pages.remove")
             self.settle()
         self.assertEqual([p.name for p in folder.iterdir()], ["book.cbz"])
@@ -196,7 +196,7 @@ class Removing(GridCase):
 
     def test_a_failure_is_reported_and_the_grid_stays(self):
         from unittest import mock
-        self.settings["comic_edit.confirm"] = False
+        self.settings["comics_library.confirm"] = False
         with mock.patch.object(edit, "remove_pages", return_value=edit.RemovalResult(False, edit.NO_SPACE)):
             self.press("pages.remove")
             self.settle(0.3)

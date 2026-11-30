@@ -38,7 +38,7 @@ Two ways in, one confirmation:
 - If the cover page was removed, the cover is recomputed.
 
 ## 6. Settings (organised, with reasonable defaults)
-Category Media > group "Comic editing" (a group of its own: Comics already holds the most settings allowed):
+Category Media > group "Comics library" (shared with the shelf settings: Comics already holds the most settings allowed and Media the most groups):
 - *Keep a backup before removing pages*: on (default).
 - *Backup folder*: fixed, `comic-backups` in the shared data folder (`comic_edit.backup_folder()`). The registry has no
   folder setting kind yet; it becomes a setting if the picker is wired to one.
@@ -59,7 +59,7 @@ in the grid with `+` / `-`.
 | Step | Content |
 |---|---|
 | R1 | `comic_edit.remove_pages` + tests (no interface) — done |
-| R2 | Settings (`comic_edit.backup`, `comic_edit.backup_keep`, `comic_edit.confirm`) and backup purge (`purge_backups`, to be called when the app starts) — done |
+| R2 | Settings (`comics_library.backup`, `comics_library.backup_keep`, `comics_library.confirm`) and backup purge (`purge_backups`, to be called when the app starts) — done |
 | R3 | Page grid layer with multi-selection, wired to the reader (`P`) — done, in the explorer's viewer |
 | R4 | Post-removal refresh — done for the reader (rebuilt on the new file, progress recorded); thumbnails refresh by themselves (the key holds the mtime); the shelf's index row refreshes with the Comics app (C1) |
 | R5 | Entry from the shelf, catalogs, screenshots at four sizes, docs |

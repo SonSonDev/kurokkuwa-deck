@@ -1,0 +1,32 @@
+"""Actions of the Comics app, added to the common ones (see zettai_core.common_actions). The reader has its own, in
+`zettai_media.actions`."""
+from zettai_core.i18n import N_
+from zettai_core.actions import Action, Context, action as _a
+from zettai_core.common_actions import COMMON_ACTIONS, COMMON_CONTEXTS
+from zettai_media.actions import MEDIA_ACTIONS, MEDIA_CONTEXTS
+
+CONTEXTS: dict[str, Context] = {
+    **COMMON_CONTEXTS,
+    **MEDIA_CONTEXTS,
+    "shelf": Context("list", "Shelf"),
+}
+
+COMICS_ACTIONS: tuple[Action, ...] = (
+    _a("shelf.open", "Read", "shelf", "enter"),
+    _a("shelf.mark", "Mark as read or unread", "shelf", "m"),
+    _a("shelf.filter_next", "Next filter", "shelf", "]", "ctrl+right"),
+    _a("shelf.filter_prev", "Previous filter", "shelf", "[", "ctrl+left"),
+    _a("shelf.bigger", "Bigger covers", "shelf", "=", "+"),
+    _a("shelf.smaller", "Smaller covers", "shelf", "-"),
+    _a("shelf.folders", "Choose the folders…", "shelf", "f"),
+    _a("shelf.rescan", "Look for new comics", "shelf", "f5", "ctrl+r"),
+)
+
+ACTIONS: tuple[Action, ...] = COMMON_ACTIONS + MEDIA_ACTIONS + COMICS_ACTIONS
+
+# The Actions menu opens on a few sections, never a flat list: (key, English title, action ids).
+MENU_GROUPS = (
+    ("read", N_("Read"), ("shelf.open", "shelf.mark")),
+    ("view", N_("View"), ("shelf.filter_next", "shelf.filter_prev", "shelf.bigger", "shelf.smaller")),
+    ("library", N_("Library"), ("shelf.folders", "shelf.rescan")),
+)

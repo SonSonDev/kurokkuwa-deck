@@ -130,8 +130,8 @@ class PageGridLayer:
         if len(targets) >= len(self.pages):
             self.sv.notify(edit.reason_text(edit.NO_PAGE_LEFT))
             return
-        keep_copy = bool(self.sv.settings("comic_edit.backup"))
-        if not self.sv.settings("comic_edit.confirm"):
+        keep_copy = bool(self.sv.settings("comics_library.backup"))
+        if not self.sv.settings("comics_library.confirm"):
             self._remove(targets, keep_copy)
             return
         lines = [trn("Remove {n} page from “{name}”?", "Remove {n} pages from “{name}”?", len(targets), name=self.book.path.stem),

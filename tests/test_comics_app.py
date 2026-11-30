@@ -1,0 +1,317 @@
+import os
+import sys
+import tempfile
+import time
+import unittest
+import zipfile
+from pathlib import Path
+
+os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+import pygame
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_comics import png
+from zettai_comics import screen as shelf_screen
+from zettai_comics.actions import ACTIONS, MENU_GROUPS
+from zettai_comics.app import App
+from zettai_comics.catalogue import Catalogue, Entry, OpenGate
+from zettai_comics.state import ShelfState
+from zettai_media.covers import CoverCache
+from zettai_media.index import Item, MediaIndex
+from zettai_media.progress import ProgressStore, close_stores
+from zettai_ui.actionmenu import place_in_groups
+from zettai_ui.layers import MenuLayer
+from zettai_ui.metrics import make_metrics
+from zettai_ui.painter import Painter
+from zettai_ui.skin import make_skin, skin_class, skin_keys
+
+
+def entry(i, status="new", fraction=0.0, series="S") -> Entry:
+    return Entry(f"/c/{i}.cbz", f"Comic {i}", series, float(i), 10, status, fraction, 0.0)
+
+
+class CatalogueTests(unittest.TestCase):
+    def setUp(self):
+        self.index = MediaIndex(":memory:")
+        self.store = ProgressStore(self.index)
+        for i in (1, 2, 3, 4):
+            self.index.upsert([Item(f"/c/{i}.cbz", "comics", "/c", 1, 1.0, title=f"Comic {i}", series="S", number=float(i),
+                                    meta={"pages": 10})])
+        self.index.upsert([Item("/p/pic.png", "pictures", "/p", 1, 1.0)])
+
+    def test_entries_carry_the_reading_state(self):
+        self.store.put("/c/2.cbz", 4, 10)
+        self.store.put("/c/3.cbz", 9, 10, finished=True)
+        by = {e.path: e for e in Catalogue(self.store).entries()}
+        self.assertEqual([by[f"/c/{i}.cbz"].status for i in (1, 2, 3, 4)], ["new", "reading", "finished", "new"])
+        self.assertAlmostEqual(by["/c/2.cbz"].fraction, 0.5)
+        self.assertEqual(by["/c/3.cbz"].fraction, 1.0)
+        self.assertEqual(len(by), 4)                                       # only comics, not the picture
+
+    def test_filters(self):
+        self.store.put("/c/2.cbz", 4, 10)
+        self.store.put("/c/3.cbz", 9, 10, finished=True)
+        cat = Catalogue(self.store)
+        names = lambda f: [e.title for e in cat.entries(f)]
+        self.assertEqual(names("unread"), ["Comic 1", "Comic 4"])
+        self.assertEqual(names("reading"), ["Comic 2"])
+        self.assertEqual(names("finished"), ["Comic 3"])
+
+    def test_continue_reading_is_the_started_and_unfinished_most_recent_first(self):
+        t = [100.0]
+        self.store = ProgressStore(self.index, clock=lambda: t[0])
+        self.store.put("/c/1.cbz", 2, 10)
+        t[0] = 200.0
+        self.store.put("/c/4.cbz", 5, 10)
+        self.store.put("/c/3.cbz", 9, 10, finished=True)
+        self.store.flush()
+        self.assertEqual([e.title for e in Catalogue(self.store).continuing()], ["Comic 4", "Comic 1"])
+
+    def test_marking_read_and_unread(self):
+        cat = Catalogue(self.store)
+        cat.mark("/c/1.cbz", True)
+        self.assertEqual(cat.entries("finished")[0].title, "Comic 1")
+        cat.mark("/c/1.cbz", False)
+        self.store.flush()
+        self.assertEqual(len(cat.entries("unread")), 4)
+
+    def test_the_gate_hides_a_comic_everywhere(self):
+        class Hide:
+            def visible(self, path):
+                return path != "/c/2.cbz"
+        self.store.put("/c/2.cbz", 4, 10)
+        self.store.put("/c/1.cbz", 4, 10)
+        self.store.flush()
+        cat = Catalogue(self.store, Hide())
+        self.assertNotIn("Comic 2", [e.title for e in cat.entries()])
+        self.assertNotIn("Comic 2", [e.title for e in cat.entries("reading")])
+        self.assertNotIn("Comic 2", [e.title for e in cat.continuing()])
+        self.assertEqual(cat.total(), 3)
+        self.assertFalse(cat.can_open("/c/2.cbz"))
+        cat.mark("/c/2.cbz", True)                                           # a hidden comic cannot be changed either
+        self.assertEqual(self.store.get("/c/2.cbz").finished, False)
+        self.assertTrue(Catalogue(self.store, OpenGate()).can_open("/c/2.cbz"))
+
+
+class StateTests(unittest.TestCase):
+    def state(self, n=7, cont=2, cols=3):
+        s = ShelfState()
+        s.columns = cols
+        s.set_data([entry(i) for i in range(n)], [entry(100 + i, "reading", 0.3) for i in range(cont)])
+        return s
+
+    def test_moving_in_the_grid(self):
+        s = self.state()
+        s.move("nav.right")
+        s.move("nav.down")
+        self.assertEqual((s.zone, s.cursor), ("grid", 4))
+        s.move("nav.down")                                                   # a short last row: the last cover
+        self.assertEqual(s.cursor, 6)
+        s.move("nav.last")
+        s.move("nav.right")
+        self.assertEqual(s.cursor, 6)
+
+    def test_up_from_the_first_row_goes_to_the_continue_row_and_down_comes_back(self):
+        s = self.state()
+        s.move("nav.right")
+        s.move("nav.up")
+        self.assertEqual((s.zone, s.cursor), ("continue", 1))
+        s.move("nav.right")
+        self.assertEqual(s.cursor, 1)                                        # two covers only
+        s.move("nav.down")
+        self.assertEqual((s.zone, s.cursor), ("grid", 1))
+
+    def test_a_filter_hides_the_continue_row_and_the_focus_returns_to_the_grid(self):
+        s = self.state()
+        s.zone = "continue"
+        self.assertEqual(s.step_filter(1), "unread")
+        self.assertEqual((s.zone, s.row_visible), ("grid", False))
+        s.move("nav.up")
+        self.assertEqual(s.zone, "grid")
+        self.assertEqual(s.step_filter(-1), "all")
+
+    def test_the_focus_stays_on_the_same_comic_when_the_data_changes(self):
+        s = self.state()
+        s.cursor = 4
+        s.set_data([entry(i) for i in (9, 8, *range(7))], s.continuing)
+        self.assertEqual(s.current.path, "/c/4.cbz")
+
+    def test_empty(self):
+        s = ShelfState()
+        s.move("nav.down")
+        self.assertIsNone(s.current)
+
+
+class GeometryTests(unittest.TestCase):
+    def test_bands_with_a_continue_row(self):
+        b = shelf_screen.bands(300, (100, 200), 30, n_continue=2, n_grid=7)             # three covers per row
+        self.assertEqual([x.kind for x in b], ["header", "row", "header", "grid", "grid", "grid"])
+        self.assertEqual([(x.first, x.count) for x in b if x.kind == "grid"], [(0, 3), (3, 3), (6, 1)])
+        self.assertEqual([x.y for x in b], [0, 30, 230, 260, 460, 660])
+
+    def test_bands_without_it(self):
+        b = shelf_screen.bands(300, (100, 200), 30, n_continue=0, n_grid=2)
+        self.assertEqual([(x.kind, x.y) for x in b], [("grid", 0)])
+        self.assertEqual(shelf_screen.bands(300, (100, 200), 30, 0, 0), [])
+
+    def test_columns_never_below_one(self):
+        self.assertEqual(shelf_screen.shelf_columns(50, 100), 1)
+
+    def test_captions(self):
+        self.assertEqual(shelf_screen.caption(entry(3, "reading", 0.42)), "#3 42%")
+        self.assertEqual(shelf_screen.caption(entry(12)), "#12")
+        self.assertEqual(shelf_screen.caption(Entry("/x", "x", "", None, 0, "new", 0.0, 0.0)), "")
+        self.assertEqual(shelf_screen.caption(Entry("/x", "Special", "Series", None, 0, "new", 0.0, 0.0)), "Special")
+        self.assertEqual(shelf_screen.heading(entry(1)), "S")
+        self.assertEqual(shelf_screen.heading(Entry("/x", "Alone", "", None, 0, "new", 0.0, 0.0)), "Alone")
+
+
+def build_library(root: Path, books: int = 6) -> Path:
+    folder = root / "home" / "Comics"
+    folder.mkdir(parents=True)
+    for i in range(1, books + 1):
+        with zipfile.ZipFile(folder / f"Series {i:02d}.cbz", "w") as z:
+            for n in range(1, 4):
+                z.writestr(f"p{n}.png", png((i * 30 % 256, 60, 120)))
+    return folder
+
+
+class AppCase(unittest.TestCase):
+    def setUp(self):
+        self._t = tempfile.TemporaryDirectory()
+        self.r = Path(self._t.name)
+        self.addCleanup(self._t.cleanup)
+        pygame.display.set_mode((64, 64))
+        build_library(self.r)
+
+    def make(self, **kw):
+        app = App(pygame.Surface((1280, 720)), cfg_dir=self.r / "cfg", shared_dir=self.r / "shared", data_dir=self.r / "data",
+                  cache_dir=self.r / "cache", home=self.r / "home", ppi=295, use_default_keys=True, **kw)
+        self.addCleanup(close_stores)
+        self.addCleanup(app.shutdown)
+        return app
+
+    def settle(self, app, until=lambda a: not a._busy, seconds=15):
+        end = time.time() + seconds
+        while time.time() < end:
+            app.tick()
+            if until(app):
+                return
+            time.sleep(0.02)
+        self.fail("the library did not settle")
+
+    def press(self, app, *chords):
+        for c in chords:
+            app.on_chord(c)
+
+
+class ShelfTests(AppCase):
+    def test_the_scan_fills_the_shelf_and_the_page_counts_arrive(self):
+        app = self.make()
+        self.settle(app)
+        self.assertEqual(len(app.state.entries), 6)
+        self.assertEqual({e.pages for e in app.state.entries}, {3})
+        self.assertEqual(app.state.entries[0].title, "Series 01")
+
+    def test_enter_reads_the_comic_and_closing_records_where_it_was_left(self):
+        app = self.make()
+        self.settle(app)
+        self.press(app, "right", "enter")
+        reader = app.layers.top
+        self.assertEqual(type(reader).__name__, "ComicViewerLayer")
+        self.addCleanup(reader.loader.stop)
+        self.assertEqual(reader.book.path.name, "Series 02.cbz")
+        self.press(app, "escape")
+        app.tick()
+        self.assertFalse(app.layers)
+        by = {e.title: e for e in app.state.entries}
+        self.assertEqual(by["Series 02"].status, "reading")
+        self.assertEqual([e.title for e in app.state.continuing], ["Series 02"])
+
+    def test_marking_filtering_and_the_continue_row(self):
+        app = self.make()
+        self.settle(app)
+        self.press(app, "m")
+        self.assertEqual(app.state.entries[0].status, "finished")
+        self.press(app, "]")
+        self.assertEqual((app.state.filter, [e.title for e in app.state.entries]), ("unread", [f"Series {i:02d}" for i in range(2, 7)]))
+        self.press(app, "]", "]")
+        self.assertEqual([e.title for e in app.state.entries], ["Series 01"])
+        self.press(app, "m")
+        self.assertEqual(app.state.entries, [])
+
+    def test_the_gate_keeps_a_hidden_comic_off_the_shelf_and_unopenable(self):
+        class Hide:
+            def visible(self, path):
+                return not path.endswith("Series 03.cbz")
+        app = self.make(gate=Hide())
+        self.settle(app)
+        self.assertEqual(len(app.state.entries), 5)
+        app.open_comic(str(self.r / "home" / "Comics" / "Series 03.cbz"))
+        self.assertFalse(app.layers)
+
+    def test_sizes_change_with_plus_and_minus(self):
+        app = self.make()
+        self.settle(app)
+        self.press(app, "=")
+        self.assertEqual(app.settings_store.get("comics_library.cover_size"), "large")
+        self.press(app, "-", "-", "-")
+        self.assertEqual(app.settings_store.get("comics_library.cover_size"), "small")
+
+    def test_the_actions_menu_has_no_catch_all_section(self):
+        ids = [a.id for a in ACTIONS if a.context == "shelf"]
+        self.assertNotIn("more", [k for k, _, _ in place_in_groups(MENU_GROUPS, ids)])
+        app = self.make(scan=False)
+        self.press(app, "tab")
+        self.assertIsInstance(app.layers.top, MenuLayer)
+
+    def test_an_empty_library_says_where_to_start(self):
+        for f in (self.r / "home" / "Comics").iterdir():
+            f.unlink()
+        app = self.make()
+        self.settle(app)
+        app.draw()
+        self.assertEqual(app.state.entries, [])
+
+
+class DrawingTests(AppCase):
+    def test_it_draws_in_every_skin_and_size_with_a_focus_a_continue_row_and_scrolling(self):
+        build_library(self.r / "extra", books=0)
+        folder = self.r / "home" / "Comics"
+        for i in range(7, 80):
+            with zipfile.ZipFile(folder / f"Series {i:02d}.cbz", "w") as z:
+                z.writestr("p1.png", png((i % 256, 90, 90)))
+        app = self.make()
+        self.settle(app)
+        app.store.put(str(folder / "Series 05.cbz"), 1, 3)
+        app.store.flush()
+        app.refresh()
+        for key in skin_keys():
+            for variant in skin_class(key).variants:
+                for w, h, ppi in ((1280, 720, 295), (800, 480, 160), (720, 1280, 295)):
+                    with self.subTest(skin=key, variant=variant, size=(w, h)):
+                        app.screen = pygame.Surface((w, h))
+                        app.appearance.skin, app.appearance.variant, app.ppi = key, variant, ppi
+                        app._apply_appearance()
+                        app.state.zone, app.state.cursor, app.state.scroll = "grid", 0, 0
+                        app.draw()
+                        app.press = None
+                        app.state.cursor = len(app.state.entries) - 1
+                        app.draw()
+                        self.assertGreater(app.state.scroll, 0)
+                        app.state.zone, app.state.cursor = "continue", 0
+                        app.draw()
+                        self.assertEqual(app.state.scroll, 0)
+
+    def test_covers_are_made_from_the_first_page(self):
+        cache = CoverCache(self.r / "covers")
+        path = str(self.r / "home" / "Comics" / "Series 01.cbz")
+        thumb = cache.make(path, 96)
+        self.assertFalse(thumb.error)
+        self.assertLessEqual(max(thumb.size), 96)
+        self.assertEqual(cache.get(path, 96).size, thumb.size)                # now cached on disk
+        self.assertTrue(cache.make(str(self.r / "nothing.cbz"), 96).error)
+
+
+if __name__ == "__main__":
+    unittest.main()

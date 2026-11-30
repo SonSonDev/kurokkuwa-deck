@@ -1,5 +1,12 @@
 # Decisions (newest first)
 
+## 2026-11-30 — Comics app L1: shelf, catalogue with a gate, media hooks in their own file
+- Choice: the app `zettai_comics` (run with `python3 -m zettai_comics`; no launcher entry yet, that is L2). A shelf of covers with a « Continue reading » row, filters (all, unread, reading, finished), cover size as a setting (`comics_library.cover_size`, + and - on the shelf), the reader and the page grid opened from it, scan then page counts in the background.
+- **Every screen reads comics through `Catalogue`, and every comic goes through a `Gate`** (`OpenGate` today): the vault will be one more gate, so totals, rows, search and covers hide the same things. One function opens a comic (`App.open_comic`), which asks the gate first. A test checks that a hiding gate removes a comic from the shelf, the filters, the continue row, the total, and from marking and opening.
+- Skin hooks: the gallery's and the new shelf's (`paint_shelf_tile`, `shelf_cell`) now live in `zettai_ui/skin_media.py` (a mixin of `Skin`) because `skin.py` was at its size limit; behaviour unchanged. Unread comics carry no mark (most of a new library is unread: a mark on each is noise); a bar shows progress, a tick the finished ones.
+- Covers come from the first page through `CoverCache(ThumbCache)`: same worker, same on-disk cache.
+- Back out: delete `zettai_comics`, `covers.py`, `skin_media.py` (moving the gallery hooks back into `skin.py`) and the settings group `comics_library`.
+
 ## 2026-11-30 — The favourites and tags library moves to `zettai_media`
 - Why: the Comics library (and later Gallery) tags comics with the explorer's tags; an app may not import another app, and a tag must mean the same thing everywhere.
 - Choice: `git mv zettai_explorer/library.py zettai_media/library.py`, API and file (`library.db`) unchanged; the explorer imports it from there; the test moved with it (`tests/test_media_library.py`) and the module is on the pure list of the architecture test.

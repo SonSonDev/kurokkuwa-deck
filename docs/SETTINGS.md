@@ -37,7 +37,7 @@ headings too. There is no catch-all group (an earlier "Viewer" group mixed pictu
 | General | General (language) |
 | Controls | Trackball |
 | Files | Explorer, File operations, Organisation |
-| Media | Pictures, Gallery, Comics, Comic editing, Playback, Text, Video editor |
+| Media | Pictures, Gallery, Comics, Comics library, Playback, Text, Video editor |
 | Apps | Launcher, Silent Fill (and any app that declares its own groups) |
 
 Run `python3 tools/settings_overview.py` for the exact current list (groups, sections, settings), so this table never has to
