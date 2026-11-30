@@ -25,6 +25,10 @@ MIGRATIONS: tuple[str, ...] = (
     CREATE INDEX file_tags_by_tag ON file_tags(tag_id);
     CREATE TABLE excluded (path TEXT PRIMARY KEY);
     """,
+    # 2: the colour of a tag namespace (a slot number of the skin's palette, see tagging.py)
+    """
+    CREATE TABLE namespace_colours (namespace TEXT PRIMARY KEY COLLATE NOCASE, slot INTEGER NOT NULL);
+    """,
 )
 
 
@@ -32,8 +36,21 @@ class LibraryTooNew(Exception):
     """The file was written by a newer version of the program."""
 
 
+def _word(text: str) -> str:
+    return text.strip().replace(" ", "-")
+
+
 def normalize_tag(name: str) -> str:
-    return name.strip().lstrip("#").strip().replace(" ", "-")[:40]
+    """A tag as stored: no `#`, spaces become dashes, at most 40 characters. `namespace:value` keeps its two levels (the
+    namespace in lower case; "artist: Mimo" is "artist:Mimo"); with a side missing it is a plain tag."""
+    name = name.strip().lstrip("#").strip()
+    if ":" in name:
+        space, _, value = name.partition(":")
+        space, value = _word(space).lower(), _word(value)
+        name = f"{space}:{value}" if space and value else value or space
+    else:
+        name = _word(name)
+    return name[:40]
 
 
 def parse_tag_edits(text: str) -> tuple[list[str], list[str]]:
@@ -168,6 +185,19 @@ class Library:
         with self.db:
             self.db.execute("UPDATE tags SET name = ? WHERE name = ?", (new, normalize_tag(old)))
         return True
+
+    # --- colours of the tag namespaces
+    def colours(self) -> dict[str, int]:
+        return {ns.lower(): slot for ns, slot in self.db.execute("SELECT namespace, slot FROM namespace_colours")}
+
+    def set_colour(self, namespace: str, slot: int | None) -> None:
+        """Choose the palette slot of a namespace; None goes back to the default (see tagging.namespace_slot)."""
+        with self.db:
+            if slot is None:
+                self.db.execute("DELETE FROM namespace_colours WHERE namespace = ?", (namespace.lower(),))
+            else:
+                self.db.execute("INSERT INTO namespace_colours(namespace, slot) VALUES (?, ?) "
+                                "ON CONFLICT(namespace) DO UPDATE SET slot = excluded.slot", (namespace.lower(), slot))
 
     # --- excluded folders
     def exclude(self, folder: str) -> None:

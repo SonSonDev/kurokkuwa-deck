@@ -1,5 +1,9 @@
 # Decisions (newest first)
 
+## 2026-11-30 — Two-level tags and namespace colours (L3, step 1: the pure core)
+- Choice: a tag stays one string in `library.db`; the part before the first colon is its namespace (lower case), so `artist:mimo` and `parody:granblue` work with no change of the tables or of the export format, and old tags stay valid as plain tags. `zettai_media.tagging` reads them as two levels (list, completion, filter by `artist:*`, merge a tag, rename a whole namespace). The colour of a namespace is a **palette slot** (8), stored in `namespace_colours` (library migration 2); without a choice a namespace gets a fixed slot (`artist`, `group`, `parody`, `character`, `genre`, `language`) or one from a stable hash of its name.
+- Back out: `git revert`; the extra table is ignored by older versions that refuse the newer file (`LibraryTooNew`): export the library first if the explorer must go back (`library.export`).
+
 ## 2026-11-30 — Comics app L1: shelf, catalogue with a gate, media hooks in their own file
 - Choice: the app `zettai_comics` (run with `python3 -m zettai_comics`; no launcher entry yet, that is L2). A shelf of covers with a « Continue reading » row, filters (all, unread, reading, finished), cover size as a setting (`comics_library.cover_size`, + and - on the shelf), the reader and the page grid opened from it, scan then page counts in the background.
 - **Every screen reads comics through `Catalogue`, and every comic goes through a `Gate`** (`OpenGate` today): the vault will be one more gate, so totals, rows, search and covers hide the same things. One function opens a comic (`App.open_comic`), which asks the gate first. A test checks that a hiding gate removes a comic from the shelf, the filters, the continue row, the total, and from marking and opening.

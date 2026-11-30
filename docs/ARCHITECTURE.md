@@ -41,6 +41,7 @@ src/
     app.py                        window, loop, signals (USR1), polling every 0.5 s, routing chord -> action -> layer or grid
   zettai_media/           what the media apps share (modules move in step by step, docs/MEDIA-APPS.md section 8)
     filekinds.py viewing.py thumbs.py   file kinds by extension, page sources and loader, thumbnail cache and worker   (pure)
+    tagging.py      two-level tags (`namespace:value`): the two-level list, completion, merge, rename a namespace, palette slots   (pure)
     covers.py       the thumbnail cache filled from the first page of a comic   (pure)
     library.py      favourites, tags, excluded folders in SQLite with migrations, export/import; shared by the explorer and the media apps   (pure)
     comic_edit.py   removing pages from a CBZ (rewrite beside, check, atomic rename; optional backup)   (pure)

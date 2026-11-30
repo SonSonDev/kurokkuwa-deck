@@ -163,7 +163,7 @@ class MigrationTests(unittest.TestCase):
             lib.MIGRATIONS = old + ("CREATE TABLE extra (x TEXT);",)
             l2 = Library(self.path)
             self.addCleanup(l2.close)
-            self.assertEqual((l2.version, l2.favourites()), (2, ["/kept"]))
+            self.assertEqual((l2.version, l2.favourites()), (len(old) + 1, ["/kept"]))
             l2.db.execute("SELECT * FROM extra")
         finally:
             lib.MIGRATIONS = old
@@ -173,7 +173,7 @@ class MigrationTests(unittest.TestCase):
         lib.MIGRATIONS = old[:1]
         try:
             Library(self.path).close()
-            lib.MIGRATIONS = old + ("CREATE TABLE ok (x TEXT); CREATE TABLE ok (x TEXT);",)
+            lib.MIGRATIONS = old[:1] + ("CREATE TABLE ok (x TEXT); CREATE TABLE ok (x TEXT);",)
             with self.assertRaises(sqlite3.Error):
                 Library(self.path)
         finally:
