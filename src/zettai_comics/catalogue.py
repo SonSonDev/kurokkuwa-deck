@@ -56,6 +56,13 @@ class Entry:
         return trn("{n} page", "{n} pages", self.pages) if self.pages else ""
 
 
+def single_tag(selectors) -> str:
+    """The one tag a filter asks for, when it asks for exactly one plain tag (not a namespace, not a negation): the comics then
+    have an order of their own. Empty otherwise."""
+    one = list(selectors)
+    return one[0] if len(one) == 1 and not one[0].startswith("-") and not one[0].endswith(":*") else ""
+
+
 def _tagged(entry: Entry, selectors) -> bool:
     """Every selector holds for the comic. A selector is a tag name, `artist:*` (any tag of a namespace; `:*`: any tag without one),
     or either of them behind a minus (`-artist:*`: no tag of that namespace; `-sci-fi`: not that tag)."""
@@ -99,7 +106,25 @@ class Catalogue:
         elif sort == "read":
             out.sort(key=lambda e: -e.updated)
         out = self._decorate(out)
-        return [e for e in out if _tagged(e, tags)] if tags else out
+        out = [e for e in out if _tagged(e, tags)] if tags else out
+        one = single_tag(tags)
+        return self._in_tag_order(out, one) if one else out
+
+    def _in_tag_order(self, entries: list[Entry], tag: str) -> list[Entry]:
+        """Under one tag the comics follow the order the owner gave them; those never placed come after, in the usual order."""
+        if self.library is None:
+            return entries
+        place = {p: i for i, p in enumerate(tagging.tag_order(self.library, tag))}
+        if not place:
+            return entries
+        return sorted(entries, key=lambda e: place.get(e.path, len(place)))              # (stable: the others keep their order)
+
+    def reorder_tag(self, tag: str, shown: list[str]) -> None:
+        """Keep the order given to the comics of a tag; comics the gate hides stay behind them, in their order."""
+        if self.library is None:
+            return
+        hidden = [p for p in tagging.tag_order(self.library, tag) if p not in set(shown)]
+        tagging.set_tag_order(self.library, tag, [*shown, *hidden])
 
     def recent(self, filter: str = "all", tags=()) -> list[Entry]:
         """What was opened, the latest first."""

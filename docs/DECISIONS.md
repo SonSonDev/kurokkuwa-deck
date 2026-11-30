@@ -1,5 +1,12 @@
 # Decisions (newest first)
 
+## 2026-12-01 — Clean titles, file names, order under a tag, and files that move
+- Owner: titles still showed a `]` and kept `{}`; asked to see the whole file name, to order comics within a tag, and what happens when a file moves.
+- Titles: `strip_groups` removes balanced `[] () {}` groups from the inside out, then any bracket left alone; a name made only of brackets keeps its content. A version stamp in the index (`describe-comics`) makes the scanner write the titles again once when the rules change, keeping the page counts.
+- Order under a tag: `tag_order(tag_id, path, position)` (library migration 4, followed by `moved`/`forget`, dropped with the tag). It applies when the shelf is filtered by exactly one plain tag with no status filter (`ShelfState.reorder_scope`); comics never placed follow the placed ones in the usual order; hidden comics keep their place behind the shown ones.
+- Moves: the explorer already carried tags and lists (`library.moved`) but not the reading place. The scanner now pairs a vanished path with a new one of the same size and modification time when each is alone in that pair (a `mv` keeps both; a copy, an edit or a twin does not qualify), copies the place, and reports `moves` for the app to apply `library.moved`. A file moved by a program that changes the modification time is seen as a new comic (its data stays under the old path until `Library.prune_missing`).
+- Back out: `git revert`; the extra table and the stamp are ignored by older versions.
+
 ## 2026-12-01 — The Actions menu lists only what has an effect now
 - Owner: « je trouve ça étrange que quand on appuie sur le bouton menu, il y a toutes les actions qui s'affichent même celles qui n'ont pas d'effet immédiatement ».
 - Choice: `availability.available(state, action)` (pure) says which shelf actions mean something in the current view and focus (Reorder only inside a whole collection, tag management only in the Tags view on a suitable row, filters and cover size not on a list, tagging and marking only with a comic under the focus or a selection…). The Actions menu is built from those; a section with nothing left disappears. The shortcuts help still lists every action, and a key for an action that does not apply says what to do (« Open the Tags or Collections view first »). `tests/test_availability.py` fails when a new shelf action has no rule, so none is forgotten.

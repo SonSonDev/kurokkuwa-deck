@@ -24,7 +24,7 @@ COMICS_ACTIONS: tuple[Action, ...] = (
     _a("tags.merge", "Merge into another tag…", "shelf", "alt+m"),
     _a("tags.colour", "Next colour of the namespace", "shelf", "c"),
     _a("shelf.collect", "Add to a collection…", "shelf", "a"),
-    _a("shelf.reorder", "Reorder the collection…", "shelf", "r"),
+    _a("shelf.reorder", "Reorder the comics…", "shelf", "r"),
     _a("shelf.mark", "Mark as read or unread", "shelf", "m"),
     _a("shelf.filter_next", "Next filter", "shelf", "]", "ctrl+right"),
     _a("shelf.filter_prev", "Previous filter", "shelf", "[", "ctrl+left"),

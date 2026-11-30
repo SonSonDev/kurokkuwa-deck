@@ -30,8 +30,7 @@ def available(s: ShelfState, action: str, collections_ok: bool = True) -> bool:
     if action in ("shelf.tag", "shelf.favourite", "shelf.collect"):
         return _acts_on_comics(s) and (collections_ok or action == "shelf.favourite")
     if action == "shelf.reorder":
-        return (s.view == "collections" and s.collection is not None and s.zone == "grid" and s.current is not None
-                and s.filter == "all" and not s.tags)
+        return s.reorder_scope() is not None and s.zone == "grid" and s.current is not None
     if action in ("manage.rename", "manage.delete"):
         if s.view == "tags":
             row = s.browser.current

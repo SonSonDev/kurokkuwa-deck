@@ -111,11 +111,8 @@ class CollectionActions:
     # --- the order inside a collection
     def _start_reorder(self) -> None:
         s = self.state
-        if s.view != "collections" or s.collection is None or s.zone != "grid" or s.current is None:
-            self.toast(tr("Open a collection, then reorder its comics"))
-            return
-        if s.filter != "all" or s.tags:
-            self.toast(tr("Show the whole collection to reorder it (no filter)"))
+        if s.reorder_scope() is None or s.zone != "grid" or s.current is None:
+            self.toast(tr("Reorder inside a collection, or on the comics of one tag (the whole list, no other filter)"))
             return
         s.grab = s.current.path
         self.toast(tr("Carry it with the arrows  ·  A drops it  ·  B puts it back"))
@@ -124,7 +121,11 @@ class CollectionActions:
         """While a comic is carried: the arrows move it, A drops it (the order is written), B puts it back."""
         s = self.state
         if action == "shelf.open":
-            self.catalogue.reorder_collection(s.collection, [e.path for e in s.entries])
+            kind, which = s.reorder_scope() or (None, None)
+            if kind == "collection":
+                self.catalogue.reorder_collection(which, [e.path for e in s.entries])
+            elif kind == "tag":
+                self.catalogue.reorder_tag(which, [e.path for e in s.entries])
             s.grab = None
             self.refresh()
             self.toast(tr("Placed"))

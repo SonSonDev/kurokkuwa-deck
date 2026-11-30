@@ -69,6 +69,18 @@ class OnALibrary(unittest.TestCase):
         self.assertEqual(c("g"), "g")                                              # genre and group: nothing more in common
         self.assertEqual(c("gr"), "group:")
 
+    def test_the_order_of_a_tag_is_the_one_given_and_follows_moves_and_deletions(self):
+        self.assertEqual(t.tag_order(self.lib, "artist:mimo"), [])
+        t.set_tag_order(self.lib, "artist:mimo", ["/b", "/a", "/b"])
+        self.assertEqual(t.tag_order(self.lib, "Artist:mimo"), ["/b", "/a"])          # duplicates dropped, the tag found whatever the case
+        t.set_tag_order(self.lib, "nothing", ["/x"])                                  # no such tag: nothing written
+        self.lib.moved([("/a", "/z")])
+        self.assertEqual(t.tag_order(self.lib, "artist:mimo"), ["/b", "/z"])
+        self.lib.forget(["/b"])
+        self.assertEqual(t.tag_order(self.lib, "artist:mimo"), ["/z"])
+        self.lib.untag(["/z", "/b"], ["artist:mimo"])                                   # the tag is gone: so is its order
+        self.assertEqual(self.lib.db.execute("SELECT COUNT(*) FROM tag_order").fetchone()[0], 0)
+
     def test_merging_moves_the_comics_and_drops_the_old_tag(self):
         self.assertTrue(t.merge_tag(self.lib, "artist:foo", "artist:mimo"))
         self.assertEqual(sorted(self.lib.paths_with("artist:mimo")), ["/a", "/b"])

@@ -37,6 +37,13 @@ class LibraryJobs:
                 job.cancel()
                 job.wait(2)
 
+    def take_moves(self) -> list[tuple[str, str]]:
+        """The files the scan found again under another path, once (the app carries their tags and collections to the new path)."""
+        if self.scanner is None or self.scanner.running:
+            return []
+        moves, self.scanner.moves = self.scanner.moves, []
+        return moves
+
     def poll(self) -> bool:
         """True when the shelf should be read again: now and then while busy, and once more when everything is done."""
         if not self.busy:

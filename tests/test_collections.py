@@ -68,12 +68,14 @@ class Collections(unittest.TestCase):
             path = Path(d) / "library.db"
             lib = Library(path)
             lib.db.execute("PRAGMA user_version = 2")
+            lib.db.execute("DROP TABLE tag_order")
             lib.db.execute("DROP TABLE collection_items")
             lib.db.execute("DROP TABLE collections")
             lib.db.commit()
             lib.close()
             lib = Library(path)
-            self.assertEqual(lib.version, 3)
+            from zettai_media.library import MIGRATIONS
+            self.assertEqual(lib.version, len(MIGRATIONS))
             c = col.create(lib, "x")
             col.add(lib, c, ["/a"])
             self.assertEqual(col.paths(lib, c), ["/a"])

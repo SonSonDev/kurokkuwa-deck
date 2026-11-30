@@ -26,6 +26,15 @@ and builds on its sections 3 to 5 (shared index, scanner, pick mode). Page remov
   `library.db` (migration 3) so moving or deleting a file in the explorer is followed, and the library export carries them. The
   gate hides comics from a collection and from its count, and a hidden comic keeps its place behind the shown ones.
 
+- **After the first tries on the device (2026-12-01)**: titles drop everything between `[]`, `()` and `{}`, nested too, and a stray
+  bracket (the old rule stopped at the first closing bracket of any kind and left a `]` at the start); the titles already in the index
+  are made again once (`DESCRIBE_VERSION`, what was read from the files is kept). The **whole file name** of the focused comic is in
+  the footer, on the sheet and under the title of the tag checklist, to help placing tags. The comics of **one tag** can be
+  put in an order of their own: filter by exactly one plain tag (`G`, or from the Tags view) and carry them with `R` as in a
+  collection (the order is kept in `library.db`, migration 4; comics tagged later come after). A file that is **moved or renamed**
+  keeps its tags, favourite, collections and reading place: the scan pairs a vanished path with a new one that has the very same
+  size and modification time (and no twin), and the app carries the library data to the new path.
+
 ## 1. What the owner asked
 1. Comics is a **library dedicated to comics**, with an excellent UX, yet consistent with the other apps.
 2. The owner can **tag, sort, organise and order** comics.

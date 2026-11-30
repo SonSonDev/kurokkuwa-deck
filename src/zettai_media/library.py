@@ -37,6 +37,12 @@ MIGRATIONS: tuple[str, ...] = (
                                    path TEXT NOT NULL, position INTEGER NOT NULL, PRIMARY KEY (collection_id, path));
     CREATE INDEX collection_items_by_path ON collection_items(path);
     """,
+    # 4: the order the owner gave to the files of a tag (see tagging.tag_order); a tag deleted takes its order with it
+    """
+    CREATE TABLE tag_order (tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE, path TEXT NOT NULL,
+                            position INTEGER NOT NULL, PRIMARY KEY (tag_id, path));
+    CREATE INDEX tag_order_by_path ON tag_order(path);
+    """,
 )
 
 
@@ -234,23 +240,23 @@ class Library:
             for old, new in pairs:
                 if old == new:
                     continue
-                for table in ("favourites", "file_tags", "collection_items"):
+                for table in ("favourites", "file_tags", "collection_items", "tag_order"):
                     self._rename_in(table, old, new)
                 self._rename_in("excluded", old, new)
 
     def _rename_in(self, table: str, old: str, new: str) -> None:
-        conflict = "OR IGNORE" if table in ("file_tags", "collection_items") else "OR REPLACE"
+        conflict = "OR IGNORE" if table in ("file_tags", "collection_items", "tag_order") else "OR REPLACE"
         self.db.execute(f"UPDATE {conflict} {table} SET path = ? WHERE path = ?", (new, old))
         self.db.execute(f"UPDATE {conflict} {table} SET path = ? || substr(path, ?) WHERE path LIKE ? ESCAPE '\\'",
                         (new, len(old) + 1, _like_prefix(old)))
-        if table in ("file_tags", "collection_items"):      # rows that could not move because the target had them already
+        if table in ("file_tags", "collection_items", "tag_order"):      # rows that could not move because the target had them already
             self.db.execute(f"DELETE FROM {table} WHERE path = ? OR path LIKE ? ESCAPE '\\'", (old, _like_prefix(old)))
 
     def forget(self, paths: Iterable[str]) -> None:
         """Drop everything stored for deleted items (and for what was inside them)."""
         with self.db:
             for p in paths:
-                for table in ("favourites", "file_tags", "excluded", "collection_items"):
+                for table in ("favourites", "file_tags", "excluded", "collection_items", "tag_order"):
                     self.db.execute(f"DELETE FROM {table} WHERE path = ? OR path LIKE ? ESCAPE '\\'", (p, _like_prefix(p)))
             self._drop_unused_tags()
 

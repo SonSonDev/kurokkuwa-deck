@@ -102,6 +102,23 @@ def _common_start(words: list[str]) -> str:
     return first
 
 
+def tag_order(lib: Library, name: str) -> list[str]:
+    """The files of a tag in the order the owner gave them (empty until a first reordering)."""
+    return [r[0] for r in lib.db.execute("SELECT o.path FROM tag_order o JOIN tags t ON t.id = o.tag_id WHERE t.name = ? "
+                                         "ORDER BY o.position, o.path", (normalize_tag(name),))]
+
+
+def set_tag_order(lib: Library, name: str, paths: list[str]) -> None:
+    """Write the whole order of a tag at once (nothing when the tag does not exist)."""
+    row = lib.db.execute("SELECT id FROM tags WHERE name = ?", (normalize_tag(name),)).fetchone()
+    if row is None:
+        return
+    with lib.db:
+        lib.db.execute("DELETE FROM tag_order WHERE tag_id = ?", (row[0],))
+        lib.db.executemany("INSERT INTO tag_order(tag_id, path, position) VALUES (?, ?, ?)",
+                           [(row[0], p, i) for i, p in enumerate(dict.fromkeys(paths))])
+
+
 def merge_tag(lib: Library, old: str, new: str) -> bool:
     """Move every comic of the tag `old` to `new` (which may exist already) and drop `old`. False when either name is not valid."""
     old, new = normalize_tag(old), normalize_tag(new)

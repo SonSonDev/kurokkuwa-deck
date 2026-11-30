@@ -1070,7 +1070,7 @@ class ShelfTests(AppCase):
         library = self.menu_sections(app)
         self.assertEqual(library[:4], ["Read", "Organise", "View", "Library"])
         self.assertNotIn("Tags and collections", library)                      # nothing to manage in the library view
-        self.assertNotIn("Reorder the collection…", self.menu_entries(app, "Organise"))
+        self.assertNotIn("Reorder the comics…", self.menu_entries(app, "Organise"))
         self.tagged_library(app)                                               # (tags exist; the library view still has comics)
         self.go(app, "tags")
         self.assertIn("Tags and collections", self.menu_sections(app))
@@ -1088,11 +1088,80 @@ class ShelfTests(AppCase):
         self.go(app, "collections")
         app.state.clist.cursor = 0
         self.press(app, "enter")
-        self.assertIn("Reorder the collection…", self.menu_entries(app, "Organise"))
+        self.assertIn("Reorder the comics…", self.menu_entries(app, "Organise"))
         self.press(app, "f1")
         self.assertEqual(type(app.layers.top).__name__, "HelpLayer")           # the shortcuts help is not filtered
         self.close_all(app)
         self.assertIn("Rename…", [a.title for a in app.keymap.actions.values()])
+
+    def test_the_comics_of_one_tag_can_be_put_in_an_order_of_their_own(self):
+        app = self.make()
+        self.settle(app)
+        self.tagged_library(app)                                              # serie:berserk on Series 01, 02 and 03
+        app.state.tags = ["serie:berserk"]
+        app.refresh()
+        titles = lambda: [e.title for e in app.state.entries]
+        self.assertEqual(titles(), ["Series 01", "Series 02", "Series 03"])
+        self.assertIn("Reorder the comics…", self.menu_entries(app, "Organise"))
+        self.press(app, "r", "right", "right", "enter")                       # carry the first one to the end, drop it
+        self.assertEqual(titles(), ["Series 02", "Series 03", "Series 01"])
+        app.refresh()
+        self.assertEqual(titles(), ["Series 02", "Series 03", "Series 01"])   # written
+        app.catalogue.tag([app.catalogue.entries()[5].path], ["serie:berserk"])          # tagged later: after the placed ones
+        app.refresh()
+        self.assertEqual(titles(), ["Series 02", "Series 03", "Series 01", "Series 06"])
+        app.state.tags = ["serie:vinland"]                                    # another tag has its own order (none yet)
+        app.refresh()
+        self.assertEqual(titles(), ["Series 04"])
+        app.state.tags = []
+        app.refresh()
+        self.assertEqual(titles()[:3], ["Series 01", "Series 02", "Series 03"])          # the library keeps the usual sort
+
+    def test_only_a_single_plain_tag_gives_an_order(self):
+        app = self.make()
+        self.settle(app)
+        self.tagged_library(app)
+        for tags in (["serie:berserk", "sci-fi"], ["serie:*"], ["-serie:*"], []):
+            app.state.tags = list(tags)
+            app.refresh()
+            self.press(app, "r")
+            self.assertIsNone(app.state.grab, tags)
+        app.state.tags = ["serie:berserk"]
+        app.state.filter = "unread"                                           # a filter hides some: refused too
+        app.refresh()
+        self.press(app, "r")
+        self.assertIsNone(app.state.grab)
+        self.assertNotIn("Reorder the comics…", self.menu_entries(app, "Organise"))
+
+    def test_putting_back_a_carried_comic_under_a_tag_writes_nothing(self):
+        app = self.make()
+        self.settle(app)
+        self.tagged_library(app)
+        app.state.tags = ["serie:berserk"]
+        app.refresh()
+        self.press(app, "r", "right", "escape")
+        self.assertEqual([e.title for e in app.state.entries], ["Series 01", "Series 02", "Series 03"])
+        from zettai_media import tagging
+        self.assertEqual(tagging.tag_order(app.library, "serie:berserk"), [])
+
+    def test_a_file_moved_outside_the_explorer_keeps_its_tags_favourite_collection_and_place(self):
+        app = self.make()
+        self.settle(app)
+        first = Path(app.state.entries[0].path)
+        cid = app.catalogue.create_collection("A")
+        app.catalogue.tag([str(first)], ["serie:x"])
+        app.catalogue.toggle_favourite([str(first)])
+        app.catalogue.add_to_collection(cid, [str(first)])
+        app.store.put(str(first), 1, 3)
+        app.store.flush()
+        new = first.parent / "Moved.cbz"
+        os.rename(first, new)
+        app.rescan()
+        self.settle(app)
+        moved = next(e for e in app.catalogue.entries() if e.path == str(new))
+        self.assertEqual((moved.tags, moved.favourite, moved.status), (("serie:x",), True, "reading"))
+        self.assertEqual([e.path for e in app.catalogue.collection_entries(cid)], [str(new)])
+        self.assertEqual(len(app.catalogue.entries()), 6)
 
     def test_an_empty_library_says_where_to_start(self):
         for f in (self.r / "home" / "Comics").iterdir():

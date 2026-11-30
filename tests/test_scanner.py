@@ -50,6 +50,16 @@ class DescribeTests(unittest.TestCase):
     def test_a_name_made_only_of_punctuation_still_has_a_title(self):
         self.assertTrue(self.d("comics", "___.cbz").title)
 
+    def test_what_is_between_brackets_is_left_out_of_a_comic_title_whatever_the_kind_and_nesting(self):
+        for name, title in (("[Group (x)] Title 03 (Digital).cbz", "Title 03"), ("{Scan} [A] Berserk (2020) {v2}.cbz", "Berserk"),
+                            ("] Title.cbz", "Title"), ("Title (part.cbz", "Title part"), ("Naruto [FR] 12.cbz", "Naruto 12"),
+                            ("a [b [c] d] e.cbz", "a e"), ("[Only].cbz", "Only"), ("(Only) [Brackets].cbz", "Only Brackets")):
+            self.assertEqual(self.d("comics", name).title, title, name)
+        self.assertFalse(set(self.d("comics", "[A] ]x[ (b) {c}.cbz").title) & set("[](){}"))
+
+    def test_other_media_keep_their_brackets(self):
+        self.assertEqual(self.d("music", "Artist/Album/01 - Song [Live].mp3").title, "Song [Live]")
+
 
 class Tmp(unittest.TestCase):
     def setUp(self):
@@ -107,6 +117,64 @@ class ScannerTests(Tmp):
         s = self.scan()
         self.assertEqual((s.removed, self.paths()), (1, ["b.cbz"]))
         self.assertIsNone(self.index.progress(str(a)))
+
+    def test_titles_made_with_older_rules_are_made_again_once_and_keep_what_was_read_from_the_files(self):
+        p = self.touch("[Group (x)] Title (Digital).cbz")
+        self.scan()
+        it = self.index.item(str(p))
+        it.title, it.meta = "] Title", {"pages": 24}                       # what an older scan stored, and a page count read since
+        self.index.upsert([it])
+        self.index.meta_set("describe-comics", "1")
+        self.scan()
+        again = self.index.item(str(p))
+        self.assertEqual((again.title, again.meta), ("Title", {"pages": 24}))
+        self.assertEqual(self.index.meta_get("describe-comics"), "2")
+        again.title = "kept"                                              # the second scan does not redo what is up to date
+        self.index.upsert([again])
+        self.scan()
+        self.assertEqual(self.index.item(str(p)).title, "kept")
+
+    def test_a_file_moved_or_renamed_keeps_its_place_and_is_reported(self):
+        a = self.touch("a/one.cbz", size=11, mtime=500)
+        self.touch("other.cbz", size=5, mtime=600)
+        self.scan()
+        self.index.set_progress(str(a), 4, 10, False, 77.0)
+        new = self.lib / "b" / "renamed.cbz"
+        new.parent.mkdir()
+        os.rename(a, new)                                                  # mv keeps size and modification time
+        s = self.scan()
+        self.assertEqual(s.moves, [(str(a), str(new))])
+        self.assertEqual(self.paths(), ["b/renamed.cbz", "other.cbz"])
+        place = self.index.progress(str(new))
+        self.assertEqual((place.position, place.total, place.updated), (4, 10, 77.0))
+        self.assertIsNone(self.index.progress(str(a)))
+
+    def test_a_file_that_changed_or_has_a_twin_is_not_taken_for_a_move(self):
+        a = self.touch("a.cbz", size=11, mtime=500)
+        b, c = self.touch("b.cbz", size=7, mtime=500), self.touch("c.cbz", size=7, mtime=500)    # b and c look the same
+        self.scan()
+        self.index.set_progress(str(a), 4, 10)
+        a.unlink()
+        self.touch("a2.cbz", size=11, mtime=999)                           # same size, another date: another file
+        b.unlink()
+        c.unlink()
+        self.touch("d.cbz", size=7, mtime=500)                             # one new file for two vanished twins: unsure
+        s = self.scan()
+        self.assertEqual(s.moves, [])
+        self.assertIsNone(self.index.progress(str(self.lib / "a2.cbz")))
+
+    def test_a_file_moved_from_one_folder_of_the_library_to_another_root_is_found_too(self):
+        other = self.r / "second"
+        other.mkdir()
+        a = self.touch("a.cbz", size=9, mtime=300)
+        self.index.add_root("comics", str(self.lib))
+        self.index.add_root("comics", str(other))
+        s = Scanner(self.db, "comics").start()
+        self.assertTrue(s.wait())
+        os.rename(a, other / "a.cbz")
+        s = Scanner(self.db, "comics").start()
+        self.assertTrue(s.wait())
+        self.assertEqual(s.moves, [(str(a), str(other / "a.cbz"))])
 
     def test_an_unreadable_or_unplugged_root_keeps_its_items(self):
         self.touch("a.cbz")

@@ -142,7 +142,10 @@ class App(CollectionActions, TagActions, ShelfActions, AppShell):
         self.jobs.start()
 
     def _poll_background(self) -> None:
-        if self.jobs.poll():
+        moves = self.jobs.take_moves()
+        if moves:                                              # files moved outside the explorer: their tags and lists follow
+            self.library.moved(moves)
+        if self.jobs.poll() or moves:
             self.refresh()
 
     def _purge_old_copies(self) -> None:
@@ -204,6 +207,11 @@ class App(CollectionActions, TagActions, ShelfActions, AppShell):
         self.layers.append(actions_menu(sections, self.keymap, self.run_action, self.push, extras))
 
     # --- drawing
+    def _file_name(self) -> str:
+        """The whole file name of the comic under the focus (the title on its cover is cleaned): it helps to place the tags."""
+        e = self.state.current if self.state.zone != "rail" else None
+        return os.path.basename(e.path) if e is not None else ""
+
     def _crumbs(self) -> tuple[str, ...]:
         s = self.state
         out = [tr_var(VIEW_NAMES[s.view])]
@@ -255,7 +263,7 @@ class App(CollectionActions, TagActions, ShelfActions, AppShell):
         else:
             skin.paint_message(p, body, tr("No comics yet"), tr("Choose the folders that hold them with the Actions menu"))
         keys = self.keymap.keys_for("app.help")
-        status = tr("looking for comics…") if self.jobs.busy else ""
+        status = tr("looking for comics…") if self.jobs.busy else self._file_name()
         skin.paint_footer(p, pygame.Rect(0, m.height - lay.footer_h, m.width, lay.footer_h),
                           FooterView(format_chord(keys[0]) if keys else "–", tr("shortcuts"), status, self.current_toast()))
         for layer in self.layers:

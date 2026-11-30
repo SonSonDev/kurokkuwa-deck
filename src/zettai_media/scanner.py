@@ -23,7 +23,22 @@ BATCH = 100                                   # items written per transaction
 _EPISODE = re.compile(r"^(?P<series>.*?)[\s._-]*[Ss](?P<season>\d{1,2})[\s._-]*[Ee](?P<number>\d{1,3})\b[\s._-]*(?P<rest>.*)$")
 _NUMBERED = re.compile(r"^(?P<series>.*?\D)[\s._-]*(?:#|v(?:ol)?\.?\s*|ch(?:apter)?\.?\s*|no\.?\s*)?(?P<number>\d{1,4}(?:\.\d)?)$",
                        re.IGNORECASE)
-_BRACKETS = re.compile(r"\s*[\[(][^\])]*[\])]\s*")
+_GROUP = re.compile(r"\[[^\[\](){}]*\]|\([^\[\](){}]*\)|\{[^\[\](){}]*\}")
+_STRAY = re.compile(r"[\[\](){}]")
+DESCRIBE_VERSION = "2"        # bump when the naming rules change: the titles already in the index are made again (see `Scanner`)
+
+
+def strip_groups(text: str) -> str:
+    """Remove what is between [], () and {}, nested ones too (`[Group (x)] Title (Digital)` is `Title`); a bracket left without its
+    mate is dropped as well. When nothing but brackets would be left, their content is kept (`[Only]` is `Only`)."""
+    plain = text
+    while True:
+        shorter = _GROUP.sub(" ", plain)
+        if shorter == plain:
+            break
+        plain = shorter
+    plain = _STRAY.sub(" ", plain)
+    return plain if _clean(plain) else _STRAY.sub(" ", text)
 
 
 def _clean(text: str) -> str:
@@ -48,7 +63,7 @@ def describe(kind: str, path: str, root: str, size: int, mtime: float) -> Item:
         elif folders:
             item.series = _clean(folders[-1])
     elif kind == "comics":
-        plain = _clean(_BRACKETS.sub(" ", stem))               # "[Group] Title 03 (Digital)" -> "Title 03"
+        plain = _clean(strip_groups(stem))                      # "[Group] Title 03 (Digital)" -> "Title 03"
         m = _NUMBERED.match(plain)
         if m and _clean(m["series"]):
             item.series, item.number = _clean(m["series"]), float(m["number"])
@@ -79,6 +94,9 @@ class Scanner:
         self._thread: threading.Thread | None = None
         self.seen = self.added = self.updated = self.removed = 0
         self.unreadable: list[str] = []                        # roots that could not be read (their items are kept)
+        self.moves: list[tuple[str, str]] = []                 # (old path, new path) of files found again somewhere else
+        self._gone: dict[str, tuple[int, float]] = {}          # vanished paths of this run and their (size, mtime)
+        self._added: dict[str, tuple[int, float]] = {}         # new paths of this run and their (size, mtime)
         self.error = ""
 
     # --- control
@@ -100,6 +118,22 @@ class Scanner:
         return not self.running
 
     # --- the walk
+    def _redescribe(self, index: MediaIndex) -> None:
+        """The naming rules changed since these titles were made: make them again from the names, keeping what was read from the files."""
+        key = f"describe-{self.kind}"
+        if index.meta_get(key) == DESCRIBE_VERSION:
+            return
+        batch: list[Item] = []
+        for it in index.items(self.kind):
+            fresh = describe(self.kind, it.path, it.root, it.size, it.mtime)
+            it.title, it.series, it.number = fresh.title, fresh.series, fresh.number
+            batch.append(it)
+            if len(batch) >= BATCH:
+                index.upsert(batch)
+                batch.clear()
+        index.upsert(batch)
+        index.meta_set(key, DESCRIBE_VERSION)
+
     def _run(self) -> None:
         try:
             index = MediaIndex(self.index_path)
@@ -108,15 +142,40 @@ class Scanner:
             self.error = str(exc)
             return
         try:
+            self._redescribe(index)
             for root in self.roots if self.roots is not None else index.roots(self.kind):
                 if self._cancel.is_set():
                     return
                 self._scan_root(index, root.rstrip("/") or "/")
+            self._finish(index)
         except Exception as exc:                               # noqa: BLE001 - reported, never raised in a thread
             log.warning("scan stopped", exc_info=True)
             self.error = str(exc)
         finally:
             index.close()
+
+    def _finish(self, index: MediaIndex) -> None:
+        """Forget what vanished, but first tell a moved or renamed file from a deleted one: a new path with the very same size and
+        modification time as a vanished one (and nobody else sharing them) is that file, so it keeps its place in the book. The
+        caller gets the pairs in `moves` to carry the rest (tags, favourites, collections) the same way."""
+        if not self._gone:
+            return
+        new_by_stat: dict[tuple[int, float], list[str]] = {}
+        for path, stat in self._added.items():
+            new_by_stat.setdefault(stat, []).append(path)
+        old_by_stat: dict[tuple[int, float], list[str]] = {}
+        for path, stat in self._gone.items():
+            old_by_stat.setdefault(stat, []).append(path)
+        for stat, olds in old_by_stat.items():
+            news = new_by_stat.get(stat, [])
+            if len(olds) == 1 and len(news) == 1 and stat[0] > 0:
+                place = index.progress(olds[0])
+                if place is not None:
+                    index.set_progress(news[0], place.position, place.total, place.finished, place.updated)
+                self.moves.append((olds[0], news[0]))
+        index.remove(list(self._gone))
+        self.removed += len(self._gone)
+        self._gone.clear()
 
     def _scan_root(self, index: MediaIndex, root: str) -> None:
         known = index.known(self.kind, root)
@@ -157,10 +216,7 @@ class Scanner:
         if not complete:
             self.unreadable.append(root)
         if complete and not self._cancel.is_set():
-            gone = [p for p in known if p not in found]
-            if gone:
-                index.remove(gone)
-                self.removed += len(gone)
+            self._gone.update({p: known[p] for p in known if p not in found})      # forgotten in `_finish`, once moves are told apart
 
     def _visit(self, de: os.DirEntry, root: str, known: dict, found: set, batch: list) -> None:
         try:
@@ -175,5 +231,6 @@ class Scanner:
         batch.append(describe(self.kind, de.path, root, st.st_size, st.st_mtime))
         if before is None:
             self.added += 1
+            self._added[de.path] = (st.st_size, st.st_mtime)
         else:
             self.updated += 1

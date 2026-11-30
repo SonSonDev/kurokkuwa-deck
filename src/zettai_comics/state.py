@@ -6,7 +6,7 @@ between rows and from one zone to the other; up/down in the rail change the view
 continue row."""
 from __future__ import annotations
 
-from .catalogue import FILTERS, Entry
+from .catalogue import FILTERS, Entry, single_tag
 from .collectionlist import CollectionList
 from .tagbrowser import TagBrowser
 
@@ -37,6 +37,16 @@ class ShelfState:
     def is_list(self) -> bool:
         """The screen is a list (tags, collections), not a grid of covers."""
         return self.view == "tags" or (self.view == "collections" and self.collection is None)
+
+    def reorder_scope(self) -> tuple[str, object] | None:
+        """What the comics on screen may be reordered within: ("collection", id) inside a whole collection, ("tag", name) on the
+        library filtered by exactly one tag; None anywhere else (a partial or mixed list cannot give the order of a whole)."""
+        if self.filter != "all":
+            return None
+        if self.view == "collections" and self.collection is not None and not self.tags:
+            return ("collection", self.collection)
+        one = single_tag(self.tags)
+        return ("tag", one) if self.view == "library" and one else None
 
     @property
     def row_visible(self) -> bool:

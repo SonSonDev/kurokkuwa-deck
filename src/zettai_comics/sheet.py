@@ -163,6 +163,10 @@ class ComicSheetLayer:
             side = pygame.Rect(content.x + pad // 2, cover_box.bottom + pad // 2, content.w - pad, content.bottom - cover_box.bottom - pad)
         self._paint_cover(p, cover_box)
         y = side.y
+        for line in p.wrap(os.path.basename(self.entry.path), "small", side.w, 2):        # the whole file name, as it is on the disk
+            p.text(line, "small", skin.palette.dim, (side.x, y))
+            y += p.line_h("small")
+        y += m.px(4)
         for line in facts_for(self.entry):
             p.text(line, "body", skin.palette.text, (side.x, y), max_w=side.w, mode="middle")
             y += p.line_h("body") + m.px(2)

@@ -5,6 +5,7 @@ makes a new tag in two steps (the namespace from a list, then the value typed, w
 a tag is new. Built on the toolkit's action list, so every skin draws it; the data goes through the `Catalogue` (and its gate)."""
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 
 from zettai_core.i18n import tr, trn
@@ -111,6 +112,7 @@ class TagPicker:
     def layer(self) -> ActionListLayer:
         n = len(self.paths)
         title = tr("Tags") if n == 1 else trn("Tags · {n} comic", "Tags · {n} comics", n)
+        name = os.path.basename(self.paths[0]) if n == 1 else ""                   # the file name helps to choose the tags
         self._layer = ActionListLayer(title, "dialog", self.rows, self.on_action,
-                                      lambda: tr("A checks or unchecks  ·  B closes"))
+                                      lambda: [tr("A checks or unchecks  ·  B closes"), name] if name else tr("A checks or unchecks  ·  B closes"))
         return self._layer
