@@ -1,5 +1,10 @@
 # Decisions (newest first)
 
+## 2026-11-30 — The favourites and tags library moves to `zettai_media`
+- Why: the Comics library (and later Gallery) tags comics with the explorer's tags; an app may not import another app, and a tag must mean the same thing everywhere.
+- Choice: `git mv zettai_explorer/library.py zettai_media/library.py`, API and file (`library.db`) unchanged; the explorer imports it from there; the test moved with it (`tests/test_media_library.py`) and the module is on the pure list of the architecture test.
+- Back out: `git revert` of the commit; nothing else changed.
+
 ## 2026-11-30 — Removing pages from a comic: rewrite the zip, back up first, CBZ only
 - Choice: `zettai_media.comic_edit.remove_pages` copies the original to a backup folder, writes the other members (not recompressed) to a temporary file, verifies it, then renames it over the book. Pages are named by member name, never by position. `.cbr` / `.cb7` stay read-only. Proposal and remaining steps: `COMICS-PAGE-REMOVAL.md` (R1 to R4 done: the pure module, the settings, the purge of old copies, and the page grid in the explorer's comic reader on `P`; the purge call and the shelf entry come with the Comics app). Defaults taken for the four open points: backup on, central folder, no conversion for now, reader first.
 - Back out: delete the module; nothing else depends on it yet. A removed page is restored from the backup copy.

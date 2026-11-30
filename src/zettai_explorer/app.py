@@ -41,7 +41,7 @@ from .search import ScanSource, kind_predicate
 from .browser_screen import SORT_NAMES
 from .explorer_view import ParentColumn, PaneGeometry, compute_panes, draw_explorer
 from . import archive_actions, navigation, organisation
-from .library import Library, LibraryTooNew
+from zettai_media.library import Library, LibraryTooNew
 from .archive_actions import ArchiveController
 from zettai_media.folders import LibraryFolders
 from zettai_media.folders_layer import folders_layer

@@ -16,7 +16,7 @@ from . import duplicates
 from .browser import BrowserState
 from .fileops import OpResult, Progress
 from .jobs import JobContext
-from .library import Library, parse_tag_edits
+from zettai_media.library import Library, parse_tag_edits
 from .search import StaticSource
 
 HANDLED = frozenset({"file.favourite", "file.tag", "browser.favourites", "browser.tags", "browser.duplicates", "browser.exclude",

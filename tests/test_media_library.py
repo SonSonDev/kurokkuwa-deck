@@ -5,8 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from zettai_explorer import library as lib
-from zettai_explorer.library import Library, LibraryTooNew, normalize_tag, parse_tag_edits
+from zettai_media import library as lib
+from zettai_media.library import Library, LibraryTooNew, normalize_tag, parse_tag_edits
 
 
 class TagParsingTests(unittest.TestCase):

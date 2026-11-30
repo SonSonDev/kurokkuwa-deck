@@ -41,6 +41,7 @@ src/
     app.py                        window, loop, signals (USR1), polling every 0.5 s, routing chord -> action -> layer or grid
   zettai_media/           what the media apps share (modules move in step by step, docs/MEDIA-APPS.md section 8)
     filekinds.py viewing.py thumbs.py   file kinds by extension, page sources and loader, thumbnail cache and worker   (pure)
+    library.py      favourites, tags, excluded folders in SQLite with migrations, export/import; shared by the explorer and the media apps   (pure)
     comic_edit.py   removing pages from a CBZ (rewrite beside, check, atomic rename; optional backup)   (pure)
     comic_pages_layer.py   the grid of a comic's pages: select, jump, remove (worker thread), reader notified   (layer)
     comics.py comic_strip.py   CBZ/CBR/CB7 books (page list, spreads, reading progress), strips for vertical/horizontal reading   (pure)
@@ -60,7 +61,7 @@ src/
     fileops.py trash.py jobs.py   copy/move/rename/create/delete (conflicts asked, temp-name writes, verified), freedesktop trash, worker-thread jobs (pure)
     imageedit.py image_editor.py videoedit.py video_editor.py   picture and video editing: the model (pure), the layers
     archives.py archive_actions.py   safe reading and extraction of zip/tar/7z, and the explorer actions around it
-    library.py organisation.py duplicates.py   favourites/tags/exclusions in SQLite with migrations, their actions, duplicate finder
+    organisation.py duplicates.py   the actions for favourites/tags/exclusions (the data is `zettai_media.library`), duplicate finder
     text_viewer.py text_editor.py reading.py viewers.py   text reader and editor
     trash_screen.py batch_rename.py undo.py archive_write.py   the trash list, renaming several, the undo journal, zip writing
     navigation.py places.py search.py opener.py   go to / search / filter / places / type views, drives, the scanner, opening with applications
