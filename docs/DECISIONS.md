@@ -1,5 +1,9 @@
 # Decisions (newest first)
 
+## 2026-12-01 — A CBZ can be made from the explorer
+- Choice: action `file.cbz` (Ctrl+Shift+B, Archives section) in the explorer's archive controller: `archive_write.make_cbz` writes the pictures of the selection (a folder's pictures, loose pictures; nothing else) in reading order as a stored zip, name from the folder (or the folder of the loose pictures), never over an existing name, cancellable with progress like the zip; a single convertible archive goes through `zettai_media.comic_convert` (the same code as the Comics sheet) and keeps its original. An empty selection of pictures is an error, never an empty file.
+- Back out: `git revert`.
+
 ## 2026-12-01 — Plain archives read and converted (owner: « les deux »)
 - Choice: `Scanner(archives=True)` also finds `.zip`, `.rar`, `.7z` (setting `comics_library.archives`, off by default, changing it rescans); the catalogue lists such a file only when its page count (read in the background) is above zero, so an archive of documents never appears. Reading needs nothing new: `CbzSource` goes by content, not by extension. `comic_convert.convert_to_cbz` (pure, run in a worker thread by the app): copy for a real zip, page-by-page extraction through `CbzSource` for RAR/7z written without recompression, member names made harmless, verified (`testzip` and page count) before `os.replace`, never over an existing name; the original stays or goes to `comic-backups` (the trash belongs to the explorer, which an app may not import). `Catalogue.carry` moves tags, favourite, collections, tag order and reading place to the new path; if the original is kept and the archives setting is on, the original still shows as its own untagged comic.
 - Settings of the group are now in two sections (Shelf, Removing pages): it holds more than six.

@@ -9,8 +9,9 @@ import time
 from pathlib import Path
 
 from zettai_core.i18n import N_, tr, tr_var, trn
+from zettai_media import comic_convert
 
-from . import archives
+from . import archive_write, archives, fileops
 from .archives import Archive, ArchiveError, Limits
 from .browser import BrowserState
 from .fileops import OpResult, Progress
@@ -20,7 +21,7 @@ from .listing import Entry
 from zettai_core.log import get as get_logger
 log = get_logger(__name__)
 
-HANDLED = frozenset({"file.extract"})
+HANDLED = frozenset({"file.extract", "file.cbz"})
 MAX_OPEN_BYTES = 128 * 1024 * 1024
 _REASONS = {"encrypted": N_("This archive is password-protected; passwords are not guessed"),
             "corrupt": N_("This archive is damaged or not what its name says"),
@@ -53,7 +54,7 @@ class ArchiveController:
     def handle(self, action: str) -> bool:
         if action not in HANDLED:
             return False
-        self._extract()
+        self._extract() if action == "file.extract" else self._make_cbz()
         return True
 
     # --- opening an archive as a folder
@@ -191,3 +192,39 @@ class ArchiveController:
                                [(p, tr("not safe to extract")) for p, r in res.failed if r == "unsafe"])
 
         self.files.run_job(tr("Extracting"), work, done)
+
+    # --- a CBZ: from pictures, or from an archive
+    def _make_cbz(self) -> None:
+        """Pictures (or folders of them) become a comic book beside them; a single .zip, .rar, .7z, .cbr or .cb7 is converted the
+        same way as in Comics (the original stays)."""
+        targets = [Path(t) for t in self.browser.targets()]
+        if not targets or self.browser.site is not None:
+            self.notify(tr("Select pictures, a folder of pictures or an archive"))
+            return
+        if len(targets) == 1 and targets[0].is_file() and comic_convert.can_convert(targets[0]):
+            source = targets[0]
+
+            def work(ctx: JobContext) -> OpResult:
+                res, made = OpResult(), comic_convert.convert_to_cbz(source)
+                if made.ok:
+                    res.done.append((source, made.target))
+                else:
+                    res.failed.append((source, comic_convert.reason_text(made.reason)))
+                return res
+        else:
+            dest = fileops.unique_name(Path(self.browser.path), archive_write.default_cbz_name(targets))
+
+            def work(ctx: JobContext) -> OpResult:
+                return archive_write.make_cbz(targets, dest, progress=ctx.progress, cancel=ctx.cancel)
+
+        def done(res: OpResult) -> None:
+            self.reload_all()
+            if res.done:
+                name = res.done[0][1].name
+                self.browser.focus_name(name)
+                self.notify(tr("Created “{name}”", name=name))
+            elif res.cancelled:
+                self.notify(tr("Cancelled"))
+            self.files._report(tr("The comic could not be made"), [(p, r if r != "no pictures" else tr("no pictures")) for p, r in res.failed])
+
+        self.files.run_job(tr("Making the comic"), work, done)

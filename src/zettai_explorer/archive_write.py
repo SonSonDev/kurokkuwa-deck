@@ -8,6 +8,8 @@ import zipfile
 from collections.abc import Callable
 from pathlib import Path
 
+from zettai_media.comics import page_names
+
 from .fileops import Cancelled, OpResult, Progress
 from zettai_core.log import get as get_logger
 log = get_logger(__name__)
@@ -31,6 +33,67 @@ def _walk(paths: list[Path]):
 
 def default_zip_name(paths: list[Path]) -> str:
     return (paths[0].name if len(paths) == 1 else (paths[0].parent.name or "archive")) + ".zip"
+
+
+def _pictures(paths: list[Path]) -> list[tuple[Path, str]]:
+    """(file, name inside the CBZ) of every picture in the selection, in reading order: a folder gives its pictures (below it too)
+    under their path in the folder, a picture chosen on its own gives its name; with several folders each name starts with its
+    folder, so two folders with a `001.jpg` do not clash. Anything that is not a picture is left out."""
+    folders = [p for p in paths if p.is_dir() and not p.is_symlink()]
+    out: list[tuple[Path, str]] = []
+    for top in paths:
+        if top.is_dir() and not top.is_symlink():
+            prefix = top.name + "/" if len(folders) > 1 else ""
+            found = [Path(root, n) for root, dirs, files in os.walk(top) for n in files]
+            out += [(p, prefix + p.relative_to(top).as_posix()) for p in found if page_names([p.name])]
+        elif top.is_file() and page_names([top.name]):
+            out.append((top, top.name))
+    names = [n for _, n in out]
+    order = {n: i for i, n in enumerate(page_names(names))}                    # reading order: numbers compared as numbers
+    return sorted(out, key=lambda item: order.get(item[1], len(order)))
+
+
+def default_cbz_name(paths: list[Path]) -> str:
+    return (paths[0].name if len(paths) == 1 and paths[0].is_dir() else paths[0].parent.name or "comic") + ".cbz"
+
+
+def make_cbz(paths: list[Path], dest: Path, *, progress: Callable[[Progress], None] = lambda p: None,
+             cancel: threading.Event | None = None) -> OpResult:
+    """A comic book from pictures: the pictures of `paths` in reading order, stored as they are (they are compressed already).
+    `dest` must not exist. Nothing but pictures goes in; an empty selection is an error, not an empty file."""
+    cancel = cancel or threading.Event()
+    res = OpResult()
+    items = _pictures(paths)
+    if not items:
+        res.failed.append((paths[0] if paths else dest, "no pictures"))
+        return res
+    total = sum(p.stat().st_size for p, _ in items)
+    part = dest.with_name("." + dest.name + ".zettai-part")
+    done_bytes = 0
+    try:
+        with zipfile.ZipFile(part, "w", zipfile.ZIP_STORED) as z:
+            for i, (p, name) in enumerate(items):
+                if cancel.is_set():
+                    raise Cancelled
+                try:
+                    z.write(p, name)
+                    done_bytes += p.stat().st_size
+                except OSError as exc:
+                    res.failed.append((p, exc.strerror or str(exc)))
+                progress(Progress(total_bytes=total, done_bytes=done_bytes, total_files=len(items), done_files=i + 1,
+                                  current=p.name, phase="copying"))
+        if res.failed:
+            os.unlink(part)
+            return res
+        os.rename(part, dest)
+        res.done.append((paths[0], dest))
+    except Cancelled:
+        res.cancelled = True
+        _drop(part)
+    except OSError as exc:
+        res.failed.append((dest, exc.strerror or str(exc)))
+        _drop(part)
+    return res
 
 
 def make_zip(paths: list[Path], dest: Path, *, progress: Callable[[Progress], None] = lambda p: None,

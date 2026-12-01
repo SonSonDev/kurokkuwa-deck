@@ -22,7 +22,7 @@ GROUPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
                       "pane.switch")),
     ("organise", "Favourites and tags", ("file.favourite", "file.tag", "browser.duplicates", "browser.exclude", "browser.excluded",
                                          "library.export", "library.import", "library.tidy")),
-    ("archives", "Archives", ("file.extract", "file.zip")),
+    ("archives", "Archives", ("file.extract", "file.zip", "file.cbz")),
     ("music", "Background music", ("media.toggle", "media.next", "media.prev", "media.stop")),
 )
 

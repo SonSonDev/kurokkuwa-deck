@@ -90,6 +90,7 @@ EXPLORER_ACTIONS: tuple[Action, ...] = (
     _a("file.cut", "Cut", "browser", "ctrl+x"),
     _a("file.extract", "Extract", "browser", "ctrl+e"),
     _a("file.zip", "Compress to a zip", "browser", "ctrl+shift+z"),
+    _a("file.cbz", "Make a CBZ comic", "browser", "ctrl+shift+b"),
     _a("file.undo", "Undo", "browser", "ctrl+z"),
     _a("file.paste", "Paste", "browser", "ctrl+v"),
     _a("file.rename", "Rename", "browser", "f2"),
