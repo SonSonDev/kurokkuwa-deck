@@ -1,5 +1,5 @@
-"""The shelf screen: where each band goes (a "continue reading" row, then the grid of the shelf), the rail of views on wide
-screens, and how they are drawn through the skin's hooks. `bands()` is pure geometry and is tested without a display."""
+"""The shelf screen: the menu of views on the left (on wide windows) and, beside it, the view itself: a grid of covers in rows,
+or a list for Tags and Collections. Drawn through the skin's hooks. `bands()` is pure geometry, tested without a display."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -16,18 +16,16 @@ from .state import VIEWS, ShelfState
 
 AHEAD_ROWS = 2                                   # rows each way whose covers are prepared before they scroll into view
 RAIL_MIN_UNITS = 640                             # the rail of views needs a wide window (the uConsole in landscape is about 690 units)
-RAIL_UNITS = 96
-VIEW_NAMES = {"library": N_("Library"), "collections": N_("Collections"), "tags": N_("Tags"), "recent": N_("Recent"), "favourites": N_("Favourites")}
+MENU_MIN_UNITS = 100                             # the menu is as wide as its longest label (any language), at least this, at most a third
+VIEW_NAMES = {"continue": N_("Continue reading"), "library": N_("Library"), "collections": N_("Collections"), "tags": N_("Tags"), "recent": N_("Recent"), "favourites": N_("Favourites")}
 
 
 @dataclass(frozen=True)
 class Band:
-    kind: str            # "header", "row" (the continue row) or "grid" (a row of the shelf)
     y: int               # in content coordinates (the top of the content is 0)
     h: int
-    first: int = 0       # index of its first entry (rows)
-    count: int = 0       # entries in it (rows) or in its section (headers)
-    title: str = ""
+    first: int = 0       # index of its first entry
+    count: int = 0       # entries in it
 
 
 def filter_label(selector: str) -> str:
@@ -42,33 +40,47 @@ def shelf_columns(width: int, cell_w: int) -> int:
     return max(1, width // max(1, cell_w))
 
 
-def bands(width: int, cell: tuple[int, int], header_h: int, n_continue: int, n_grid: int, grid_title: str = "") -> list[Band]:
-    """The bands from the top: [header + continue row + heading of the grid] when there is a continue row, then the grid rows."""
+def bands(width: int, cell: tuple[int, int], n_grid: int) -> list[Band]:
+    """The rows of the grid from the top."""
     cols = shelf_columns(width, cell[0])
-    out, y = [], 0
-    if n_continue:
-        out.append(Band("header", y, header_h, count=n_continue, title=tr("Continue reading")))
-        y += header_h
-        out.append(Band("row", y, cell[1], 0, min(n_continue, cols)))
-        y += cell[1]
-        out.append(Band("header", y, header_h, count=n_grid, title=grid_title or tr("Library")))
-        y += header_h
-    for first in range(0, n_grid, cols):
-        out.append(Band("grid", y, cell[1], first, min(cols, n_grid - first)))
-        y += cell[1]
-    return out
+    return [Band(row * cell[1], cell[1], first, min(cols, n_grid - first)) for row, first in enumerate(range(0, n_grid, cols))]
 
 
-def rail_width(m) -> int:
-    return m.px(RAIL_UNITS) if m.width_u >= RAIL_MIN_UNITS else 0
+def menu_visible(m) -> bool:
+    return m.width_u >= RAIL_MIN_UNITS
+
+
+def menu_width(p: Painter, total: int) -> int:
+    """As wide as the longest label needs in the language of the interface, but never more than a third of the window."""
+    skin, m = p.skin, p.m
+    need = max(p.text_w(tr_var(VIEW_NAMES[v]), "cell", True) for v in VIEWS) + 2 * m.px(skin.margin_u)
+    return int(min(max(need, m.px(MENU_MIN_UNITS)), total * 0.34))
 
 
 def _focus_band(items: list[Band], state: ShelfState) -> Band | None:
-    if state.zone == "continue":
-        return next((b for b in items if b.kind == "row"), None)
     if state.zone == "rail":
         return None
-    return next((b for b in items if b.kind == "grid" and b.first <= state.cursor < b.first + b.count), None)
+    return next((b for b in items if b.first <= state.cursor < b.first + b.count), None)
+
+
+def draw_menu(p: Painter, rect: pygame.Rect, state: ShelfState) -> None:
+    """The menu of views: the one the focus is on is filled (the grid beside it previews it); when the grid has the focus the
+    chosen view keeps a bar of the accent colour on its left, so it is clear where we are."""
+    skin, m = p.skin, p.m
+    pal, pad = skin.palette, m.px(skin.margin_u)
+    p.fill(rect, pal.bg)
+    p.vline(rect.right - 1, rect.y, rect.bottom, pal.line)
+    row_h = m.px(skin.layer_row_u)
+    for i, view in enumerate(VIEWS):
+        row = pygame.Rect(rect.x, rect.y + i * row_h, rect.w - 1, row_h)
+        chosen = view == state.view
+        held = chosen and state.zone == "rail"                       # the menu has the focus and this entry is under it
+        bg, fg = skin.focus_colors() if held else (None, pal.text)
+        if bg:
+            p.fill(row, bg)
+        p.text(tr_var(VIEW_NAMES[view]), "cell", fg, (row.x + pad, row.centery), anchor="midleft", bold=chosen, max_w=row.w - pad - m.px(4))
+        if chosen and not held:
+            p.fill(pygame.Rect(row.x, row.y + m.px(2), m.px(5), row.h - m.px(4)), pal.accent)
 
 
 def draw_list(p: Painter, area: pygame.Rect, state: ShelfState) -> None:
@@ -101,34 +113,45 @@ def draw_list(p: Painter, area: pygame.Rect, state: ShelfState) -> None:
     skin.paint_scrollbar(p, body, source.top, visible, len(rows))
 
 
+def empty_text(state: ShelfState, busy: bool) -> tuple[str, str]:
+    """What an empty view says (title, detail)."""
+    if busy:
+        return tr("Looking for comics…"), ""
+    if state.view == "continue":
+        return tr("Nothing to continue"), tr("A comic you have started, and not finished, is listed here")
+    if state.view == "favourites":
+        return tr("No favourite yet"), tr("Ctrl+D makes the comic under the focus a favourite")
+    if state.view == "recent":
+        return tr("Nothing read yet"), ""
+    if state.filter != "all" or state.tags:
+        return tr("Nothing here"), tr("Another filter shows the other comics")
+    return tr("No comics yet"), tr("Choose the folders that hold them with the Actions menu")
+
+
 def draw_shelf(p: Painter, area: pygame.Rect, state: ShelfState, size: str,
-               cover_of: Callable[[str], "pygame.Surface | None"]) -> list[str]:
-    """Paint the shelf (and the rail) in `area`; returns the paths whose covers are wanted, those on screen first."""
+               cover_of: Callable[[str], "pygame.Surface | None"], busy: bool = False) -> list[str]:
+    """Paint the menu and the view in `area`; returns the paths whose covers are wanted, those on screen first."""
     skin, m = p.skin, p.m
-    rail_w = rail_width(m)
-    state.rail = bool(rail_w)
+    rail_w = menu_width(p, area.w) if menu_visible(m) else 0
+    state.sync_rail(bool(rail_w))
     if rail_w:
-        rail = pygame.Rect(area.right - rail_w, area.y, rail_w, area.h)
-        skin.paint_gallery_rail(p, rail, [tr_var(VIEW_NAMES[v]) for v in VIEWS], VIEWS.index(state.view))
-        if state.zone == "rail":
-            p.border(rail.inflate(-m.px(4), -m.px(4)), skin.palette.accent, 2)
-        area = pygame.Rect(area.x, area.y, area.w - rail_w, area.h)
+        draw_menu(p, pygame.Rect(area.x, area.y, rail_w, area.h), state)
+        area = pygame.Rect(area.x + rail_w, area.y, area.w - rail_w, area.h)
     if state.is_list:
         draw_list(p, area, state)
         return []
+    if not state.entries:
+        skin.paint_message(p, area, *empty_text(state, busy))
+        return []
     cell = skin.shelf_cell(m, size)
-    head_h = skin.gallery_header_h(m)
     cols = shelf_columns(area.w, cell[0])
     state.columns = cols
     cell_w = area.w // cols
-    grid_title = tr_var(VIEW_NAMES[state.view])
-    all_bands = bands(area.w, cell, head_h, len(state.continuing) if state.row_visible else 0, len(state.entries), grid_title)
+    all_bands = bands(area.w, cell, len(state.entries))
     total = all_bands[-1].y + all_bands[-1].h if all_bands else 0
     focus = _focus_band(all_bands, state)
     if focus is not None:
         top, bottom = focus.y, focus.y + focus.h
-        if focus.kind == "row" or (state.row_visible and focus.first == 0):
-            top -= head_h                                         # the first row of a section shows its heading
         if top < state.scroll:
             state.scroll = top
         elif bottom > state.scroll + area.h:
@@ -142,18 +165,13 @@ def draw_shelf(p: Painter, area: pygame.Rect, state: ShelfState, size: str,
         if y + b.h < area.y - AHEAD_ROWS * cell[1] or y > area.bottom + AHEAD_ROWS * cell[1]:
             continue
         on_screen = y + b.h > area.y and y < area.bottom
-        if b.kind == "header":
-            if on_screen:
-                skin.paint_gallery_header(p, pygame.Rect(area.x, y, area.w, b.h), b.title, b.count)
-            continue
-        items = state.continuing if b.kind == "row" else state.entries
         for c in range(b.count):
             idx = b.first + c
-            e = items[idx]
+            e = state.entries[idx]
             (visible if on_screen else ahead).append(e.path)
             if not on_screen:
                 continue
-            focused = state.zone == ("continue" if b.kind == "row" else "grid") and idx == state.cursor
+            focused = state.zone == "grid" and idx == state.cursor
             carried = e.path == state.grab                                  # the comic being carried is marked like a selected one
             skin.paint_shelf_tile(p, pygame.Rect(area.x + c * cell_w, y, cell_w, b.h), cover_of(e.path), title=e.heading,
                                   subtitle=e.caption, progress=e.fraction, status=e.status, focused=focused,

@@ -17,10 +17,12 @@ def available(s: ShelfState, action: str, collections_ok: bool = True) -> bool:
     """`collections_ok` is false when the library of tags and collections could not be opened."""
     if action in ("shelf.view_next", "shelf.sort", "shelf.folders", "shelf.rescan"):
         return True
-    if action in ("shelf.filter_next", "shelf.filter_prev", "shelf.bigger", "shelf.smaller"):
+    if action in ("shelf.bigger", "shelf.smaller"):
         return not s.is_list
+    if action in ("shelf.filter_next", "shelf.filter_prev"):
+        return not s.is_list and s.view != "continue"                 # « Continue reading » is a filter of its own
     if action == "shelf.filter_tags":
-        return not s.is_list and collections_ok
+        return not s.is_list and s.view != "continue" and collections_ok
     if action == "shelf.open":
         return s.zone == "rail" or s.is_list or s.current is not None
     if action == "shelf.read_now":

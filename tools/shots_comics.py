@@ -63,10 +63,12 @@ def prepare(app: App) -> None:
 
 
 def scenes(app: App):
-    """(name, chords to press first, then whatever must be set up) — each scene starts from the library view."""
+    """(name, what to set up) — each scene starts from where the previous one left the app."""
     s = app.state
-    yield "1-shelf", lambda: (s.__setattr__("cursor", 3), s.selected.update({s.entries[5].path, s.entries[6].path}))
-    yield "2-sheet", lambda: (s.selected.clear(), app.on_chord("enter"))
+    yield "0-menu", lambda: app.focus_menu()                           # the menu holds the focus; the grid beside it previews « Continue reading »
+    yield "1-shelf", lambda: (s.show_view("library"), app.refresh(), s.__setattr__("zone", "grid"), s.__setattr__("cursor", 3),
+                              s.selected.update({s.entries[5].path, s.entries[6].path}))
+    yield "2-sheet", lambda: (s.selected.clear(), s.__setattr__("zone", "grid"), app.on_chord("enter"))
     yield "3-tag-list", lambda: (app.layers.clear(), s.selected.update({s.entries[0].path, s.entries[1].path}), app.on_chord("t"))
     yield "4-tags-view", lambda: (app.layers.clear(), s.selected.clear(), s.show_view("tags"), app.refresh())
     yield "5-tags-namespace", lambda: (s.browser.__setattr__("cursor", 1), app.on_chord("enter"))

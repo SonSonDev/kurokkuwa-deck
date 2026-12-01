@@ -101,8 +101,8 @@ class ShelfActions:
             return
         e = s.current
         if e is not None:
-            if s.zone == "continue" or not self.settings_store.get("comics_library.sheet"):
-                self.open_comic(e.path)                   # the continue row resumes at once
+            if s.view == "continue" or not self.settings_store.get("comics_library.sheet"):
+                self.open_comic(e.path)                   # « Continue reading » resumes at once
             else:
                 self._open_sheet(e)
 
@@ -129,13 +129,17 @@ class ShelfActions:
             self.toast(tr("Could not open the explorer: {reason}", reason=problem))
 
     def _back(self) -> None:
-        """Esc on the shelf: goes up a level in the Tags view, and clears a selection; nothing else (the shelf is the home)."""
-        if self.state.view == "tags":
-            self.state.browser.back()
-        elif self.state.view == "collections" and self.state.collection is not None:
-            self.state.close_collection()
+        """B or Escape, the only way out: clear a selection first, then go up a level (Tags, a collection), then back to the menu."""
+        s = self.state
+        if s.selected:
+            s.selected.clear()
+        elif s.view == "tags" and s.browser.back():
+            return
+        elif s.view == "collections" and s.collection is not None:
+            s.close_collection()
             self.refresh()
-        self.state.selected.clear()
+        else:
+            s.leave_grid()
 
     # --- sorting and folders
     def _ask_sort(self) -> None:

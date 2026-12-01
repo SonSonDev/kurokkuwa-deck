@@ -16,6 +16,7 @@ from zettai_comics.actions import ACTIONS, MENU_GROUPS
 from zettai_comics.app import App
 from zettai_comics.catalogue import Catalogue, Entry, OpenGate
 from zettai_comics.state import ShelfState
+from zettai_media import tagging
 from zettai_media.covers import CoverCache
 from zettai_media.index import Item, MediaIndex
 from zettai_media.progress import ProgressStore, close_stores
@@ -211,10 +212,10 @@ class NegatedFilters(unittest.TestCase):
 
 
 class StateTests(unittest.TestCase):
-    def state(self, n=7, cont=2, cols=3):
+    def state(self, n=7, cols=3):
         s = ShelfState()
         s.columns = cols
-        s.set_data([entry(i) for i in range(n)], [entry(100 + i, "reading", 0.3) for i in range(cont)])
+        s.set_data([entry(i) for i in range(n)])
         return s
 
     def test_moving_in_the_grid(self):
@@ -228,69 +229,102 @@ class StateTests(unittest.TestCase):
         s.move("nav.right")
         self.assertEqual(s.cursor, 6)
 
-    def test_up_from_the_first_row_goes_to_the_continue_row_and_down_comes_back(self):
+    def test_up_from_the_first_row_stays_in_the_grid(self):
         s = self.state()
         s.move("nav.right")
         s.move("nav.up")
-        self.assertEqual((s.zone, s.cursor), ("continue", 1))
-        s.move("nav.right")
-        self.assertEqual(s.cursor, 1)                                        # two covers only
-        s.move("nav.down")
         self.assertEqual((s.zone, s.cursor), ("grid", 1))
 
-    def test_a_filter_hides_the_continue_row_and_the_focus_returns_to_the_grid(self):
+    def test_the_menu_holds_the_focus_first_up_and_down_preview_the_views_and_right_enters_the_grid(self):
         s = self.state()
-        s.zone = "continue"
-        self.assertEqual(s.step_filter(1), "unread")
-        self.assertEqual((s.zone, s.row_visible), ("grid", False))
-        s.move("nav.up")
+        s.rail = True
+        s.focus_menu()
+        self.assertEqual((s.zone, s.current), ("rail", None))
+        self.assertTrue(s.move("nav.down"))                                   # the next view, previewed in the grid beside the menu
+        self.assertEqual((s.view, s.zone), ("collections", "rail"))
+        self.assertTrue(s.move("nav.up"))
+        self.assertEqual(s.view, "library")
+        s.set_data([entry(i) for i in range(4)])
+        s.move("nav.right")
+        self.assertEqual((s.zone, s.cursor), ("grid", 0))
+
+    def test_left_never_leaves_the_grid_only_leave_grid_does(self):
+        s = self.state()
+        s.rail = True
+        s.move("nav.right", )
+        s.zone = "grid"
+        s.cursor = 0
+        s.move("nav.left")                                                    # first column: stays
+        self.assertEqual((s.zone, s.cursor), ("grid", 0))
+        s.cursor = 3
+        s.move("nav.left")
+        self.assertEqual((s.zone, s.cursor), ("grid", 2))
+        self.assertTrue(s.leave_grid())                                       # B or Escape
+        self.assertEqual(s.zone, "rail")
+
+    def test_without_a_menu_on_screen_there_is_nowhere_to_leave_to_and_the_focus_is_on_the_grid(self):
+        s = self.state()
+        s.focus_menu()
+        s.sync_rail(False)                                                    # the screen is too narrow for the menu
         self.assertEqual(s.zone, "grid")
-        self.assertEqual(s.step_filter(-1), "all")
+        self.assertFalse(s.leave_grid())
+        s.move("nav.left")
+        self.assertEqual(s.zone, "grid")
+
+    def test_nothing_to_enter_in_an_empty_view(self):
+        s = ShelfState()
+        s.rail = True
+        s.focus_menu()
+        s.move("nav.right")
+        self.assertEqual(s.zone, "rail")
+
+    def test_a_selection_is_dropped_when_the_grid_is_left(self):
+        s = self.state()
+        s.rail = True
+        s.selected.add("/c/1.cbz")
+        s.leave_grid()
+        self.assertEqual(s.selected, set())
 
     def test_the_focus_stays_on_the_same_comic_when_the_data_changes(self):
         s = self.state()
         s.cursor = 4
-        s.set_data([entry(i) for i in (9, 8, *range(7))], s.continuing)
+        s.set_data([entry(i) for i in (9, 8, *range(7))])
         self.assertEqual(s.current.path, "/c/4.cbz")
-
-    def test_left_from_the_first_column_goes_to_the_rail_and_changes_the_view(self):
-        s = self.state()
-        s.rail = True
-        s.move("nav.left")
-        self.assertEqual(s.zone, "rail")
-        self.assertTrue(s.move("nav.down"))
-        self.assertEqual((s.view, s.zone, s.row_visible), ("collections", "rail", False))
-        s.move("nav.up")
-        self.assertEqual(s.view, "library")
-        s.move("nav.right")
-        self.assertEqual((s.zone, s.cursor), ("grid", 0))
-
-    def test_without_a_rail_left_stays_in_the_grid(self):
-        s = self.state()
-        s.move("nav.left")
-        self.assertEqual((s.zone, s.cursor), ("grid", 0))
-
-    def test_views_cycle(self):
-        s = self.state()
-        self.assertEqual([s.step_view(1) and s.view for _ in range(5)], ["collections", "tags", "recent", "favourites", "library"])
 
     def test_empty(self):
         s = ShelfState()
         s.move("nav.down")
         self.assertIsNone(s.current)
 
+    def test_lists_ignore_left_and_right_so_that_nothing_is_left_by_accident(self):
+        s = self.state()
+        s.view = "tags"
+        s.browser.set_data([tagging.NamespaceRow("artist", (("artist:mimo", 2),), 2)], {}, total=3)
+        s.browser.open()                                                      # inside the namespace
+        s.move("nav.left")
+        s.move("nav.right")
+        self.assertEqual((s.zone, s.browser.space), ("grid", "artist"))
+        s.rail = True
+        s.move("nav.left")
+        self.assertEqual(s.zone, "grid")
+
+    def test_views_cycle(self):
+        s = self.state()
+        self.assertEqual([s.step_view(1) and s.view for _ in range(6)], ["collections", "tags", "recent", "favourites", "continue", "library"])
+
+    def test_opening_a_collection_and_a_view_change_forget_the_grab(self):
+        s = self.state()
+        s.open_collection(1, "A")
+        s.grab = "/c/1.cbz"
+        s.show_view("library")
+        self.assertEqual((s.collection, s.grab), (None, None))
+
 
 class GeometryTests(unittest.TestCase):
-    def test_bands_with_a_continue_row(self):
-        b = shelf_screen.bands(300, (100, 200), 30, n_continue=2, n_grid=7)             # three covers per row
-        self.assertEqual([x.kind for x in b], ["header", "row", "header", "grid", "grid", "grid"])
-        self.assertEqual([(x.first, x.count) for x in b if x.kind == "grid"], [(0, 3), (3, 3), (6, 1)])
-        self.assertEqual([x.y for x in b], [0, 30, 230, 260, 460, 660])
-
-    def test_bands_without_it(self):
-        b = shelf_screen.bands(300, (100, 200), 30, n_continue=0, n_grid=2)
-        self.assertEqual([(x.kind, x.y) for x in b], [("grid", 0)])
-        self.assertEqual(shelf_screen.bands(300, (100, 200), 30, 0, 0), [])
+    def test_bands_are_the_rows_of_the_grid(self):
+        b = shelf_screen.bands(300, (100, 200), 7)                                       # three covers per row
+        self.assertEqual([(x.y, x.first, x.count) for x in b], [(0, 0, 3), (200, 3, 3), (400, 6, 1)])
+        self.assertEqual(shelf_screen.bands(300, (100, 200), 0), [])
 
     def test_columns_never_below_one(self):
         self.assertEqual(shelf_screen.shelf_columns(50, 100), 1)
@@ -364,7 +398,7 @@ class ShelfTests(AppCase):
         self.assertFalse(app.layers)
         by = {e.title: e for e in app.state.entries}
         self.assertEqual(by["Series 02"].status, "reading")
-        self.assertEqual([e.title for e in app.state.continuing], ["Series 02"])
+        self.assertEqual([e.title for e in app.catalogue.continuing()], ["Series 02"])
 
     def test_marking_filtering_and_the_continue_row(self):
         app = self.make()
@@ -532,7 +566,8 @@ class ShelfTests(AppCase):
         self.press(app, "escape")
         app.tick()
         app.settings_store.set("comics_library.sheet", True)
-        app.state.zone = "continue"                                           # (the row now holds the comic just opened)
+        self.go(app, "continue")                                              # the comic just read is in progress
+        app.state.zone = "grid"
         self.press(app, "enter")
         self.assertEqual(type(app.layers.top).__name__, "ComicViewerLayer")
         self.addCleanup(app.layers.top.loader.stop)
@@ -749,18 +784,69 @@ class ShelfTests(AppCase):
         self.open_tags(app)
         self.press(app, "enter", "escape")
         self.assertIsNone(app.state.browser.space)
-        self.press(app, "enter", "left")                                      # left does the same
+        self.press(app, "enter", "left")                                      # left does not go up a level: only B and Escape do
+        self.assertEqual(app.state.browser.space, "artist")
+        self.press(app, "escape")
         self.assertIsNone(app.state.browser.space)
 
-    def test_left_at_the_first_level_goes_to_the_rail(self):
+    def test_the_grid_is_entered_with_a_or_right_and_left_only_by_b_or_escape(self):
         app = self.make()
         self.settle(app)
-        self.open_tags(app)
-        app.draw()                                                            # the screen says the rail is there
-        self.press(app, "left")
-        self.assertEqual(app.state.zone, "rail")
-        self.press(app, "right")
+        app.draw()                                                            # the screen says the menu is there
+        app.focus_menu()
+        self.assertEqual((app.state.zone, app.state.view), ("rail", "library"))
+        self.press(app, "down")                                               # the menu changes the view: the grid beside it previews it
+        self.assertEqual((app.state.zone, app.state.view), ("rail", "collections"))
+        self.press(app, "up", "right")
         self.assertEqual(app.state.zone, "grid")
+        self.press(app, "left", "left")                                       # left never leaves the grid
+        self.assertEqual((app.state.zone, app.state.cursor), ("grid", 0))
+        self.press(app, "escape")
+        self.assertEqual(app.state.zone, "rail")
+        self.press(app, "escape")                                             # Escape in the menu does nothing (the app is not left)
+        self.assertEqual((app.state.zone, app.running), ("rail", True))
+        self.press(app, "enter")                                              # A enters too
+        self.assertEqual(app.state.zone, "grid")
+
+    def test_the_app_starts_on_the_menu_on_continue_reading_when_something_is_in_progress(self):
+        app = self.make()
+        self.settle(app)
+        app.focus_menu()
+        self.assertEqual((app.state.view, app.state.zone), ("library", "rail"))      # nothing started yet
+        app.store.put(app.state.entries[2].path, 1, 3)
+        app.store.flush()
+        app.focus_menu()
+        self.assertEqual((app.state.view, [e.title for e in app.state.entries]), ("continue", ["Series 03"]))
+
+    def test_continue_reading_is_a_view_with_the_comics_in_progress_the_latest_first_and_reads_at_once(self):
+        app = self.make()
+        self.settle(app)
+        t = app.store._clock
+        app.store._clock = lambda: 100.0
+        app.store.put(app.state.entries[0].path, 1, 3)
+        app.store._clock = lambda: 200.0
+        app.store.put(app.state.entries[4].path, 1, 3)
+        app.store.put(app.state.entries[2].path, 2, 3, finished=True)         # finished: not in progress
+        app.store._clock = t
+        self.go(app, "continue")
+        self.assertEqual([e.title for e in app.state.entries], ["Series 05", "Series 01"])
+        self.assertEqual(len(app.catalogue.entries()), 6)                      # the library grid keeps every comic, no row above it
+        app.state.zone = "grid"
+        self.press(app, "enter")                                              # no sheet here: it resumes
+        reader = app.layers.top
+        self.addCleanup(reader.loader.stop)
+        self.assertEqual(reader.book.path.name, "Series 05.cbz")
+
+    def test_an_empty_view_still_shows_the_menu_and_says_what_to_do(self):
+        from unittest import mock
+        app = self.make()
+        self.settle(app)
+        self.go(app, "continue")
+        self.assertEqual(app.state.entries, [])
+        with mock.patch("zettai_comics.screen.draw_menu") as menu, mock.patch.object(app.skin, "paint_message") as message:
+            app.draw()
+        self.assertTrue(menu.called)
+        self.assertEqual(message.call_args.args[2], "Nothing to continue")
 
     def test_a_whole_namespace_is_a_filter(self):
         app = self.make()

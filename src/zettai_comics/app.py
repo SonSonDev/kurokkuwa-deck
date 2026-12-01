@@ -125,14 +125,16 @@ class App(ConvertActions, CollectionActions, TagActions, ShelfActions, AppShell)
         s, cat = self.state, self.catalogue
         if s.view == "tags":
             s.browser.set_data(cat.tag_rows(), cat.colours(), cat.total())
-            s.set_data([], [])
+            s.set_data([])
             return
-        if s.view == "collections":
+        if s.view == "continue":
+            entries = cat.continuing(500)                      # started and not finished, the latest first (no filter applies)
+        elif s.view == "collections":
             s.clist.set_data(cat.collection_rows())
             if s.collection is not None and all(c.id != s.collection for c in s.clist.items):
                 s.close_collection()                          # it was deleted meanwhile
             if s.collection is None:
-                s.set_data([], [])
+                s.set_data([])
                 return
             entries = cat.collection_entries(s.collection, s.filter, s.tags)
         elif s.view == "recent":
@@ -141,7 +143,7 @@ class App(ConvertActions, CollectionActions, TagActions, ShelfActions, AppShell)
             entries = cat.favourites(s.filter, s.tags)
         else:
             entries = cat.entries(s.filter, self._sort(), s.tags)
-        s.set_data(entries, cat.continuing() if s.view == "library" else [])
+        s.set_data(entries)
         self.dirty = True
 
     def rescan(self) -> None:
@@ -259,16 +261,9 @@ class App(ConvertActions, CollectionActions, TagActions, ShelfActions, AppShell)
         body = pygame.Rect(0, bar_h, m.width, max(1, m.height - bar_h - lay.footer_h))
         size = self._size()
         cell_w, cell_h = skin.shelf_cell(m, size)
-        if self.state.is_list or self.state.entries or self.state.continuing:                # (a list view needs no comics)
-            self._wanted = draw_shelf(p, body, self.state, size, self._cover)
-            self._rows_on_screen = max(1, body.h // max(1, cell_h))
-            self.covers.want(self._wanted, bucket_for(cell_w))
-        elif self.jobs.busy:
-            skin.paint_message(p, body, tr("Looking for comics…"), "")
-        elif self.state.filter != "all":
-            skin.paint_message(p, body, tr("Nothing here"), tr("Another filter shows the other comics"))
-        else:
-            skin.paint_message(p, body, tr("No comics yet"), tr("Choose the folders that hold them with the Actions menu"))
+        self._wanted = draw_shelf(p, body, self.state, size, self._cover, self.jobs.busy)     # (the menu is always there: it also shows an empty view)
+        self._rows_on_screen = max(1, body.h // max(1, cell_h))
+        self.covers.want(self._wanted, bucket_for(cell_w))
         keys = self.keymap.keys_for("app.help")
         status = tr("looking for comics…") if self.jobs.busy else self._file_name()
         skin.paint_footer(p, pygame.Rect(0, m.height - lay.footer_h, m.width, lay.footer_h),
@@ -296,7 +291,14 @@ class App(ConvertActions, CollectionActions, TagActions, ShelfActions, AppShell)
             self.draw()
             pygame.display.flip()
 
+    def focus_menu(self) -> None:
+        """What the owner sees first: the menu, on « Continue reading » if something is in progress, else on the library."""
+        self.state.show_view("continue" if self.catalogue.continuing(1) else "library")
+        self.refresh()
+        self.state.focus_menu()
+
     def run(self) -> None:
+        self.focus_menu()
         clock = pygame.time.Clock()
         pygame.key.set_repeat(350, 45)
         self.ball.start()

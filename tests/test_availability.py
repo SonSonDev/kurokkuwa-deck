@@ -23,7 +23,7 @@ def what(s):
 class Menu(unittest.TestCase):
     def test_the_library_offers_what_acts_on_comics_and_nothing_about_tags_or_collections_management(self):
         s = ShelfState()
-        s.set_data(comics(), [])
+        s.set_data(comics())
         got = what(s)
         self.assertTrue({"shelf.open", "shelf.read_now", "shelf.mark", "shelf.select", "shelf.tag", "shelf.favourite", "shelf.collect",
                          "shelf.filter_tags", "shelf.bigger", "shelf.sort", "shelf.view_next", "shelf.folders"} <= got)
@@ -36,7 +36,7 @@ class Menu(unittest.TestCase):
 
     def test_the_rail_offers_only_what_moves_or_opens(self):
         s = ShelfState()
-        s.set_data(comics(), [])
+        s.set_data(comics())
         s.zone = "rail"
         got = what(s)
         self.assertIn("shelf.open", got)
@@ -69,7 +69,7 @@ class Menu(unittest.TestCase):
         self.assertFalse({"manage.rename", "manage.delete"} & what(s))
         s.clist.cursor = 0
         s.open_collection(1, "A")
-        s.set_data(comics(), [])
+        s.set_data(comics())
         got = what(s)
         self.assertTrue({"shelf.reorder", "manage.rename", "manage.delete", "shelf.tag", "shelf.collect"} <= got)
         s.filter = "unread"                                                    # a partial list cannot be reordered
@@ -82,23 +82,23 @@ class Menu(unittest.TestCase):
         s = ShelfState()
         s.view = "collections"
         s.open_collection(1, "A")
-        s.set_data([], [])
+        s.set_data([])
         got = what(s)
         self.assertIn("manage.rename", got)
         self.assertNotIn("manage.delete", got)
 
     def test_without_the_tags_library_the_tag_and_collection_actions_are_not_offered(self):
         s = ShelfState()
-        s.set_data(comics(), [])
+        s.set_data(comics())
         self.assertFalse(available(s, "shelf.tag", collections_ok=False))
         self.assertFalse(available(s, "shelf.collect", collections_ok=False))
         self.assertTrue(available(s, "shelf.mark", collections_ok=False))
 
     def test_converting_is_offered_only_for_an_archive_that_is_not_a_cbz_yet(self):
         s = ShelfState()
-        s.set_data([Entry("/c/a.cbz", "a", 1, "new", 0.0, 0.0)], [])
+        s.set_data([Entry("/c/a.cbz", "a", 1, "new", 0.0, 0.0)])
         self.assertFalse(available(s, "shelf.convert"))
-        s.set_data([Entry("/c/b.rar", "b", 1, "new", 0.0, 0.0)], [])
+        s.set_data([Entry("/c/b.rar", "b", 1, "new", 0.0, 0.0)])
         self.assertTrue(available(s, "shelf.convert"))
         s.zone = "rail"
         self.assertFalse(available(s, "shelf.convert"))

@@ -42,6 +42,11 @@ and builds on its sections 3 to 5 (shared index, scanner, pick mode). Page remov
   checked before anything else; the original is kept, or moved to the folder of copies (`comic-backups`, purged as set).
   Tags, favourite, collections, the order under a tag and the reading place go to the new file.
 
+- **The menu (2026-12-01)**: the rail moved to the left and became the main menu (Continue reading, Library, Collections, Tags,
+  Recent, Favourites): it holds the focus first, the grid beside it previews the highlighted view, **A or right enters the
+  grid and only B or Escape leaves it**. « Continue reading » is a view of that menu (it is no longer a row above the library).
+  Shown from 640 units wide; `V` cycles the views on narrower windows. See `DECISIONS.md`.
+
 ## 1. What the owner asked
 1. Comics is a **library dedicated to comics**, with an excellent UX, yet consistent with the other apps.
 2. The owner can **tag, sort, organise and order** comics.

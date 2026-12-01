@@ -1,5 +1,11 @@
 # Decisions (newest first)
 
+## 2026-12-01 — Comics: the menu on the left holds the focus, « Continue reading » is a view
+- Owner: the rail on the right was uncomfortable and reached by accident (left from the first column fell into it); « on le place à gauche et on s'en sert comme menu, on choisit avant d'accéder à la grille » ; entered with A or right, left **only by B or Escape**; « Continue reading » as a choice of that menu, removed from the library grid; « oublie le toujours »: keep the existing display logic (the menu is shown from 640 units wide only).
+- Choice: two zones, `rail` (the menu) and `grid`. Up/down in the menu change the view live, so the grid beside it is the preview. A or right enters; B/Escape (`ShelfState.leave_grid`) is the only way out; left stops at the first cover and does nothing in the Tags and Collections lists (it no longer goes up a level: Escape does). The app starts on the menu (`App.focus_menu`, called by `run()`), on « Continue reading » when something is in progress. The row above the library, its zone and its bands are gone; « Continue reading » (`Catalogue.continuing`, no filter applies) resumes at once, the sheet is skipped there. The menu is as wide as its longest label in the interface language (at most a third of the window) and drawn in the smaller « cell » type; the chosen view keeps an accent bar when the grid has the focus. An empty view still shows the menu and says what to do.
+- Back out: `git revert`.
+
+
 ## 2026-12-01 — A CBZ can be made from the explorer
 - Choice: action `file.cbz` (Ctrl+Shift+B, Archives section) in the explorer's archive controller: `archive_write.make_cbz` writes the pictures of the selection (a folder's pictures, loose pictures; nothing else) in reading order as a stored zip, name from the folder (or the folder of the loose pictures), never over an existing name, cancellable with progress like the zip; a single convertible archive goes through `zettai_media.comic_convert` (the same code as the Comics sheet) and keeps its original. An empty selection of pictures is an error, never an empty file.
 - Back out: `git revert`.
