@@ -1,5 +1,10 @@
 # Decisions (newest first)
 
+## 2026-12-01 — Plain archives read and converted (owner: « les deux »)
+- Choice: `Scanner(archives=True)` also finds `.zip`, `.rar`, `.7z` (setting `comics_library.archives`, off by default, changing it rescans); the catalogue lists such a file only when its page count (read in the background) is above zero, so an archive of documents never appears. Reading needs nothing new: `CbzSource` goes by content, not by extension. `comic_convert.convert_to_cbz` (pure, run in a worker thread by the app): copy for a real zip, page-by-page extraction through `CbzSource` for RAR/7z written without recompression, member names made harmless, verified (`testzip` and page count) before `os.replace`, never over an existing name; the original stays or goes to `comic-backups` (the trash belongs to the explorer, which an app may not import). `Catalogue.carry` moves tags, favourite, collections, tag order and reading place to the new path; if the original is kept and the archives setting is on, the original still shows as its own untagged comic.
+- Settings of the group are now in two sections (Shelf, Removing pages): it holds more than six.
+- Back out: `git revert`; nothing already written changes (new CBZ files stay where they are).
+
 ## 2026-12-01 — Clean titles, file names, order under a tag, and files that move
 - Owner: titles still showed a `]` and kept `{}`; asked to see the whole file name, to order comics within a tag, and what happens when a file moves.
 - Titles: `strip_groups` removes balanced `[] () {}` groups from the inside out, then any bracket left alone; a name made only of brackets keeps its content. A version stamp in the index (`describe-comics`) makes the scanner write the titles again once when the rules change, keeping the page counts.

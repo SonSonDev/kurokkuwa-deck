@@ -64,6 +64,8 @@ class ShelfActions:
             self._favourite(self._targets())
         elif action == "shelf.filter_tags":
             self._ask_tag_filter()
+        elif action == "shelf.convert":
+            self._convert_current()
         elif action in ("shelf.collect", "shelf.reorder"):
             self._ask_collect(self._targets()) if action == "shelf.collect" else self._start_reorder()
         elif action.startswith(("tags.", "manage.")):
@@ -118,7 +120,7 @@ class ShelfActions:
 
         self.push(ComicSheetLayer(entry, SheetActions(read, mark, lambda path: self.open_comic(path, grid=True), self._reveal,
                                                       lambda path: self._ask_tags([path]), lambda path: self._favourite([path]),
-                                                      lambda path: self._ask_collect([path])),
+                                                      lambda path: self._ask_collect([path]), self._ask_convert),
                                   self.covers.cache, self.catalogue.colours()))
 
     def _reveal(self, path: str) -> None:

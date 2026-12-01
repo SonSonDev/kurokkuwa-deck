@@ -35,6 +35,13 @@ and builds on its sections 3 to 5 (shared index, scanner, pick mode). Page remov
   keeps its tags, favourite, collections and reading place: the scan pairs a vanished path with a new one that has the very same
   size and modification time (and no twin), and the app carries the library data to the new path.
 
+- **Archives (2026-12-01)**: Settings → Comics library → « Also list .zip, .rar and .7z » (off by default) lists plain archives
+  too, and keeps only those that hold pages (an archive with none stays out: the count read in the background decides);
+  `comics FILE.zip` reads one at once. The sheet and `K` offer **Convert to CBZ…**: a new `.cbz` beside the archive (a zip is
+  copied as it is, a RAR or 7z is written page by page, not recompressed; a taken name gets a number; nothing is overwritten),
+  checked before anything else; the original is kept, or moved to the folder of copies (`comic-backups`, purged as set).
+  Tags, favourite, collections, the order under a tag and the reading place go to the new file.
+
 ## 1. What the owner asked
 1. Comics is a **library dedicated to comics**, with an excellent UX, yet consistent with the other apps.
 2. The owner can **tag, sort, organise and order** comics.

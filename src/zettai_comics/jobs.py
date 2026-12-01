@@ -15,8 +15,9 @@ REFRESH_SECONDS = 0.7             # how often the shelf is re-read while things 
 
 class LibraryJobs:
     def __init__(self, index_path: str | Path, roots: Callable[[], list[str]], wanted: Callable[[], list[str]], *,
-                 enabled: bool = True, clock: Callable[[], float] = time.monotonic):
+                 enabled: bool = True, clock: Callable[[], float] = time.monotonic, archives: Callable[[], bool] = lambda: False):
         self.index_path, self._roots, self._wanted, self.enabled, self._clock = str(index_path), roots, wanted, enabled, clock
+        self._archives = archives                            # whether .zip, .rar and .7z are listed too (a setting, read at each start)
         self.scanner: Scanner | None = None
         self.enricher: Enricher | None = None
         self.busy = False
@@ -27,7 +28,7 @@ class LibraryJobs:
         if not self.enabled:
             return
         self.stop()
-        self.scanner = Scanner(self.index_path, "comics", self._roots()).start()
+        self.scanner = Scanner(self.index_path, "comics", self._roots(), archives=self._archives()).start()
         self.enricher = None
         self.busy = True
 

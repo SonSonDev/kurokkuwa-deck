@@ -12,6 +12,7 @@ import pygame
 
 from zettai_core.i18n import tr, trn
 from zettai_media import tagging
+from zettai_media.comic_convert import can_convert
 from zettai_core.worker import Worker
 from zettai_media.thumbs import Thumb, ThumbCache
 from zettai_ui.layers import CLOSE
@@ -33,6 +34,7 @@ class SheetActions:
     tags: Callable[[str], None]
     favourite: Callable[[str], None]
     collect: Callable[[str], None]
+    convert: Callable[[str], None]
 
 
 def reveal_in_explorer(path: str, popen: Callable) -> str:
@@ -53,7 +55,10 @@ def rows_for(e: Entry) -> list[tuple[str, str]]:
     out.append(("unread", tr("Mark as unread")) if e.status == "finished" else ("finished", tr("Mark as read")))
     out += [("tags", tr("Tags…")),
             ("favourite", tr("Remove from the favourites") if e.favourite else tr("Add to the favourites")),
-            ("collect", tr("Add to a collection…")), ("pages", tr("All the pages…")), ("reveal", tr("Show in the explorer"))]
+            ("collect", tr("Add to a collection…")), ("pages", tr("All the pages…"))]
+    if can_convert(e.path):
+        out.append(("convert", tr("Convert to CBZ…")))
+    out.append(("reveal", tr("Show in the explorer")))
     return out
 
 
@@ -143,6 +148,8 @@ class ComicSheetLayer:
             self.actions.favourite(path)
         elif row_id == "collect":
             self.actions.collect(path)
+        elif row_id == "convert":
+            self.actions.convert(path)
 
     # --- drawing
     def draw(self, p: Painter) -> None:

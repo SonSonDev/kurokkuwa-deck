@@ -14,6 +14,7 @@ from zettai_media import collections as col
 from zettai_media import tagging
 from zettai_media.index import Item
 from zettai_media.library import Library
+from zettai_media.scanner import ARCHIVE_EXTENSIONS
 from zettai_media.progress import ProgressStore
 
 FILTERS = ("all", "unread", "reading", "finished")
@@ -56,6 +57,11 @@ class Entry:
         return trn("{n} page", "{n} pages", self.pages) if self.pages else ""
 
 
+def _unread_archive(item: Item) -> bool:
+    """A plain .zip, .rar or .7z is a comic only once it was found to hold pages: any other archive stays out of the library."""
+    return item.path.lower().endswith(ARCHIVE_EXTENSIONS) and not item.meta.get("pages")
+
+
 def single_tag(selectors) -> str:
     """The one tag a filter asks for, when it asks for exactly one plain tag (not a namespace, not a negation): the comics then
     have an order of their own. Empty otherwise."""
@@ -96,7 +102,7 @@ class Catalogue:
         places = self.index.progress_map("comics")
         out = []
         for item in self.index.items("comics", order="added" if sort == "added" else "title"):
-            if not self.gate.visible(item.path):
+            if not self.gate.visible(item.path) or _unread_archive(item):
                 continue
             entry = self._entry(item, places.get(item.path))
             if _wanted(entry, filter):
@@ -143,7 +149,7 @@ class Catalogue:
         return self._decorate(out[:limit])
 
     def total(self) -> int:
-        return sum(1 for i in self.index.items("comics") if self.gate.visible(i.path))
+        return sum(1 for i in self.index.items("comics") if self.gate.visible(i.path) and not _unread_archive(i))
 
     def can_open(self, path: str) -> bool:
         """The one question asked before any comic is opened, from the shelf, the command line or the explorer."""
@@ -199,6 +205,16 @@ class Catalogue:
         return [tagging.NamespaceRow(ns, tuple(sorted(groups[ns], key=lambda t: tagging.split_tag(t[0])[1].lower())), len(comics[ns]))
                 for ns in sorted(groups, key=lambda n: (n == "", n.lower()))]
 
+    def carry(self, old: str, new: str) -> None:
+        """A converted file takes the place of the old one: its tags, favourite, collections, order under a tag and reading place."""
+        if self.library is not None:
+            self.library.moved([(old, new)])
+        place = self.store.get(old)
+        if place is not None:
+            self.store.put(new, place.position, place.total, finished=place.finished)
+            self.store.forget(old)
+            self.store.flush()
+
     def complete(self, text: str) -> str:
         return tagging.complete(text, self.library) if self.library is not None else text
 
@@ -229,7 +245,7 @@ class Catalogue:
         """The collections, each counting the comics of the library it holds that the gate lets through."""
         if self.library is None:
             return []
-        known = {i.path for i in self.index.items("comics")}
+        known = {i.path for i in self.index.items("comics") if not _unread_archive(i)}
         return [col.Collection(c.id, c.name, sum(1 for p in col.paths(self.library, c.id) if p in known and self.gate.visible(p)))
                 for c in col.all_collections(self.library)]
 

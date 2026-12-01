@@ -3,6 +3,8 @@
 and pressing a key for one that does not apply says what to do. Pure: no Pygame."""
 from __future__ import annotations
 
+from zettai_media.comic_convert import can_convert
+
 from .state import ShelfState
 
 
@@ -29,6 +31,9 @@ def available(s: ShelfState, action: str, collections_ok: bool = True) -> bool:
         return s.zone != "rail" and not s.is_list and bool(s.entries)
     if action in ("shelf.tag", "shelf.favourite", "shelf.collect"):
         return _acts_on_comics(s) and (collections_ok or action == "shelf.favourite")
+    if action == "shelf.convert":
+        e = s.current if s.zone == "grid" and not s.is_list else None
+        return e is not None and can_convert(e.path)
     if action == "shelf.reorder":
         return s.reorder_scope() is not None and s.zone == "grid" and s.current is not None
     if action in ("manage.rename", "manage.delete"):

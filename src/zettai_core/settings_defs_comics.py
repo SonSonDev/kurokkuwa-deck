@@ -65,24 +65,29 @@ REGISTRY.add(S(_Library + "cover_size", "choice", N_("Size of the covers"),
                N_("How big the covers are on the shelf; + and - change it there."), "medium", (
                    C("small", N_("Small"), N_("The most covers on screen at once.")),
                    C("medium", N_("Medium"), N_("A balance between the number of covers and their detail.")),
-                   C("large", N_("Large"), N_("Big covers, easy to recognise at arm's length.")))))
+                   C("large", N_("Large"), N_("Big covers, easy to recognise at arm's length."))), section=N_("Shelf")))
 REGISTRY.add(S(_Library + "sheet", "toggle", N_("Show the comic's sheet first"),
-               N_("Enter on a comic opens its sheet (cover, facts, actions); off reads it at once, and Space always does."), True))
+               N_("Enter on a comic opens its sheet (cover, facts, actions); off reads it at once, and Space always does."), True,
+               section=N_("Shelf")))
+REGISTRY.add(S(_Library + "archives", "toggle", N_("Also list .zip, .rar and .7z"),
+               N_("Plain archives that hold pages are listed and read like CBZ files, the others stay out; the sheet can convert them."), False,
+               section=N_("Shelf")))
 REGISTRY.add(S(_Library + "sort", "choice", N_("Order of the shelf"),
                N_("How the Library view is ordered; O changes it on the shelf."), "title", (
                    C("title", N_("Title"), N_("Alphabetical, numbers compared as numbers.")),
                    C("added", N_("Recently added"), N_("The newest in the library first.")),
-                   C("read", N_("Recently read"), N_("What you read last first; unopened ones come after.")))))
+                   C("read", N_("Recently read"), N_("What you read last first; unopened ones come after."))), section=N_("Shelf")))
 REGISTRY.add(S(_Library + "confirm", "toggle", N_("Confirm before removing pages"),
-               N_("Asks first when pages are removed from a comic; off removes them at once."), True))
+               N_("Asks first when pages are removed from a comic; off removes them at once."), True, section=N_("Removing pages")))
 REGISTRY.add(S(_Library + "backup", "toggle", N_("Keep a copy before removing"),
-               N_("The comic is copied to the backup folder before pages are removed from it, so they can be restored."), True))
+               N_("The comic is copied to the backup folder before pages are removed from it, so they can be restored."), True,
+               section=N_("Removing pages")))
 REGISTRY.add(S(_Library + "backup_keep", "choice", N_("Keep the copies for"),
                N_("Older copies are deleted when the app starts; the folder is comic-backups in the shared data folder."), "month", (
                    C("week", N_("One week"), N_("Copies older than seven days are deleted.")),
                    C("month", N_("One month"), N_("Copies older than thirty days are deleted.")),
                    C("quarter", N_("Three months"), N_("Copies older than ninety days are deleted.")),
-                   C("never", N_("Forever"), N_("Nothing is deleted: the folder grows with every removal.")))))
+                   C("never", N_("Forever"), N_("Nothing is deleted: the folder grows with every removal."))), section=N_("Removing pages")))
 
 REGISTRY.rename("comic_edit.confirm", "comics_library.confirm")
 REGISTRY.rename("comic_edit.backup", "comics_library.backup")

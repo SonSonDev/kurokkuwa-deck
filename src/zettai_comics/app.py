@@ -16,6 +16,7 @@ from zettai_core.i18n import tr, tr_var, trn, use_language
 from zettai_core.keymap import Keymap, format_chord, load_keymap
 from zettai_core.paths import app_config_dir, shared_cache_dir, shared_config_dir
 from zettai_core.settings_store import SettingsStore
+from zettai_core.worker import Worker
 from zettai_media import comic_edit
 from zettai_media.comic_pages_layer import open_page_grid
 from zettai_media.comic_viewer import ComicViewerLayer
@@ -25,6 +26,7 @@ from zettai_media.filekinds import kind_of
 from zettai_media.folders import LibraryFolders
 from zettai_media.library import Library, LibraryTooNew
 from zettai_media.progress import store_for
+from zettai_media.scanner import ARCHIVE_EXTENSIONS
 from zettai_media.thumbs import ThumbWorker, bucket_for
 from zettai_ui import skins
 from zettai_ui.actionmenu import actions_menu, place_in_groups
@@ -42,6 +44,7 @@ from .actions import ACTIONS, CONTEXTS, MENU_GROUPS
 from .availability import available
 from .catalogue import Catalogue, Gate
 from .collection_actions import CollectionActions
+from .convert_actions import ConvertActions
 from .jobs import LibraryJobs
 from .screen import VIEW_NAMES, draw_shelf, filter_label
 from .shelf_actions import FILTER_NAMES, ShelfActions
@@ -51,7 +54,7 @@ from .tag_actions import TagActions
 APP_NAME = "zettai-comics"
 
 
-class App(CollectionActions, TagActions, ShelfActions, AppShell):
+class App(ConvertActions, CollectionActions, TagActions, ShelfActions, AppShell):
     def __init__(self, screen: pygame.Surface, *, cfg_dir: Path | None = None, shared_dir: Path | None = None,
                  data_dir: Path | None = None, cache_dir: Path | None = None, home: Path | None = None,
                  ppi: float | None = None, use_default_keys: bool = False, gate: Gate | None = None, scan: bool = True):
@@ -84,7 +87,9 @@ class App(CollectionActions, TagActions, ShelfActions, AppShell):
         self.covers = ThumbWorker(CoverCache((cache_dir or shared_cache_dir()) / "covers"))
         self._surfaces: dict[str, pygame.Surface] = {}
         self._wanted: list[str] = []
-        self.jobs = LibraryJobs(self.store.index.path, self.folders.usable, lambda: self._wanted, enabled=scan)
+        self.converter = Worker("comics-convert")              # converting an archive to a CBZ can take a while
+        self.jobs = LibraryJobs(self.store.index.path, self.folders.usable, lambda: self._wanted, enabled=scan,
+                                archives=lambda: bool(self.settings_store.get("comics_library.archives")))
         for problem in (*self.appearance.problems, *self.keymap.problems, *self.settings_store.problems, *skins.CUSTOM_PROBLEMS):
             self.toast(problem)
         self._data_dir = data_dir
@@ -96,6 +101,8 @@ class App(CollectionActions, TagActions, ShelfActions, AppShell):
 
     # --- plumbing
     def _on_setting(self, key: str) -> None:
+        if key == "comics_library.archives":
+            self.rescan()                                      # the archives come into the library, or leave it
         if key == "general.language":
             use_language(self.settings_store.get(key), self.appearance.language)
         self.dirty = True
@@ -155,7 +162,7 @@ class App(CollectionActions, TagActions, ShelfActions, AppShell):
     # --- reading
     def open_path(self, path: str) -> None:
         """`comics FILE`: read this comic at once, wherever it is; closing the reader ends the app (the shelf stays for `comics`)."""
-        if not os.path.isfile(path) or kind_of(os.path.basename(path)) != "comic":
+        if not os.path.isfile(path) or (kind_of(os.path.basename(path)) != "comic" and not path.lower().endswith(ARCHIVE_EXTENSIONS)):
             self.toast(tr("This is not a comic"))
             return
         self.open_comic(path)
@@ -278,6 +285,8 @@ class App(CollectionActions, TagActions, ShelfActions, AppShell):
             self.handle_event(ev)
         self.layers.reap()
         self._poll_background()
+        if self.converter.poll():
+            self.dirty = True
         self.on_ball(self.ball.poll(held_modifiers(), active=pygame.key.get_focused()))
         if self.covers.pending() or self.jobs.busy or self.layers.is_live():
             self.dirty = True
@@ -301,6 +310,7 @@ class App(CollectionActions, TagActions, ShelfActions, AppShell):
     def shutdown(self) -> None:
         """Stop every thread and write what is pending (also what the tests call)."""
         self.jobs.stop()
+        self.converter.stop()
         self.covers.stop()
         self.store.flush()
         self.library.close()

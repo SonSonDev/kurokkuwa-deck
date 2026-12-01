@@ -1163,6 +1163,112 @@ class ShelfTests(AppCase):
         self.assertEqual([e.path for e in app.catalogue.collection_entries(cid)], [str(new)])
         self.assertEqual(len(app.catalogue.entries()), 6)
 
+    def add_archives(self):
+        folder = self.r / "home" / "Comics"
+        with zipfile.ZipFile(folder / "Plain Pages.zip", "w") as z:
+            for n in range(1, 4):
+                z.writestr(f"{n}.png", png((n * 50, 20, 20)))
+        with zipfile.ZipFile(folder / "Docs.zip", "w") as z:
+            z.writestr("readme.txt", "not a comic")
+        (folder / "backup.tar").write_bytes(b"x")
+        return folder
+
+    def test_plain_archives_are_listed_only_when_asked_and_only_if_they_hold_pages(self):
+        self.add_archives()
+        app = self.make()
+        self.settle(app)
+        self.assertNotIn("Plain Pages", [e.title for e in app.state.entries])
+        self.assertEqual(len(app.state.entries), 6)
+        app.settings_store.set("comics_library.archives", True)                  # the setting starts a new scan
+        self.settle(app)
+        titles = [e.title for e in app.state.entries]
+        self.assertIn("Plain Pages", titles)
+        self.assertNotIn("Docs", titles)                                         # no page: not a comic
+        self.assertNotIn("backup", titles)
+        self.assertEqual(len(titles), 7)
+        self.assertEqual(app.catalogue.total(), 7)
+        app.settings_store.set("comics_library.archives", False)
+        self.settle(app)
+        self.assertEqual(len(app.state.entries), 6)
+
+    def test_a_zip_is_read_like_a_comic(self):
+        folder = self.add_archives()
+        app = self.make()
+        self.settle(app)
+        app.open_path(str(folder / "Plain Pages.zip"))                            # `comics FILE.zip`
+        reader = app.layers.top
+        self.addCleanup(reader.loader.stop)
+        self.assertEqual((type(reader).__name__, reader.book.count), ("ComicViewerLayer", 3))
+        for layer in list(app.layers):
+            app.layers.remove(layer)
+        app.open_path(str(folder / "Docs.zip"))                                   # an archive with no page: the reader refuses
+        self.assertFalse(app.layers)
+        app.open_path(str(folder / "backup.tar"))
+        self.assertFalse(app.layers)
+
+    def wait_converted(self, app, seconds=10):
+        end = time.time() + seconds
+        while time.time() < end:
+            app.tick()
+            if not app.converter.pending and not app.jobs.busy:
+                return
+            time.sleep(0.02)
+        self.fail("the conversion did not end")
+
+    def test_converting_an_archive_makes_a_cbz_that_takes_over_its_tags_list_favourite_and_place(self):
+        folder = self.add_archives()
+        app = self.make()
+        app.settings_store.set("comics_library.archives", True)
+        self.settle(app)
+        zipped = str(folder / "Plain Pages.zip")
+        cid = app.catalogue.create_collection("A")
+        app.catalogue.tag([zipped], ["serie:plain"])
+        app.catalogue.toggle_favourite([zipped])
+        app.catalogue.add_to_collection(cid, [zipped])
+        app.store.put(zipped, 1, 3)
+        app.refresh()
+        app.state.cursor = [e.path for e in app.state.entries].index(zipped)
+        self.assertIn("Convert to CBZ…", self.menu_entries(app, "Organise"))      # offered for this one only
+        sheet = self.open_sheet(app)
+        self.assertIn("convert", [r[0] for r in sheet.rows])
+        self.pick(app, sheet, "convert")
+        choice = app.layers.top
+        self.assertEqual(choice.cursor, 0)                                        # Cancel is the default
+        choice.cursor = 2                                                         # convert and move the original to the copies
+        self.press(app, "enter")
+        self.wait_converted(app)
+        new = folder / "Plain Pages.cbz"
+        self.assertTrue(new.exists())
+        self.assertFalse((folder / "Plain Pages.zip").exists())
+        from zettai_media import comic_edit
+        self.assertTrue((comic_edit.backup_folder(self.r / "data") / "Plain Pages.zip").exists())
+        moved = next(e for e in app.catalogue.entries() if e.path == str(new))
+        self.assertEqual((moved.tags, moved.favourite, moved.status), (("serie:plain",), True, "reading"))
+        self.assertEqual([e.path for e in app.catalogue.collection_entries(cid)], [str(new)])
+        self.assertEqual(len([e for e in app.catalogue.entries() if "Plain Pages" in e.title]), 1)
+
+    def test_converting_and_keeping_the_original_leaves_both(self):
+        folder = self.add_archives()
+        app = self.make()
+        app.settings_store.set("comics_library.archives", True)
+        self.settle(app)
+        app.state.cursor = [e.title for e in app.state.entries].index("Plain Pages")
+        self.press(app, "k")
+        app.layers.top.cursor = 1
+        self.press(app, "enter")
+        self.wait_converted(app)
+        self.assertTrue((folder / "Plain Pages.zip").exists() and (folder / "Plain Pages.cbz").exists())
+
+    def test_a_failed_conversion_says_why_and_changes_nothing(self):
+        folder = self.add_archives()
+        app = self.make()
+        self.settle(app)
+        app._ask_convert(str(folder / "Series 01.cbz"))                           # already a CBZ
+        self.assertFalse(app.layers)
+        self.assertIn("can be converted", app._toast)
+        app._converted(str(folder / "x.zip"), None, RuntimeError("boom"))
+        self.assertIn("failed", app._toast)
+
     def test_an_empty_library_says_where_to_start(self):
         for f in (self.r / "home" / "Comics").iterdir():
             f.unlink()

@@ -18,6 +18,7 @@ from .index import KINDS, Item, MediaIndex
 from zettai_core.log import get as get_logger
 log = get_logger(__name__)
 
+ARCHIVE_EXTENSIONS = (".zip", ".rar", ".7z")   # plain archives a comics library may also list (see `Scanner(archives=True)`)
 FILE_KIND = {"comics": "comic", "pictures": "image", "music": "audio", "videos": "video"}   # index kind -> filekinds kind
 BATCH = 100                                   # items written per transaction
 _EPISODE = re.compile(r"^(?P<series>.*?)[\s._-]*[Ss](?P<season>\d{1,2})[\s._-]*[Ee](?P<number>\d{1,3})\b[\s._-]*(?P<rest>.*)$")
@@ -85,11 +86,12 @@ def describe(kind: str, path: str, root: str, size: int, mtime: float) -> Item:
 
 class Scanner:
     def __init__(self, index_path: str | Path, kind: str, roots: list[str] | None = None, *, include_hidden: bool = False,
-                 is_excluded: Callable[[str], bool] = lambda path: False):
+                 is_excluded: Callable[[str], bool] = lambda path: False, archives: bool = False):
         if kind not in KINDS:
             raise ValueError(f"unknown kind {kind!r}")
         self.index_path, self.kind, self.roots = str(index_path), kind, roots
         self.include_hidden, self.is_excluded = include_hidden, is_excluded
+        self.archives = archives and kind == "comics"           # also .zip, .rar and .7z: the app keeps those that hold pages
         self._cancel = threading.Event()
         self._thread: threading.Thread | None = None
         self.seen = self.added = self.updated = self.removed = 0
@@ -201,7 +203,7 @@ class Scanner:
                             continue
                         if is_dir:
                             children.append(de.path)
-                        elif kind_of(de.name) == wanted:
+                        elif kind_of(de.name) == wanted or (self.archives and de.name.lower().endswith(ARCHIVE_EXTENSIONS)):
                             self._visit(de, root, known, found, batch)
                             if len(batch) >= BATCH:
                                 index.upsert(batch)

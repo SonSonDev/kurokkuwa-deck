@@ -8,7 +8,7 @@ from zettai_media import tagging
 from zettai_media.collections import Collection
 
 ACTS = ("shelf.open", "shelf.read_now", "shelf.mark", "shelf.select", "shelf.select_all", "shelf.tag", "shelf.favourite", "shelf.collect",
-        "shelf.reorder", "manage.rename", "manage.delete", "tags.merge", "tags.colour", "shelf.filter_next", "shelf.filter_prev",
+        "shelf.reorder", "shelf.convert", "manage.rename", "manage.delete", "tags.merge", "tags.colour", "shelf.filter_next", "shelf.filter_prev",
         "shelf.filter_tags", "shelf.bigger", "shelf.smaller", "shelf.view_next", "shelf.sort", "shelf.folders", "shelf.rescan")
 
 
@@ -93,6 +93,15 @@ class Menu(unittest.TestCase):
         self.assertFalse(available(s, "shelf.tag", collections_ok=False))
         self.assertFalse(available(s, "shelf.collect", collections_ok=False))
         self.assertTrue(available(s, "shelf.mark", collections_ok=False))
+
+    def test_converting_is_offered_only_for_an_archive_that_is_not_a_cbz_yet(self):
+        s = ShelfState()
+        s.set_data([Entry("/c/a.cbz", "a", 1, "new", 0.0, 0.0)], [])
+        self.assertFalse(available(s, "shelf.convert"))
+        s.set_data([Entry("/c/b.rar", "b", 1, "new", 0.0, 0.0)], [])
+        self.assertTrue(available(s, "shelf.convert"))
+        s.zone = "rail"
+        self.assertFalse(available(s, "shelf.convert"))
 
     def test_every_action_is_known(self):
         from zettai_comics.actions import ACTIONS
