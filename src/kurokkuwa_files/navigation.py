@@ -27,7 +27,7 @@ from kurokkuwa_media.comic_pages_layer import open_page_grid
 from .browser import OpenFile
 
 from .browser import BrowserState
-from .search import ScanSource, kind_predicate, name_predicate
+from .search import ScanSource, case_matters, kind_predicate, name_predicate, words
 
 HANDLED = frozenset({"browser.goto", "browser.search", "browser.filter", "browser.places", "browser.show_kind",
                      "browser.open_with", "browser.trash_view", "browser.edit", "browser.gallery"})
@@ -215,7 +215,8 @@ class NavController:
                 return CLOSE
             if action == "places.open":
                 kind, label = self._KINDS[cursor]
-                source = ScanSource([root], kind_predicate({kind}), include_hidden=self.include_hidden(), is_excluded=self.excluder()).start()
+                source = ScanSource([root], kind_predicate({kind}), include_hidden=self.include_hidden(), is_excluded=self.excluder(),
+                                    max_results=self._result_limit()).start()
                 b.show_results(tr("{kind} in “{name}”", kind=tr_var(label), name=root.name or "/"), source)
                 return CLOSE
             return None
@@ -267,29 +268,55 @@ class NavController:
                                        on_action, lambda: os.path.basename(targets[0]) + (f" +{len(targets) - 1}" if len(targets) > 1 else "")))
 
     # --- search
+    _SCOPES = ("here", "below", "home")
+
+    def _option(self, key: str, default):
+        return self.store.get("search." + key) if self.store is not None else default
+
+    def _search_hidden(self) -> bool:
+        mode = self._option("hidden", "view")
+        return self.include_hidden() if mode == "view" else mode == "always"
+
+    def _result_limit(self) -> int:
+        return int(self._option("limit", "3000"))
+
     def _search(self) -> None:
         b = self.browser
-        root = Path(b.path)
+        here = Path(b.path)
+        scope = self._option("scope", "below")
 
         def validate(value: str) -> str:
-            return tr("Type part of a name, or a pattern like *.jpg") if not value.strip() else ""
+            return tr("Type part of a name, or a pattern like *.jpg") if not words(value) else ""
 
         def submit(value: str) -> str | None:
             if value.strip().startswith("#") and self.tag_results is not None:
                 self.tag_results(value.strip()[1:])
                 return None
-            source = ScanSource([root], name_predicate(value), include_hidden=self.include_hidden(), is_excluded=self.excluder()).start()
-            b.show_results(tr("Search “{query}”", query=value.strip()), source)
+            where = self._SCOPES[layer.option]
+            root = Path.home() if where == "home" else here
+            predicate = name_predicate(value, case_matters(value, self._option("case", "ignore")),
+                                       self._option("accents", True))
+            source = ScanSource([root], predicate, include_hidden=self._search_hidden(), recursive=where != "here",
+                                max_results=self._result_limit(), is_excluded=self.excluder()).start()
+            title = tr("Search “{query}”", query=value.strip())
+            b.show_results(title if where == "below" else f"{title} · {layer.options[layer.option]}", source)
             return None
 
-        self.host.push(TextInputLayer(tr("Search"), tr("Search in “{name}” and below", name=root.name or "/"), "", submit, validate,
-                                      select="all", hint=tr("Wildcards work: * and ?")))
+        layer = TextInputLayer(tr("Search"), tr("Search in “{name}”", name=here.name or "/"), "", submit, validate, select="all",
+                               hint=tr("Every word must be there  ·  * ? and \"…\" work"),
+                               option_label=tr("Where"), options=(tr("This folder only"), tr("This folder and below"), tr("Home folder")),
+                               option=self._SCOPES.index(scope) if scope in self._SCOPES else 1)
+        self.host.push(layer)
 
     # --- filter
     def _filter(self) -> None:
         b = self.browser
         before = b.filter
+
+        def apply(value: str) -> None:
+            b.set_filter(value, case_matters(value, self._option("case", "ignore")), self._option("accents", True))
+
         self.host.push(TextInputLayer(tr("Filter"), tr("Show only the names containing…"), before,
-                                      lambda value: b.set_filter(value) or None, select="all",
-                                      on_change=b.set_filter, on_cancel=lambda: b.set_filter(before),
+                                      lambda value: apply(value), select="all",
+                                      on_change=apply, on_cancel=lambda: apply(before),
                                       hint=tr("Enter keeps the filter, Esc restores the list")))

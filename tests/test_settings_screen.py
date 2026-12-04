@@ -41,7 +41,7 @@ class GroupListTests(unittest.TestCase):
         headers = [label for kind, label in rows if kind == "header"]
         self.assertEqual(headers, ["General", "Controls", "Files", "Media", "Apps"])
         files = rows.index(("header", "Files"))
-        self.assertEqual([label for kind, label in rows[files + 1:files + 4]], ["Browsing", "File operations", "Organisation"])
+        self.assertEqual([label for kind, label in rows[files + 1:files + 5]], ["Browsing", "Search", "File operations", "Organisation"])
 
     def test_headings_are_never_selectable_and_the_cursor_starts_on_a_group(self):
         sl = layer()

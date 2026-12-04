@@ -83,7 +83,7 @@ class BrowserState:
         self.site: ArchiveSite | None = None  # when set, the list shows a folder inside this archive
         self.results: Results | None = None  # when set, the list shows these instead of the folder
         self.filter = ""                     # hides the entries whose name does not match (this folder or the results)
-        self.filter_case = False
+        self.filter_case, self.filter_accents = False, True
         self._cache: tuple[Entry, ...] | None = None
         self._pending: _PendingGo | None = None  # a folder change still being listed (see `_go`, `poll`)
         self.listing: Listing | ListingError = list_dir(self.path, show_hidden=show_hidden, sort=sort)
@@ -100,7 +100,7 @@ class BrowserState:
             else:
                 base = self.listing.entries if isinstance(self.listing, Listing) else ()
             if self.filter:
-                test = matcher(self.filter, self.filter_case)
+                test = matcher(self.filter, self.filter_case, self.filter_accents)
                 base = tuple(e for e in base if test(e.name))
             self._cache = base
         return self._cache
@@ -428,10 +428,10 @@ class BrowserState:
         self._invalidate()
         self.reload()
 
-    def set_filter(self, text: str, case: bool = False) -> None:
-        """Show only the entries whose name matches (wildcards allowed); the cursor stays on the same item if it still shows."""
+    def set_filter(self, text: str, case: bool = False, accents: bool = True) -> None:
+        """Show only the entries whose name matches (see `search.matcher`); the cursor stays on the same item if it still shows."""
         keep = self.current.path if self.current else None
-        self.filter, self.filter_case = text, case
+        self.filter, self.filter_case, self.filter_accents = text, case, accents
         self._invalidate()
         paths = [e.path for e in self.entries]
         self.cursor = paths.index(keep) if keep in paths else 0

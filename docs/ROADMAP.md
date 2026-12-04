@@ -58,7 +58,7 @@ Done early so every later screen inherits the pane structure.
 
 ### M3 — Moving around: path, places, search, open with *(done, with gaps)*
 - **Delivered**: go to path with Tab completion (`navigation.py`), places and drives with eject (`places.py`, Ctrl+P), recursive search with live results (`search.py`, Ctrl+F or `/`), list filter (Ctrl+Shift+F), every file of a type (Ctrl+Shift+K, scan from the current folder), open with the default application or a chosen one (`opener.py`, Enter / Shift+Enter; `gio` and `xdg-open`).
-- **Gaps**: the search settings below, a cache for type scans, favourites, and launching through the launcher's process list (applications are started detached for now). Eject and `gio` were tested with fakes only: try them with a real card.
+- **Gaps**: a cache for type scans, favourites, and launching through the launcher's process list (applications are started detached for now). Eject and `gio` were tested with fakes only: try them with a real card.
 - **Go to path** (Ctrl+L, with completion), **places** (home, standard folders, favourites later, mounted SD/USB volumes detected from `/proc/mounts` with eject), **type shortcuts** (Images, Videos, Audio, PDF, Documents, Downloads, Archives: filtered views across the tree via a background scan and a small cache).
 - **Search** (Ctrl+F or `/`): as-you-type filter of the folder, and a recursive name search in a worker with live results (list + preview, path shown); `#tag` once tags exist.
 - **Open with**: default application by type through `gio`/`xdg-open` run through the launcher's process handling so apps join the background list; "Open with…" chooser from installed applications; viewers of M5 take over for images and text.

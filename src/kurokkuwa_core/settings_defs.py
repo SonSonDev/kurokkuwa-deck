@@ -113,6 +113,33 @@ REGISTRY.add(S(_Explorer + "preview_max_image", "number", N_("Largest picture pr
                N_("Picture files bigger than this are not decoded for the preview, to keep Files quick."), 30,
                minimum=5, maximum=100, step=5, unit=N_("MB"), advanced=True, section=N_("Preview")))
 
+REGISTRY.group(Group("search", N_("Search"),
+                     N_("How Files finds names, in the search and the filter."), order=15, category="files"))
+
+_Search = "search."
+REGISTRY.add(S(_Search + "scope", "choice", N_("Search where at first"),
+               N_("What the search window proposes; Up and Down change it there."), "below", (
+                   C("here", N_("This folder only"), N_("The folders inside are not searched.")),
+                   C("below", N_("This folder and below"), N_("The folder shown and everything under it.")),
+                   C("home", N_("Home folder"), N_("All your own files, wherever you are."))), section=N_("Where")))
+REGISTRY.add(S(_Search + "accents", "toggle", N_("Ignore accents"),
+               N_("Typing e also finds é, è and ê, in the search and the filter."), True, section=N_("Matching")))
+REGISTRY.add(S(_Search + "case", "choice", N_("Capital letters"),
+               N_("Whether the search and the filter tell capitals from small letters."), "ignore", (
+                   C("ignore", N_("Ignored"), N_("Report and report are the same.")),
+                   C("smart", N_("When typed"), N_("They count only if what you type has a capital.")),
+                   C("match", N_("Always count"), N_("The names must be written as you type them."))), section=N_("Matching")))
+REGISTRY.add(S(_Search + "hidden", "choice", N_("Search hidden files"),
+               N_("Whether files whose name starts with a dot are searched."), "view", (
+                   C("view", N_("As shown"), N_("Searched when the list shows them.")),
+                   C("always", N_("Always"), N_("Searched even when the list hides them.")),
+                   C("never", N_("Never"), N_("Left out even when the list shows them."))), section=N_("Where")))
+REGISTRY.add(S(_Search + "limit", "choice", N_("Most results"),
+               N_("The search stops there; the nearest folders are searched first."), "3000", (
+                   C("500", N_("500 results"), N_("Short lists, quick to read.")),
+                   C("3000", N_("3000 results"), N_("Enough for most searches.")),
+                   C("10000", N_("10000 results"), N_("Long lists; slower on big folders."))), section=N_("Where")))
+
 REGISTRY.group(Group("files", N_("File operations"),
                      N_("How Files copies, moves and deletes, and what it asks first."), order=20, category="files"))
 

@@ -1,5 +1,12 @@
 # Decisions (newest first)
 
+## 2026-12-04 — Search in Files: words, accents, scope, settings
+- Owner: the proposal (« ok »).
+- Every word must be found, in any order; accents of Latin and Greek letters ignored by default (marks that make another letter, as in Japanese, are kept); brackets are ordinary characters unless the word has `*` or `?` (names often carry them).
+- The scope is a row of the input dialog (`TextInputLayer(options=…)`), changed with Up/Down; its first value is a setting.
+- The scan goes level by level, so that the nearest results are the ones kept at the cap.
+- The filter follows the same accent and capital settings. Back out: `git revert`.
+
 ## 2026-12-04 — Buttons per console program, typed commands, key sequences
 - Owner: the accepted proposal (`GAMEPAD-MAPPING.md`), « ok » to the second step.
 - `kurokkuwa_launcher.agent` runs as the user: reads tmux, publishes `vt<N>.agent.json`, types through `tmux send-keys` after a last check. `gamepad-keys` types no text: it writes a request.

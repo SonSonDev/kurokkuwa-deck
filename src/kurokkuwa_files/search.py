@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import fnmatch
 import os
+import re
 import threading
+import unicodedata
+from collections import deque
 from collections.abc import Callable
 from pathlib import Path
 
@@ -18,35 +21,70 @@ from kurokkuwa_core.log import get as get_logger
 log = get_logger(__name__)
 
 _PSEUDO = {"/proc", "/sys", "/dev", "/run", "/snap"}  # never worth walking when the root is "/"
-_WILDCARDS = set("*?[")
+_WILDCARDS = set("*?")
+_WORDS = re.compile(r'"([^"]*)"?|([^\s"]+)')
+_LIGATURES = str.maketrans({"œ": "oe", "Œ": "OE", "æ": "ae", "Æ": "AE"})
 
 
-def matcher(query: str, case: bool = False) -> Callable[[str], bool]:
-    """A name test: wildcards (`*.jpg`, `IMG_??`) if the query has any, else "contains"; case-insensitive unless `case`."""
-    q = query.strip()
-    if not q:
+def fold(text: str, accents: bool = True) -> str:
+    """`text` as it is compared: composed form (names written either way match), without the accents of Latin and Greek
+    letters when `accents` (marks that make another letter, as in Japanese or Korean, stay)."""
+    if text.isascii():
+        return text
+    if accents:
+        text = "".join(c for c in unicodedata.normalize("NFKD", text) if not "\u0300" <= c <= "\u036f").translate(_LIGATURES)
+    return unicodedata.normalize("NFC", text)
+
+
+def words(query: str) -> list[str]:
+    """What the user typed, cut into the words to find; "double quotes" keep several words together."""
+    return [w for quoted, plain in _WORDS.findall(query) if (w := quoted or plain)]
+
+
+def case_matters(query: str, mode: str) -> bool:
+    """`mode`: "ignore", "match", or "smart" (capitals count once one is typed)."""
+    return mode == "match" or (mode == "smart" and any(c.isupper() for c in query))
+
+
+def matcher(query: str, case: bool = False, accents: bool = True) -> Callable[[str], bool]:
+    """A name test: every word of the query must be there, in any order. A word with `*` or `?` is a pattern for the whole
+    name (`*.jpg`, `IMG_??`); brackets alone are ordinary characters."""
+    def norm(text: str) -> str:
+        text = fold(text, accents)
+        return text if case else text.casefold()
+
+    tests = []
+    for word in words(query):
+        wanted = norm(word)
+        if _WILDCARDS & set(word):
+            tests.append(lambda name, w=wanted: fnmatch.fnmatchcase(name, w))
+        else:
+            tests.append(lambda name, w=wanted: w in name)
+    if not tests:
         return lambda name: True
-    if _WILDCARDS & set(q):
-        pattern = q if case else q.lower()
-        return (lambda name: fnmatch.fnmatchcase(name, pattern)) if case else (lambda name: fnmatch.fnmatchcase(name.lower(), pattern))
-    return (lambda name: q in name) if case else (lambda name, low=q.lower(): low in name.lower())
+
+    def test(name: str) -> bool:
+        name = norm(name)
+        return all(t(name) for t in tests)
+    return test
 
 
 def kind_predicate(kinds: set[str]) -> Callable[[str, bool], bool]:
     return lambda name, is_dir: not is_dir and kind_of(name) in kinds
 
 
-def name_predicate(query: str, case: bool = False) -> Callable[[str, bool], bool]:
-    test = matcher(query, case)
+def name_predicate(query: str, case: bool = False, accents: bool = True) -> Callable[[str, bool], bool]:
+    test = matcher(query, case, accents)
     return lambda name, is_dir: test(name)
 
 
 class ScanSource:
     def __init__(self, roots: list[Path], predicate: Callable[[str, bool], bool], *, include_hidden: bool = False,
-                 max_results: int = 3000, is_excluded: Callable[[str], bool] = lambda path: False):
+                 max_results: int = 3000, recursive: bool = True, is_excluded: Callable[[str], bool] = lambda path: False):
         self.roots = [Path(r) for r in roots]
         self.is_excluded = is_excluded
         self.predicate, self.include_hidden, self.max_results = predicate, include_hidden, max_results
+        self.recursive = recursive
         self._entries: list[Entry] = []
         self._lock = threading.Lock()
         self._cancel = threading.Event()
@@ -79,9 +117,9 @@ class ScanSource:
 
     # --- the walk
     def _run(self) -> None:
-        stack = [str(r) for r in reversed(self.roots)]
-        while stack and not self._cancel.is_set():
-            folder = stack.pop()
+        queue = deque(str(r) for r in self.roots)           # level by level: the nearest are found first, and kept at the cap
+        while queue and not self._cancel.is_set():
+            folder = queue.popleft()
             if self.is_excluded(folder):
                 continue
             try:
@@ -103,13 +141,13 @@ class ScanSource:
                                 return
                             with self._lock:
                                 self._entries.append(entry_of(de))
-                        if is_dir and not (folder == "/" and de.path in _PSEUDO):
+                        if is_dir and self.recursive and not (folder == "/" and de.path in _PSEUDO):
                             children.append(de.path)
             except OSError:
                 self.skipped += 1
                 continue
             self.scanned += 1
-            stack.extend(sorted(children, reverse=True))   # depth first, in name order
+            queue.extend(sorted(children))
 
 
 class StaticSource:

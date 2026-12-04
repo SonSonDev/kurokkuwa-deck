@@ -109,6 +109,43 @@ class NavigationAppTests(LayoutCase):
         self.app.draw()
         self.assertEqual(len(self.app.browser.entries), 10)
 
+    def search(self, text, *keys):
+        self.press("ctrl+f")
+        self.type(text)
+        for key in keys:
+            self.press(key)
+        self.press("enter")
+        results = self.app.browser.results
+        self.assertTrue(results.source.wait())
+        self.app.draw()
+        return results
+
+    def test_where_to_search_is_chosen_in_the_window_and_starts_as_set(self):
+        self.search("inner", "up")                                                  # this folder only: nothing here
+        self.assertEqual(self.app.browser.entries, ())
+        self.press("escape")
+        self.app.settings_store.set("search.scope", "here")
+        results = self.search("inner")
+        self.assertEqual(self.app.browser.entries, ())
+        self.assertIn("This folder only", results.title)
+        self.press("escape")
+        self.search("inner", "down")
+        self.assertEqual([e.name for e in self.app.browser.entries], ["inner.txt"])
+
+    def test_the_search_settings_apply(self):
+        (self.home / ".dot-file00.txt").write_text("x")
+        self.app.settings_store.set("search.hidden", "always")
+        self.app.settings_store.set("search.case", "smart")
+        self.search("dot")
+        self.assertEqual([e.name for e in self.app.browser.entries], [".dot-file00.txt"])
+        self.press("escape")
+        self.search("DOT")
+        self.assertEqual(self.app.browser.entries, ())
+        self.press("escape")
+        self.press("ctrl+shift+f")
+        self.type("File0")
+        self.assertEqual(self.app.browser.entries, ())
+
     def test_filter_is_live_kept_with_enter_and_undone_with_escape(self):
         self.press("ctrl+shift+f")
         self.type("file1")

@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from kurokkuwa_files.browser import BrowserState
-from kurokkuwa_files.search import ScanSource, kind_predicate, matcher, name_predicate
+from kurokkuwa_files.search import ScanSource, case_matters, kind_predicate, matcher, name_predicate
 from kurokkuwa_ui.metrics import Viewport
 
 
@@ -45,6 +45,34 @@ class MatcherTests(unittest.TestCase):
         self.assertTrue(matcher("")("anything"))
         self.assertTrue(matcher("  x  ")("a x b"))
 
+    def test_every_word_in_any_order_and_quotes_keep_them_together(self):
+        self.assertTrue(matcher("berserk 12")("Berserk - 12.cbz"))
+        self.assertTrue(matcher("12 BERSERK")("Berserk - 12.cbz"))
+        self.assertFalse(matcher("berserk 13")("Berserk - 12.cbz"))
+        self.assertFalse(matcher('"berserk 12"')("Berserk - 12.cbz"))
+        self.assertTrue(matcher('"serk - 1')("Berserk - 12.cbz"))                  # a quote left open
+        self.assertTrue(matcher("*.cbz berserk")("Berserk - 12.cbz"))
+        self.assertTrue(matcher('""')("anything"))
+
+    def test_brackets_alone_are_ordinary_characters(self):
+        self.assertTrue(matcher("[Digital]")("Vol 1 [Digital].cbz"))
+        self.assertFalse(matcher("[Digital]")("Vol 1 g.cbz"))
+
+    def test_accents(self):
+        self.assertTrue(matcher("ete")("Été 2026"))
+        self.assertTrue(matcher("été")("ETE"))
+        self.assertTrue(matcher("oeuvre")("Œuvre.txt"))
+        self.assertTrue(matcher("été", accents=False)("E\u0301te\u0301"))          # a name written decomposed
+        self.assertFalse(matcher("ete", accents=False)("été"))
+        self.assertFalse(matcher("か")("がっこう"))                                  # the mark makes another letter
+        self.assertTrue(matcher("が")("か\u3099っこう"))
+        self.assertTrue(matcher("한글")("한글.txt"))
+
+    def test_when_capitals_count(self):
+        self.assertFalse(case_matters("Report", "ignore"))
+        self.assertTrue(case_matters("report", "match"))
+        self.assertEqual((case_matters("report", "smart"), case_matters("Report", "smart")), (False, True))
+
 
 class ScanTests(Tmp):
     def test_finds_by_name_below_the_root_with_folders_too(self):
@@ -52,6 +80,15 @@ class ScanTests(Tmp):
         s = self.scan(name_predicate("photo"))
         self.assertEqual(sorted(e.name for e in s.snapshot()), ["photo-1.jpg", "photo-2.png", "photo-dir"])
         self.assertTrue(any(e.is_dir for e in s.snapshot()))
+
+    def test_one_folder_only(self):
+        self.make("photo.jpg", "a/photo.jpg")
+        self.assertEqual([e.path for e in self.scan(name_predicate("photo"), recursive=False).snapshot()], [str(self.root / "photo.jpg")])
+
+    def test_the_nearest_are_kept_at_the_cap(self):
+        self.make(*[f"a/b/f{i}.txt" for i in range(5)], "z/f-near.txt")
+        s = self.scan(name_predicate("f"), max_results=1)
+        self.assertEqual([e.name for e in s.snapshot()], ["f-near.txt"])
 
     def test_by_kind(self):
         self.make("p.jpg", "q.PNG", "v.mp4", "doc.pdf", "d.jpg/")
