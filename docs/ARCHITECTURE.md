@@ -9,8 +9,9 @@ src/
     common_actions.py     actions and contexts every app has (help, menu, appearance, quit, nav.*, keymap.*)
     keymap.py             chords, contexts, user overrides, conflicts, load/save
     keymap_editor.py      state machine of the shortcut editor
+    vault.py              the vault: the code (hashed) and whether it is open, shared by the apps (`ui/vault_actions.py`, `ui/vault_layer.py`)
     appearance.py         skin, variant, UI scale: ONE file shared by all apps (~/.config/kurokkuwa/appearance.json)
-    settings_schema.py settings_defs.py settings_defs_comics.py settings_store.py   declared settings (groups, options, defaults), values in settings.json
+    settings_schema.py settings_defs.py settings_defs_comics.py settings_defs_vault.py settings_store.py   declared settings (groups, options, defaults), values in settings.json
     textfield.py          single-line editing state (selection, word moves)
     trackball.py          raw ball movement -> steps (dead zone, speed boost, axis lock…), pure
     paths.py jsonstore.py config folders; atomic JSON files

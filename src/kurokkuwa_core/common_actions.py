@@ -23,6 +23,7 @@ COMMON_ACTIONS: tuple[Action, ...] = (
     _a("app.settings", "Settings", "global", "ctrl+,"),
     _a("app.keymap", "Customize shortcuts", "global", "ctrl+k"),
     _a("app.quit", "Quit", "global", "ctrl+q"),
+    _a("vault.toggle", "Open or lock the vault", "global", "ctrl+alt+v"),
     _a("nav.up", "Move up", "list", "up", "ball+up"),
     _a("nav.down", "Move down", "list", "down", "ball+down"),
     _a("nav.left", "Move left", "list", "left", "ball+left"),

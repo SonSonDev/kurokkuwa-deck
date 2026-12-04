@@ -505,6 +505,7 @@ class App(AppShell):
                 self.tick()
                 clock.tick(30)
         finally:
+            self.leave_vault()
             self.ball.stop()
             if self.transfer is not None:
                 self.transfer.cancel.set()      # the server drops the partial file

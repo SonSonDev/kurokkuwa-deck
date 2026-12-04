@@ -7,7 +7,7 @@ from pathlib import Path
 SRC = Path(__file__).resolve().parents[1] / "src"
 # dialogs, menus and helpers: nothing to offer
 NO_MENU = {"ComicSheetLayer", "JobLayer", "TextEditorLayer", "PickWaitLayer", "TextInputLayer", "MenuLayer", "HelpLayer",
-           "KeymapLayer", "SettingsLayer"}
+           "KeymapLayer", "SettingsLayer", "CodeLayer"}
 
 
 def classes():

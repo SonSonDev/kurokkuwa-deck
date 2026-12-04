@@ -27,7 +27,8 @@ from .views import HelpRow
 HEADING_SCALE = 0.62   # a heading is this share of a setting's height
 HANDLED_SETTING_ACTIONS = frozenset({     # action rows some app knows how to run (see `AppShell.settings_actions`)
     "app.look", "app.size", "app.keymap", "trackball.test", "gallery.clear_cache", "browser.excluded", "library.export",
-    "library.import", "library.tidy", "shelf.folders", "items.server", "items.logout", "home.pad", "home.reset_order"})
+    "library.import", "library.tidy", "shelf.folders", "items.server", "items.logout", "home.pad", "home.reset_order",
+    "vault.code"})
 TWO_COLUMNS_U = 520     # a window narrower than this shows one level at a time
 LEFT_SHARE = 0.36
 SHARED_CATEGORIES = ("general", "controls")
@@ -49,10 +50,13 @@ class SettingsLayer:
     live = False
 
     def __init__(self, store: SettingsStore, run_action: Callable[[str], None] = lambda a: None, registry: Registry = REGISTRY, *,
-                 can_run: Callable[[str], bool] = lambda a: True, own: tuple[str, ...] = (), own_title: str = ""):
-        """`own` are the groups of the running app, listed first under `own_title`; `can_run` hides the other action rows."""
+                 can_run: Callable[[str], bool] = lambda a: True, own: tuple[str, ...] = (), own_title: str = "",
+                 hidden: Callable[[str], bool] = lambda g: False):
+        """`own` are the groups of the running app, listed first under `own_title`; `can_run` hides the other action rows,
+        `hidden` whole groups."""
         self.store, self.registry, self._run = store, registry, run_action
         self._can_run, self.own, self.own_title = can_run, own, own_title
+        self._hidden = hidden
         self.after_close: Callable[[], None] | None = None
         self.group: str | None = None      # None: the list of groups
         self.cursor = {"": 0}              # remembered cursor per level
@@ -78,6 +82,7 @@ class SettingsLayer:
         """`short`: a narrow column, where the number of changed settings stands alone."""
         out = []
         for heading, groups in self._blocks():
+            groups = [g for g in groups if not self._hidden(g.key)]
             if groups:
                 out.append((HelpRow("header", heading), None, ""))
             for g in groups:

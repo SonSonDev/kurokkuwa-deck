@@ -255,6 +255,7 @@ REGISTRY.add(S(_Gallery + "cache_size", "number", N_("Cache size limit"),
                minimum=50, maximum=2000, step=50, unit=N_("MB"), advanced=True))
 
 from . import settings_defs_comics  # noqa: E402,F401  (the comic reader and comic editing, in their own file)
+from . import settings_defs_vault   # noqa: E402,F401
 
 REGISTRY.group(Group("playback", N_("Playback"),
                      N_("How sounds and videos play inside Files."), order=40, category="media"))

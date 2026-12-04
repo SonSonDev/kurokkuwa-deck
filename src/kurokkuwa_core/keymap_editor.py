@@ -22,12 +22,13 @@ class _Pending:
 
 
 class KeymapEditor:
-    def __init__(self, keymap: Keymap, save: Callable[[Keymap], None]):
+    def __init__(self, keymap: Keymap, save: Callable[[Keymap], None], hidden: tuple[str, ...] = ()):
+        """`hidden`: actions that are not listed (their shortcuts still count in conflicts)."""
         self.keymap = keymap
         self._save = save
         order = {c: i for i, c in enumerate(keymap.contexts)}
         index = {a: i for i, a in enumerate(keymap.actions)}
-        self.actions: list[Action] = sorted(keymap.actions.values(), key=lambda a: (order[a.context], index[a.id]))
+        self.actions: list[Action] = sorted((a for a in keymap.actions.values() if a.id not in hidden), key=lambda a: (order[a.context], index[a.id]))
         self.cursor = 0
         self.mode = "browse"
         self.message = ""

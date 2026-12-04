@@ -23,6 +23,11 @@ Settings (Settings → Trackball; defaults in bold):
 Not done: the 5 levels were chosen blind (counts per roll are unknown until tried: use the test screen); system-wide
 behaviour in other programs (scroll mode, media keys per profile) would be a change to the `gamepad-keys` service, see `DECISIONS.md`.
 
+## Vault (`V1 done`, nothing protected yet; proposal for the rest in `VAULT.md`)
+- `ctrl+alt+v` in any app: choose a code (6 keys or more, typed twice), then lock or open. Wrong codes make the next try wait longer.
+- Open until the inactivity delay passes, the device sleeps or restarts, or it is locked by the owner; shared by all apps.
+- Settings, group « Vault » (shown with no code yet or while open): code, delay, lock when an app closes, invisible or listed in menus.
+
 ## Languages
 English is complete; French is prepared (catalogs exist, untranslated) and will be selectable from Settings later. See `docs/I18N.md`.
 

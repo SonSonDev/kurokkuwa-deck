@@ -547,6 +547,7 @@ class App(AppShell):
         try:
             self._loop(clock)
         finally:
+            self.leave_vault()
             self.shutdown()
 
     def shutdown(self) -> None:

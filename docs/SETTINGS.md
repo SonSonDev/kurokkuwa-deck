@@ -34,7 +34,7 @@ headings too. There is no catch-all group (an earlier "Viewer" group mixed pictu
 
 | Category | Groups today |
 |---|---|
-| General | Interface (sections: Everywhere, Turned view) |
+| General | Interface (sections: Everywhere, Turned view); Vault (shown with no code yet or while open) |
 | Controls | Trackball |
 | Files | Explorer, File operations, Organisation |
 | Media | Pictures, Gallery, Comics, Comics library, Playback, Text, Video editor |

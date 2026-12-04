@@ -21,6 +21,15 @@ def shared_data_dir() -> Path:
     return Path(root) / "kurokkuwa"
 
 
+def shared_runtime_dir() -> Path | None:
+    """State that must not outlive the session (the open vault), in memory: `$XDG_RUNTIME_DIR/kurokkuwa`, or `runtime` under
+    `$KUROKKUWA_CONFIG_ROOT` (tests, trials). None when the system gives no such folder."""
+    if os.environ.get("KUROKKUWA_CONFIG_ROOT"):
+        return _root() / "runtime"
+    base = os.environ.get("XDG_RUNTIME_DIR")
+    return Path(base) / "kurokkuwa" if base else None
+
+
 def app_config_dir(app_name: str) -> Path:
     """Settings of one app: `~/.config/<app_name>`."""
     return _root() / app_name

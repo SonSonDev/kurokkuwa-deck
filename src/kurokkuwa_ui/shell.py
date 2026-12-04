@@ -12,7 +12,8 @@ An app subclasses `AppShell` and provides:
   settings_groups, settings_title             the app's own groups, listed first under its name
   settings_actions()                          what its action rows run (extend the shell's)
   _toggle_actions_menu()                      what the menu button opens
-and gets `_apply_appearance`, `_set_look`, `_look_menu`, `scale_ui`, `toast`, `_save_keymap`, and `handle_event` with
+and gets the vault (`vault`; its loop calls `leave_vault` when it ends),
+`_apply_appearance`, `_set_look`, `_look_menu`, `scale_ui`, `toast`, `_save_keymap`, and `handle_event` with
 `on_chord`, `on_text`, `on_ball`, `on_wheel`, `on_quit_request`. It keeps `skin`, `metrics` and `dirty` up to date; the draw
 loop reads `skin`/`metrics` and calls `current_toast()`. An app that needs more overrides the hook and calls `super()`.
 """
@@ -35,12 +36,13 @@ from .settings_layer import SettingsLayer
 from .skin import make_skin, next_variant, skin_class, skin_keys
 from .trackball_input import route_ball_steps, trackball_test_layer
 from .turn import ANGLES, turned_chord
+from .vault_actions import VaultActions
 
 SCALE_STEP = 0.1
 SCALE_MIN, SCALE_MAX = 0.6, 2.0
 
 
-class AppShell:
+class AppShell(VaultActions):
     TOAST_SECONDS = 3.5
     _toast = ""
     _toast_until = 0.0
@@ -113,7 +115,8 @@ class AppShell:
         return {"app.look": lambda: self.layers.append(self._look_menu()),
                 "app.size": lambda: self.layers.append(self._size_menu()),
                 "app.keymap": lambda: self.run_shell_action("app.keymap"),
-                "trackball.test": lambda: self.layers.append(trackball_test_layer(self.ball))}
+                "trackball.test": lambda: self.layers.append(trackball_test_layer(self.ball)),
+                **self.vault_setting_actions()}
 
     def _settings_action(self, action: str) -> None:
         run = self.settings_actions().get(action)
@@ -122,14 +125,15 @@ class AppShell:
 
     def _settings_layer(self) -> SettingsLayer:
         return SettingsLayer(self.settings_store, self._settings_action, can_run=lambda a: a in self.settings_actions(),
-                             own=self.settings_groups, own_title=tr_var(self.settings_title) if self.settings_title else "")
+                             own=self.settings_groups, own_title=tr_var(self.settings_title) if self.settings_title else "",
+                             hidden=lambda group: group == "vault" and not self.vault_manageable())
 
     def menu_tail(self) -> list[MenuItem]:
         """The entry every Actions menu ends with: the settings, which hold the look and the shortcuts too."""
         if self.settings_store is None:
             return [MenuItem(tr("Appearance…"), run=lambda: self.run_action("app.look")),
                     MenuItem(tr("Customize shortcuts…"), run=lambda: self.run_action("app.keymap"))]
-        return [MenuItem(tr("Settings…"), run=lambda: self.run_action("app.settings"))]
+        return [*self.vault_menu_items(), MenuItem(tr("Settings…"), run=lambda: self.run_action("app.settings"))]
 
     # --- the turned view
     def view_turn(self) -> str:
@@ -218,6 +222,7 @@ class AppShell:
 
     def on_chord(self, chord: str) -> None:
         self.dirty = True
+        self.vault_activity()
         chord = turned_chord(chord, self.view_turn())
         if self.layers.wants_raw_keys():
             self.layers.raw_chord(chord)
@@ -234,11 +239,14 @@ class AppShell:
     def on_text(self, text: str) -> None:
         """Typed characters (Pygame TEXTINPUT) go to the layer that edits text, if any."""
         if self.layers.accepts_text():
+            self.vault_activity()
             self.layers.type_text(text)
             self.dirty = True
 
     def on_ball(self, steps) -> None:
         """Trackball steps become actions through the keymap (so they are remappable and depend on the context)."""
+        if steps:
+            self.vault_activity()
         if route_ball_steps(steps, self.keymap, self.context, self.layers.top, self.run_action):
             self.dirty = True
 
@@ -274,7 +282,8 @@ class AppShell:
             if isinstance(top, HelpLayer):
                 self.layers.pop()
             else:
-                self.layers.append(HelpLayer(self.keymap, self.context, getattr(top, "unavailable_actions", ())))
+                self.layers.append(HelpLayer(self.keymap, self.context,
+                                             (*getattr(top, "unavailable_actions", ()), *self.vault_hidden_actions())))
         elif action == "app.menu":
             self._menu_button()
         elif action == "app.look":
@@ -287,7 +296,9 @@ class AppShell:
                 self.layers.append(self._settings_layer())
         elif action == "app.keymap":
             if not isinstance(top, KeymapLayer):
-                self.layers.append(KeymapLayer(KeymapEditor(self.keymap, self._save_keymap)))
+                self.layers.append(KeymapLayer(KeymapEditor(self.keymap, self._save_keymap, self.vault_hidden_actions())))
+        elif action == "vault.toggle":
+            self.toggle_vault()
         elif action == "app.theme":
             self._set_look(self.skin.key, next_variant(self.skin))
         elif action in ("app.scale_up", "app.scale_down"):

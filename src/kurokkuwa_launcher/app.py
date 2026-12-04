@@ -369,6 +369,7 @@ class LauncherApp(AppShell):
         try:
             self._loop(clock, signals)
         finally:
+            self.leave_vault()
             self.ball.stop()
 
     def _loop(self, clock: pygame.time.Clock, signals: dict) -> None:

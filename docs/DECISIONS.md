@@ -1,5 +1,12 @@
 # Decisions (newest first)
 
+## 2026-12-04 — Vault, first step: the code and the state
+- Owner: asked to think about a vault; the proposal (`VAULT.md`) accepted with « ok ». V1 hides nothing yet.
+- One action, `vault.toggle` (ctrl+alt+v), instead of separate « open » and « lock »: one gamepad combination is enough, and locking is immediate.
+- The code is a sequence of raw chords, hashed with `hashlib.scrypt` (standard library, no new dependency). The state lives in the runtime folder with a `CLOCK_BOOTTIME` expiry; any sleep locks; file locks keep a late write from reopening a locked vault.
+- A shared folder other than the usual one (tests, trials) keeps its state inside itself.
+- Invisible by default (a setting). Apps call `leave_vault()` when their loop ends. Back out: `git revert`.
+
 ## 2026-12-04 — A read-only grid of pages in the toolbox
 - Owner: wanted the grid of all the pages in EH. `kurokkuwa_media.shared.PageBrowserLayer` (new public name): any `PageSource` of small pictures, a number on each (new skin hook `paint_gallery_number`), the page read marked, no selection or removal (the help leaves those out: `unavailable_actions`).
 - Two loader workers, closing never waits for a load in progress (`PageLoader.stop(wait=False)`); `pages.retry` (F5, Ctrl+R) reloads failed thumbnails, in both grids.

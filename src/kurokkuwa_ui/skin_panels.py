@@ -46,3 +46,14 @@ class PanelHooks:
         head = pad // 2 + m.px(self.type["title"].units * 1.4) + pad // 2
         h = min(full.h, head + pad + rows * m.px(self.layer_row_u) + m.px(extra_u))
         return pygame.Rect(full.x, (m.height - h) // 2, full.w, h)
+
+    def paint_secret(self, p: "Painter", rect: pygame.Rect, count: int) -> None:
+        """What has been typed of a code: one mark per key, never the key itself; the marks shrink to stay in the line."""
+        pal, pad = self.palette, p.m.px(self.margin_u)
+        if not count:
+            p.hline(rect.x + pad, rect.x + pad + p.m.px(24), rect.centery, pal.dim, 1)
+            return
+        step = max(2, min(p.m.px(14), (rect.w - 2 * pad) // count))
+        side = max(1, step * 2 // 3)
+        for i in range(count):
+            p.fill(pygame.Rect(rect.x + pad + i * step, rect.centery - side // 2, side, side), pal.accent)

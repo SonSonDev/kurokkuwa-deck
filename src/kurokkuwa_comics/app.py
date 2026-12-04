@@ -303,6 +303,7 @@ class App(ConvertActions, CollectionActions, TagActions, ShelfActions, AppShell)
                 self.tick()
                 clock.tick(frame_rate(self.layers))
         finally:
+            self.leave_vault()
             self.shutdown()
 
     def shutdown(self) -> None:
