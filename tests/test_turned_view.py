@@ -57,6 +57,16 @@ class Reader(unittest.TestCase):
         app.render()
         return app, reader
 
+    def test_the_turned_view_has_its_own_smooth_page_turns(self):
+        app, reader = self.open_reader()
+        for upright, turned in ((True, False), (False, True)):
+            app.settings_store.set("comics.smooth_turn", upright)
+            app.settings_store.set("general.turn_smooth", turned)
+            self.assertEqual(reader._turn_seconds() > 0, upright)
+            reader.handle("comic.turn")
+            self.assertEqual(reader._turn_seconds() > 0, turned)
+            reader.handle("comic.turn")
+
     def test_every_layout_becomes_one_page_and_comes_back_on_the_same_page(self):
         for layout in ("single", "double", "scroll", "strip"):
             app, reader = self.open_reader(layout)

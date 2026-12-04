@@ -11,24 +11,27 @@ REGISTRY.add(S("general.language", "choice", N_("Language"),
                N_("The language of the Kurokkuwa apps; Automatic follows the system."), "auto", (
                    C("auto", N_("Automatic"), N_("The system's language when there is a translation, else English.")),
                    C("en", N_("English"), N_("Shown in English.")),
-                   C("fr", N_("Français"), N_("Affiché en français.")))))
+                   C("fr", N_("Français"), N_("Affiché en français."))), section=N_("Everywhere")))
 
 REGISTRY.add(S("general.turn_side", "choice", N_("Top of a turned view"),
                N_("Where the top goes when a view is turned for the device held sideways (O in the comic reader)."), "left", (
                    C("left", N_("On the left"), N_("The left edge of the device is held upward.")),
-                   C("right", N_("On the right"), N_("The right edge of the device is held upward.")))))
+                   C("right", N_("On the right"), N_("The right edge of the device is held upward."))), section=N_("Turned view")))
+
+REGISTRY.add(S("general.turn_smooth", "toggle", N_("Smooth motion when turned"),
+               N_("In the turned reading view, pages slide into place; off changes them at once."), True, section=N_("Turned view")))
 
 REGISTRY.add(S("general.menu_side", "choice", N_("Side of the menus"),
                N_("Where the Actions menu and its lists slide in; the rest of the screen stays visible."), "right", (
                    C("right", N_("Right"), N_("The menus are on the right.")),
-                   C("left", N_("Left"), N_("The menus are on the left.")))))
+                   C("left", N_("Left"), N_("The menus are on the left."))), section=N_("Everywhere")))
 
 REGISTRY.add(S("general.look", "action", N_("Appearance…"),
-               N_("The theme and its colours, shared by every Kurokkuwa app."), action="app.look"))
+               N_("The theme and its colours, shared by every Kurokkuwa app."), action="app.look", section=N_("Everywhere")))
 REGISTRY.add(S("general.size", "action", N_("Interface size…"),
-               N_("How big text and controls are drawn; Ctrl with + and - changes it too."), action="app.size"))
+               N_("How big text and controls are drawn; Ctrl with + and - changes it too."), action="app.size", section=N_("Everywhere")))
 REGISTRY.add(S("general.shortcuts", "action", N_("Customize shortcuts…"),
-               N_("Which keys do what in this app."), action="app.keymap"))
+               N_("Which keys do what in this app."), action="app.keymap", section=N_("Everywhere")))
 
 REGISTRY.group(Group("trackball", N_("Trackball"),
                      N_("The ball can move the focus, scroll or turn pages in lists and grids of the Kurokkuwa apps."), order=10, category="controls"))

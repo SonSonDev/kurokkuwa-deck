@@ -103,7 +103,7 @@ class ComicViewerLayer(ComicMenu, StripView, ImageViewerLayer):
         return SPEEDS.get(self.get("comics.smooth_speed"), SPEEDS["normal"]) if self.get(setting) else 0.0
 
     def _turn_seconds(self) -> float:
-        return self._seconds("comics.smooth_turn")
+        return self._seconds("general.turn_smooth" if self.turned else "comics.smooth_turn")
 
     @property
     def animating(self) -> bool:

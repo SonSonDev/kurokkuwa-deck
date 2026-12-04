@@ -1,5 +1,9 @@
 # Decisions (newest first)
 
+## 2026-12-04 — Smooth page turns of the turned view, set apart
+- Owner: asked to be able to turn the motion off in the turned view; proposal accepted.
+- `general.turn_smooth` (on by default, beside the turned view's side: the Comics group is at its 14 settings and Media at its 7 groups) rules the turned view; `comics.smooth_turn` the upright one. Independent, shared speed. No extra action. Back out: `git revert`.
+
 ## 2026-12-04 — A viewer has its own actions menu
 - Owner: the proposal (« ok »). Over a viewer, Tab listed the actions of the screen below.
 - A layer that has `menu_sections()` gets the shell's menu built from them (`AppShell._layer_menu`): no wiring in the apps. The entries are in `viewer_menu.py`; the strip drawing moved to `comic_strip_view.py` to keep files small.
