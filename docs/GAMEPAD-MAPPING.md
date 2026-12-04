@@ -6,6 +6,8 @@
    Claude Code, buttons for `Ctrl+O`, `Ctrl+C`…
 3. **Combinations are not developed now**; kept as a possible improvement (sections 2 and 3).
 4. Every button has a **short press** and a **long press** mapping.
+5. Typed commands are on a **long press by default**, and that is **configurable**: any command can be put on a short or a
+   long press, per button.
 
 ### Views per program
 ```
