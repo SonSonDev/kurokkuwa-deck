@@ -132,7 +132,7 @@ Images (Pillow): crop, rotate, resize, light and colour, filters, hide a zone, r
 See `MEDIA-APPS.md` (milestones A to G: extract `kurokkuwa_media`, index and pick protocol, then Comics, Gallery, Player, Videos). **Comics is done** as a library app (`COMICS-LIBRARY.md`, L0 to L6, 2026-11-30 to 12-01: shelf, tags with two levels and colours, collections with a manual order, page removal, a gate for a future vault); Gallery, Player and Videos stay proposals until their review.
 
 ## 5. Not planned
-Cloud sync, network protocols (FTP/SMB), OCR, PDF forms and search, Android-specific storage access, a private vault (set aside in the Android project too; **asked for again for later**, with the seams already built into Comics: see `COMICS-LIBRARY.md`, sections 7 and 8).
+Cloud sync, network protocols (FTP/SMB), OCR, PDF forms and search, Android-specific storage access, a private vault (set aside in the Android project too; **asked for again for later**, with the seams already built into Comics: see the proposal `VAULT.md`, and `COMICS-LIBRARY.md`, section 8).
 
 ## 6. Open questions (answer when you have tried it)
 - Which default layout feels best (columns, list + preview, two lists)? It is a setting; the default can change.

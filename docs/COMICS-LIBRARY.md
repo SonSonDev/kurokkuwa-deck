@@ -141,6 +141,8 @@ New skin hooks with defaults and contract tests: `paint_shelf_tile` (cover, titl
 sort. French catalogue, screenshots at the four sizes for every skin, headless tests, temporary folders only.
 
 ## 7. The vault (later) — UX proposal
+*Replaced by `VAULT.md` (2026-12-04), which covers the whole device; kept as the first sketch.*
+
 **Concept.** A vault is a **lock on things** (a comic, a series, a folder, a tag, a collection, an application). While
 locked, those things are **simply not there**: no tile, no count, no cover, no recent entry, no search hit, no notification
 line, no progress row. Unlocked for a while, they appear like everything else (with a discreet mark, a setting can turn

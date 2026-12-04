@@ -1,0 +1,118 @@
+# Vault (proposal, to review before any code)
+
+Status: **proposed** (2026-12-04). No code yet. Replaces section 7 of `COMICS-LIBRARY.md`; section 8 (the seams already
+built into Comics) stays valid.
+
+Working assumptions (the recommendations, taken after the owner's « ok »; any of them may be changed):
+level 1 first; whole applications and chosen comics, tags, collections and folders can be locked; whether the vault shows
+itself while locked is a setting.
+
+## 1. What it protects against
+| Level | Protects against | Does not protect against |
+|---|---|---|
+| **1. Hide and ask** (this proposal) | someone who borrows the console and uses the Kurokkuwa apps | a terminal, another program, a copy of the SD card |
+| **2. Encrypted folder** (later, own decision) | also theft of the console or card while closed | an open vault, traces kept outside it |
+
+Level 1 is not security against a determined person, and the help text in the app must say so.
+
+## 2. Behaviour
+- Locked, a protected thing **does not exist on screen**: no tile, count, cover, history, recent entry or search hit; no
+  « locked » placeholder.
+- **Rules**: a comic or file, a folder (all below it), a tag, a collection, an application. A thing is protected if any
+  rule matches. Put in or taken out from the actions menu (« Put in the vault », section Organise), only while unlocked.
+- **One code for the device**, shared by every app.
+- Unlocked things carry a discreet mark (setting, on by default).
+
+## 3. The code
+The prompt records **chords**, as the shortcut editor does: Enter validates, Esc cancels, Backspace erases the last one.
+So a gamepad sequence of arrows and a typed passphrase are the same mechanism, with no separate setting.
+- The default gamepad mapping gives an app only the arrows, Enter (A), Esc (B) and F1 (Select); X and Y are unmapped. A
+  button code is therefore made of arrows. Minimum length 6 (4096 combinations).
+- Stored as a salted `hashlib.scrypt` hash, file mode 600. Never logged, never shown (dots only).
+- After 3 wrong codes the wait doubles each time (1 s up to 5 min); the count survives closing the app.
+- Forgotten: delete the vault file from a terminal. That is the accepted limit of level 1.
+
+**Opening the prompt**: a remappable action « Vault », default `ctrl+alt+v`, also in the actions menu depending on the
+visibility setting. For the gamepad, the owner binds a combination to that chord in the mapping editor.
+`select+start` is **not** usable (rescue chord): this corrects the older proposal.
+
+## 4. State and relocking
+- State in `$XDG_RUNTIME_DIR/kurokkuwa/vault.json`: an expiry on `CLOCK_BOOTTIME` (counts sleep, ignores clock
+  changes). No file, unreadable file or past expiry: locked. A crash therefore cannot leave it open for long, and a
+  reboot closes it.
+- Input in any app pushes the expiry back. Reading by buttons counts as input.
+- Every open app watches the state and, on locking, drops protected pictures from memory and the screen.
+
+| Setting (group « Vault ») | Default | Choices |
+|---|---|---|
+| Lock after inactivity | 10 min | 1, 5, 10, 30 min, never |
+| Lock when the app is closed | off | on, off |
+| While reading at expiry | finish, lock on leaving | finish · close at once |
+| While locked, the vault is | invisible | invisible · listed in menus |
+| Mark unlocked things | on | on, off |
+
+Actions « Lock now » (closes everything protected at once, whatever the setting) and « Change the code ». Changing rules
+or settings of the vault needs it unlocked.
+
+## 5. Where a protected thing can leak (inventory)
+| Place | What leaks | Treatment |
+|---|---|---|
+| `media.db` (index, reading places) | titles, paths, progress | file stays; every screen reads through the gate |
+| `library.db`, its JSON export | tags, collections, rules | gate on screen; export only while unlocked |
+| `~/.cache/kurokkuwa/covers`, `thumbs` | pictures | protected items never written to disk; both caches cleared when a rule is added |
+| `~/.cache/kurokkuwa/archive-open` | files extracted from archives | purged on locking |
+| `comic-backups` | copies from page removal | follow the rules of the original |
+| Trash (explorer and system) | deleted protected files, with their paths | an item whose original path is protected is hidden |
+| `~/.cache/kurokkuwa/*.log` | paths in messages | a filter replaces protected paths |
+| Window titles, toasts, running and recent apps | names | none for protected things or applications |
+| Pick results, clipboard of the explorer | paths | not offered while locked; emptied on locking |
+| Other programs (`~/.cache/thumbnails`, their recents) | anything | **out of reach** at level 1, stated in the help |
+
+## 6. Cases
+| Situation | Behaviour |
+|---|---|
+| Several apps, several consoles of the same user | one shared state; all follow within a second |
+| `comics FILE`, « Open with », bookmark | prompt once; refusing opens nothing and names nothing |
+| Locked application started from a terminal or menu | prompt; refusing exits quietly |
+| Locked application already running when the vault locks | its window shows the prompt only, nothing behind |
+| Protected file renamed or moved by the explorer | path rules follow (`Library.moved`) |
+| Moved by another program | path rule lost; **a tag rule follows what the scan can pair** (same size and time): recommend tags |
+| Moved into a protected folder | protected at once |
+| New file in a protected folder | protected from its first appearance (the rule is checked, not stamped on files) |
+| Tag used as a rule: renamed, merged, deleted | needs the vault unlocked |
+| Rules damaged or unreadable while a code exists | everything the vault applies to stays hidden, with a message to repair |
+| Copy, move or delete of a parent folder while locked | refused with a neutral message (it would touch hidden things) |
+| Name collision with a hidden file while locked | the usual « name taken » (the file system is the truth) |
+| Rescan, enrichment, cover workers | run as usual but publish nothing protected |
+
+## 7. Code shape
+- `kurokkuwa_core/vault.py` (pure): code hash and check, delay after errors, state and expiry, rules and `visible(path)`.
+- Rules in their own file, `vault.json` in the shared configuration folder (mode 600), not in `library.db`: a library
+  export or import never carries or drops them. Path rules are rewritten by the same calls as `Library.moved`.
+- `kurokkuwa_ui/vault_layer.py`: the prompt, drawn by a new skin hook, covered by the contract tests.
+- Comics: `VaultGate` behind the existing `Catalogue`. Explorer: the same gate in listing, search, preview, favourites,
+  tags, trash. Launcher: entries of locked applications are filtered.
+- Applications outside this repository use the same public module to declare themselves lockable.
+- An architecture test lists the screens that show files and fails when one does not go through the gate.
+
+## 8. Milestones
+| | Content | Visible result |
+|---|---|---|
+| V1 | core module, prompt, settings, « Lock now » | a code that opens and closes, nothing protected yet |
+| V2 | Comics: gate, rules, caches, backups, `comics FILE` | comics, tags, collections, folders can be hidden |
+| V3 | launcher and `kurokkuwa` log filter; whole applications | applications can be hidden |
+| V4 | explorer: listing, search, preview, trash, archives, file operations | no way round through the explorer |
+| V5 | trials on the device | |
+| V6 | level 2, separate proposal | |
+
+Until V4 is done the explorer still shows files that Comics hides.
+
+## 9. Level 2 (notes for later)
+The card is not encrypted; neither `gocryptfs` nor `fscrypt` is installed; the processor reports no AES instructions, so
+`gocryptfs` with XChaCha would be measured first. A button code is far too short to encrypt with (a copy of the card can
+be tried without limit): a real passphrase is needed, and losing it loses the files.
+
+## 10. Left for the owner
+1. Start with V1 and V2, or whole applications first (V1 then V3)?
+2. Is `ctrl+alt+v` suitable, and which gamepad combination?
+3. Level 2: wanted at all?
