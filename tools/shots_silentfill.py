@@ -13,9 +13,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tests"))
 import pygame
 
 from test_silentfill_app import FakeClient, item
-from zettai_silentfill.app import App
-from zettai_silentfill.connection import Connection
-from zettai_ui.skin import skin_class, skin_keys
+from kurokkuwa_silentfill.app import App
+from kurokkuwa_silentfill.connection import Connection
+from kurokkuwa_ui.skin import skin_class, skin_keys
 
 SIZES = {"uconsole": (1280, 720, 295), "portrait": (720, 1280, 295), "small": (800, 480, 160), "hdmi": (1920, 1080, 96)}
 SCENES = {"1-list": [], "2-file": ["down", "down"], "3-help": ["shift+/"], "4-actions": ["escape", "tab"],

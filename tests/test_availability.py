@@ -1,11 +1,11 @@
 import unittest
 
-from zettai_comics.availability import available
-from zettai_comics.catalogue import Entry
-from zettai_comics.collectionlist import CollectionRow
-from zettai_comics.state import ShelfState
-from zettai_media import tagging
-from zettai_media.collections import Collection
+from kurokkuwa_comics.availability import available
+from kurokkuwa_comics.catalogue import Entry
+from kurokkuwa_comics.collectionlist import CollectionRow
+from kurokkuwa_comics.state import ShelfState
+from kurokkuwa_media import tagging
+from kurokkuwa_media.collections import Collection
 
 ACTS = ("shelf.open", "shelf.read_now", "shelf.mark", "shelf.select", "shelf.select_all", "shelf.tag", "shelf.favourite", "shelf.collect",
         "shelf.reorder", "shelf.convert", "manage.rename", "manage.delete", "tags.merge", "tags.colour", "shelf.filter_next", "shelf.filter_prev",
@@ -104,7 +104,7 @@ class Menu(unittest.TestCase):
         self.assertFalse(available(s, "shelf.convert"))
 
     def test_every_action_is_known(self):
-        from zettai_comics.actions import ACTIONS
+        from kurokkuwa_comics.actions import ACTIONS
         shelf = {a.id for a in ACTIONS if a.context == "shelf"}
         self.assertEqual(shelf - set(ACTS), set(), "a new shelf action needs a line in availability.py and in this list")
 

@@ -11,7 +11,7 @@ Select several pages of a comic and remove them from the file in one go (scans, 
 - Pages are removed from the archive; non-page members (`ComicInfo.xml`, other files) are kept.
 - Out of scope for version one: reordering, cropping, undo after the backup is gone.
 
-## 3. Pure module `zettai_media/comic_edit.py` (no Pygame, tested on temp folders)
+## 3. Pure module `kurokkuwa_media/comic_edit.py` (no Pygame, tested on temp folders)
 - `remove_pages(path, members, backup_dir) -> RemovalResult`
   1. refuse if the file is not a zip, is not writable, or `members` would leave no page;
   2. copy the original to `backup_dir` (unless the setting says no backup);

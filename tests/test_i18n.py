@@ -12,11 +12,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # lets `python -m unit
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
-from zettai_core import i18n
-from zettai_core.formatting import format_day, format_size
-from zettai_explorer.app import App
-from zettai_launcher.app import LauncherApp
-from zettai_ui.layers import HelpLayer, MenuLayer
+from kurokkuwa_core import i18n
+from kurokkuwa_core.formatting import format_day, format_size
+from kurokkuwa_explorer.app import App
+from kurokkuwa_launcher.app import LauncherApp
+from kurokkuwa_ui.layers import HelpLayer, MenuLayer
 
 SRC = Path(__file__).resolve().parent.parent / "src"
 spec = importlib.util.spec_from_file_location("i18n_tool", Path(__file__).resolve().parent.parent / "tools" / "i18n.py")
@@ -75,9 +75,9 @@ class MachineryTests(unittest.TestCase):
             self.assertEqual(i18n.detect_language("zz"), "en")           # unknown: English
             old = dict(os.environ)
             try:
-                os.environ["ZETTAI_LANG"], os.environ["LANG"] = "xx", "fr_FR.UTF-8"
-                self.assertEqual(i18n.detect_language(""), "xx")        # ZETTAI_LANG beats LANG
-                del os.environ["ZETTAI_LANG"]
+                os.environ["KUROKKUWA_LANG"], os.environ["LANG"] = "xx", "fr_FR.UTF-8"
+                self.assertEqual(i18n.detect_language(""), "xx")        # KUROKKUWA_LANG beats LANG
+                del os.environ["KUROKKUWA_LANG"]
                 os.environ["LANG"] = "xx_XX.UTF-8"
                 self.assertEqual(i18n.detect_language(""), "xx")
             finally:
@@ -119,13 +119,13 @@ class CatalogFilesTests(unittest.TestCase):
             self.assertIn(SRC / pkg / "locales", i18n._dirs, pkg)
 
     def test_extraction_understands_the_forms(self):
-        found, problems = tool.extract("zettai_core")
+        found, problems = tool.extract("kurokkuwa_core")
         self.assertIn("Show shortcuts", found)       # an action label
         self.assertIn("Application", found)           # a context label
         self.assertIn("Move up", found)
         self.assertEqual(problems, [])
-        self.assertEqual(tool.extract("zettai_core")[0]["{n} B"]["plural"], None)
-        self.assertEqual(tool.extract("zettai_explorer")[0]["{n} item"]["plural"], "{n} items")
+        self.assertEqual(tool.extract("kurokkuwa_core")[0]["{n} B"]["plural"], None)
+        self.assertEqual(tool.extract("kurokkuwa_explorer")[0]["{n} item"]["plural"], "{n} items")
 
 
 SINKS = {"toast", "_set_toast", "MenuItem", "MenuRow", "paint_message", "paint_banner", "FooterView", "HeaderView",
@@ -188,14 +188,14 @@ class WholeAppTranslationTests(unittest.TestCase):
 
     def test_launcher(self):
         from test_launcher_logic import FakeProc, FakeWindows
-        from zettai_launcher.paths import Paths
+        from kurokkuwa_launcher.paths import Paths
         with tempfile.TemporaryDirectory() as tmp, Catalogs(self.MESSAGES):
             r = Path(tmp)
             (r / "apps").mkdir()
             (r / "apps" / "A.desktop").write_text("[Desktop Entry]\nType=Application\nName=A\nExec=sh\n")
             (r / "sh").mkdir()
             (r / "sh" / "appearance.json").write_text('{"language": "xx"}')
-            paths = Paths(conf=r / "c", state=r / "s.json", pad=r / "p.json", pad_state=r / "zettai-pad", vt=1, registry=r / "reg",
+            paths = Paths(conf=r / "c", state=r / "s.json", pad=r / "p.json", pad_state=r / "kurokkuwa-pad", vt=1, registry=r / "reg",
                           mainpid=r / "pid", keymap=r / "k.json", shared=r / "sh", app_dirs=(str(r / "apps"),))
             app = LauncherApp(pygame.display.set_mode((1280, 720)), paths, windows=FakeWindows(), popen=FakeProc, ppi=295)
             app.draw()
@@ -220,7 +220,7 @@ class FrenchCompleteTests(unittest.TestCase):
 
     def test_the_language_setting_switches_every_string_live(self):
         import importlib
-        from zettai_core.i18n import tr, use_language, set_language
+        from kurokkuwa_core.i18n import tr, use_language, set_language
         for pkg in tool.PACKAGES:
             importlib.import_module(pkg)
         try:

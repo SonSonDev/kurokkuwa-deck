@@ -1,7 +1,7 @@
 import unittest
 
-from zettai_comics.tagbrowser import TagBrowser
-from zettai_media import tagging
+from kurokkuwa_comics.tagbrowser import TagBrowser
+from kurokkuwa_media import tagging
 
 
 def groups():

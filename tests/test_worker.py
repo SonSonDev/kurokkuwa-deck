@@ -3,7 +3,7 @@ import threading
 import time
 import unittest
 
-from zettai_core.worker import Worker
+from kurokkuwa_core.worker import Worker
 
 
 class WorkerTests(unittest.TestCase):

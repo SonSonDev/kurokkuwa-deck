@@ -13,20 +13,20 @@ import pygame
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_launcher_logic import FakeProc, FakeWindows
 from test_settings_screen import enter
-from zettai_core.settings_schema import REGISTRY
-from zettai_core.settings_store import SettingsStore
-from zettai_core.trackball import BallStep
-from zettai_explorer.app import App
-from zettai_launcher.app import LauncherApp
-from zettai_launcher.paths import Paths
-from zettai_ui.input import held_modifiers, wheel_chord
-from zettai_ui.layers import CLOSE
-from zettai_ui.metrics import make_metrics
-from zettai_ui.painter import Painter
-from zettai_ui.settings_layer import SettingsLayer, value_text
-from zettai_ui.skin import make_skin, skin_class, skin_keys
-from zettai_ui.trackball_input import TrackballInput, route_ball_steps, trackball_test_layer
-from zettai_ui.trackball_reader import TrackballReader
+from kurokkuwa_core.settings_schema import REGISTRY
+from kurokkuwa_core.settings_store import SettingsStore
+from kurokkuwa_core.trackball import BallStep
+from kurokkuwa_explorer.app import App
+from kurokkuwa_launcher.app import LauncherApp
+from kurokkuwa_launcher.paths import Paths
+from kurokkuwa_ui.input import held_modifiers, wheel_chord
+from kurokkuwa_ui.layers import CLOSE
+from kurokkuwa_ui.metrics import make_metrics
+from kurokkuwa_ui.painter import Painter
+from kurokkuwa_ui.settings_layer import SettingsLayer, value_text
+from kurokkuwa_ui.skin import make_skin, skin_class, skin_keys
+from kurokkuwa_ui.trackball_input import TrackballInput, route_ball_steps, trackball_test_layer
+from kurokkuwa_ui.trackball_reader import TrackballReader
 
 
 # ---------------------------------------------------------------- a fake evdev
@@ -515,7 +515,7 @@ class LauncherBallTests(unittest.TestCase):
         (r / "apps").mkdir()
         for i in range(30):
             (r / "apps" / f"App{i:02d}.desktop").write_text(f"[Desktop Entry]\nType=Application\nName=App{i:02d}\nExec=sh\n")
-        paths = Paths(conf=r / "c", state=r / "st.json", pad=r / "p.json", pad_state=r / "zettai-pad", vt=1, registry=r / "reg",
+        paths = Paths(conf=r / "c", state=r / "st.json", pad=r / "p.json", pad_state=r / "kurokkuwa-pad", vt=1, registry=r / "reg",
                       mainpid=r / "pid", keymap=r / "k.json", shared=r / "sh", app_dirs=(str(r / "apps"),))
         self.app = LauncherApp(pygame.display.set_mode((1280, 720)), paths, windows=FakeWindows(), popen=FakeProc, ppi=295)
         for k, v in (("dead_zone", 0), ("typing_guard", 0), ("acceleration", "off"), ("axis_lock", False)):

@@ -10,7 +10,7 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_layouts import LayoutCase
 from test_comics import png
-from zettai_explorer.archive_write import _pictures, default_cbz_name, default_zip_name, make_cbz, make_zip
+from kurokkuwa_explorer.archive_write import _pictures, default_cbz_name, default_zip_name, make_cbz, make_zip
 
 
 class MakeZipTests(unittest.TestCase):
@@ -35,7 +35,7 @@ class MakeZipTests(unittest.TestCase):
             self.assertIsNone(z.testzip())
         self.assertIn("d/empty/", names)
         self.assertIn("d/link", names)
-        self.assertEqual([n for n in os.listdir(self.r) if "zettai-part" in n], [])
+        self.assertEqual([n for n in os.listdir(self.r) if "kurokkuwa-part" in n], [])
 
     def test_several_items_and_progress(self):
         seen = []
@@ -100,7 +100,7 @@ class MakeCbzTests(unittest.TestCase):
             self.assertEqual(z.namelist(), ["1.png", "2.png", "10.png", "sub/3.png"])
             self.assertTrue(all(i.compress_type == zipfile.ZIP_STORED for i in z.infolist()))
             self.assertIsNone(z.testzip())
-        from zettai_media.comics import CbzSource
+        from kurokkuwa_media.comics import CbzSource
         self.assertEqual(CbzSource(out).count, 4)
         self.assertEqual(seen[-1].done_files, 4)
         self.assertEqual([n for n in os.listdir(self.r) if "part" in n], [])

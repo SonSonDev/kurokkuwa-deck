@@ -13,8 +13,8 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
 from hello.app import App
-from zettai_ui.layers import HelpLayer, KeymapLayer, MenuLayer
-from zettai_ui.skin import skin_keys
+from kurokkuwa_ui.layers import HelpLayer, KeymapLayer, MenuLayer
+from kurokkuwa_ui.skin import skin_keys
 
 SIZES = ((1280, 720), (720, 1280), (800, 480), (1920, 1080))
 
@@ -38,7 +38,7 @@ class ExampleAppTests(unittest.TestCase):
     def test_it_uses_the_toolbox_only_through_its_shared_names(self):
         for path in (ROOT / "examples" / "hello").glob("*.py"):
             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-                if isinstance(node, ast.ImportFrom) and node.module and not node.level and node.module.startswith("zettai_"):
+                if isinstance(node, ast.ImportFrom) and node.module and not node.level and node.module.startswith("kurokkuwa_"):
                     self.assertTrue(node.module.endswith(".shared"), f"{path.name} imports {node.module}")
 
     def test_it_draws_at_every_window_size_in_every_skin(self):

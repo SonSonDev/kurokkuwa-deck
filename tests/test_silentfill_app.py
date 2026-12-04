@@ -7,12 +7,12 @@ from pathlib import Path
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
-from zettai_silentfill.app import App
-from zettai_silentfill.client import ApiError, Item
-from zettai_silentfill.connection import Connection, load_connection
-from zettai_silentfill.state import ListState
-from zettai_ui.dialogs import TextInputLayer
-from zettai_ui.metrics import Viewport
+from kurokkuwa_silentfill.app import App
+from kurokkuwa_silentfill.client import ApiError, Item
+from kurokkuwa_silentfill.connection import Connection, load_connection
+from kurokkuwa_silentfill.state import ListState
+from kurokkuwa_ui.dialogs import TextInputLayer
+from kurokkuwa_ui.metrics import Viewport
 
 
 def item(i, kind="text", **kw):
@@ -50,7 +50,7 @@ class FakeClient:
         return 3600
 
     def upload(self, path, ttl_seconds=None, progress=None, cancel=None, sleep=None):
-        from zettai_silentfill.client import Cancelled
+        from kurokkuwa_silentfill.client import Cancelled
         FakeClient.calls.append(("upload", path.name, ttl_seconds))
         if path.name == "slow.bin":
             progress(5, 10)
@@ -165,7 +165,7 @@ class AppTests(unittest.TestCase):
 
     def test_enter_copies_a_text_and_downloads_a_file(self):
         copied = []
-        import zettai_silentfill.app as module
+        import kurokkuwa_silentfill.app as module
         original = module.copy_to_clipboard
         module.copy_to_clipboard = lambda text, *a, **k: copied.append(text)
         self.addCleanup(setattr, module, "copy_to_clipboard", original)
@@ -220,7 +220,7 @@ class AppTests(unittest.TestCase):
     def test_link_opening_refuses_anything_but_web_addresses(self):
         FakeClient.items = [item(1, "link", body="file:///etc/passwd")]
         self.start()
-        import zettai_silentfill.app as module
+        import kurokkuwa_silentfill.app as module
         opened = []
         original = module.open_in_browser
         module.open_in_browser = lambda url, *a, **k: opened.append(url) or True
@@ -272,7 +272,7 @@ class UploadAppTests(AppTests):
         self.assertIn("cancelled", self.app._toast.lower())
 
     def test_a_download_shows_its_progress_in_the_footer_and_frees_the_slot(self):
-        from zettai_silentfill.transfer import TransferJob
+        from kurokkuwa_silentfill.transfer import TransferJob
         job = TransferJob("movie.mp4", down=True)
         self.start()
         self.app.transfer = job
@@ -296,7 +296,7 @@ class UploadAppTests(AppTests):
 
 class LocalFilesTests(unittest.TestCase):
     def test_tab_completion(self):
-        from zettai_silentfill.localfiles import complete_path
+        from kurokkuwa_silentfill.localfiles import complete_path
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "Photos").mkdir()
@@ -351,7 +351,7 @@ class FakeProc:
 class ClipboardTests(unittest.TestCase):
     def test_wayland_session_never_starts_xclip(self):
         """xclip under Wayland launches Xwayland, which hung and froze the device."""
-        from zettai_silentfill.system import copy_to_clipboard, read_clipboard
+        from kurokkuwa_silentfill.system import copy_to_clipboard, read_clipboard
         started = []
 
         def popen(cmd, **kw):
@@ -363,19 +363,19 @@ class ClipboardTests(unittest.TestCase):
         self.assertEqual(set(started), {"wl-copy", "wl-paste"})
 
     def test_plain_x_session_uses_xclip(self):
-        from zettai_silentfill.system import copy_to_clipboard
+        from kurokkuwa_silentfill.system import copy_to_clipboard
         started = []
         self.assertIsNone(copy_to_clipboard("x", {"DISPLAY": ":0"}, lambda cmd, **k: started.append(cmd[0]) or FakeProc()))
         self.assertEqual(started, ["xclip"])
 
     def test_a_tool_that_never_answers_is_killed_and_reported(self):
-        from zettai_silentfill.system import copy_to_clipboard
+        from kurokkuwa_silentfill.system import copy_to_clipboard
         proc = FakeProc(hang=True)
         self.assertEqual(copy_to_clipboard("x", {"DISPLAY": ":0"}, lambda *a, **k: proc), "xclip did not answer")
         self.assertTrue(proc.killed)
 
     def test_reasons(self):
-        from zettai_silentfill.system import copy_to_clipboard
+        from kurokkuwa_silentfill.system import copy_to_clipboard
         self.assertEqual(copy_to_clipboard("x", {}), "no display")
         self.assertEqual(copy_to_clipboard("x", {"WAYLAND_DISPLAY": "w"}, lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError())),
                          "wl-copy is not installed")

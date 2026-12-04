@@ -2,8 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from zettai_media import tagging as t
-from zettai_media.library import Library, normalize_tag, parse_tag_edits
+from kurokkuwa_media import tagging as t
+from kurokkuwa_media.library import Library, normalize_tag, parse_tag_edits
 
 
 class Names(unittest.TestCase):
@@ -124,7 +124,7 @@ class OnALibrary(unittest.TestCase):
             db.commit()
             db.close()
             lib = Library(path)
-            from zettai_media.library import MIGRATIONS
+            from kurokkuwa_media.library import MIGRATIONS
             self.assertEqual((lib.version, [n for n, _ in lib.all_tags()]), (len(MIGRATIONS), []))     # (a tag with no comic is not listed)
             lib.set_colour("artist", 2)
             self.assertEqual(lib.colours(), {"artist": 2})

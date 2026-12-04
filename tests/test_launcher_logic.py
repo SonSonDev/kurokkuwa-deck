@@ -6,12 +6,12 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from zettai_launcher.desktop import AppEntry, command_missing, load_apps, load_conf, read_desktop
-from zettai_launcher.pad import (DEFAULT_PAD, PAD_VERSION, PadPublisher, PadStore, binding_label, chord_to_binding, current_vt, family_of)
-from zettai_launcher.pad_editor import PadEditor
-from zettai_launcher.running import Running
-from zettai_launcher.state import LauncherState, load_state
-from zettai_launcher.windows import Windows
+from kurokkuwa_launcher.desktop import AppEntry, command_missing, load_apps, load_conf, read_desktop
+from kurokkuwa_launcher.pad import (DEFAULT_PAD, PAD_VERSION, PadPublisher, PadStore, binding_label, chord_to_binding, current_vt, family_of)
+from kurokkuwa_launcher.pad_editor import PadEditor
+from kurokkuwa_launcher.running import Running
+from kurokkuwa_launcher.state import LauncherState, load_state
+from kurokkuwa_launcher.windows import Windows
 
 
 class TmpCase(unittest.TestCase):
@@ -144,13 +144,13 @@ class PadTests(TmpCase):
         self.assertEqual(binding_label(""), "—")
 
     def test_every_default_profile_confirms_and_cancels_and_leaves_x_and_y_free(self):
-        from zettai_launcher.pad import BINDING_RE
+        from kurokkuwa_launcher.pad import BINDING_RE
         for name, prof in DEFAULT_PAD.items():
             for button, binding in [*prof["base"].items(), *prof["long"].items()]:
                 self.assertRegex(binding, BINDING_RE, (name, button))
             self.assertEqual((prof["base"]["A"], prof["base"]["B"]), ("KEY_ENTER", "KEY_ESC"), name)
             self.assertFalse({"X", "Y"} & (set(prof["base"]) | set(prof["long"])), name)
-            self.assertEqual({"L", "R", "SELECT"} <= set(prof["base"]), name in ("launcher", "zettai"), name)
+            self.assertEqual({"L", "R", "SELECT"} <= set(prof["base"]), name in ("launcher", "kurokkuwa"), name)
             self.assertEqual(prof["long"]["START"], "KEY_LEFTALT+KEY_F4", name)
 
     def write(self, data):
@@ -171,7 +171,7 @@ class PadTests(TmpCase):
         self.assertEqual(json.loads(path.read_text())["version"], PAD_VERSION)  # saved: it is done once
 
     def test_a_version_2_file_is_split_into_families_and_keeps_the_user_s_choices(self):
-        from zettai_launcher.pad_migrate import OLD_L, OLD_R
+        from kurokkuwa_launcher.pad_migrate import OLD_L, OLD_R
         path = self.write({"version": 2, "profiles": {
             "launcher": {"layer": None, "base": {"A": "KEY_ENTER", "B": "KEY_ESC", "L": OLD_L, "R": OLD_R}, "layer_map": {}},
             "default": {"layer": "X", "base": {"A": "KEY_ENTER", "L": "KEY_PAGEUP", "R": OLD_R, "START": "KEY_F9"}, "layer_map": {}},
@@ -181,7 +181,7 @@ class PadTests(TmpCase):
         store = PadStore(path, family=family)
         base = lambda n: store.profiles[n]["base"]
         self.assertEqual((base("launcher")["L"], base("launcher")["R"]), ("KEY_ENTER", "KEY_ESC"))          # the old defaults move
-        self.assertEqual((base("zettai")["L"], base("zettai")["R"]), ("KEY_PAGEUP", "KEY_ESC"))             # zettai apps take over
+        self.assertEqual((base("kurokkuwa")["L"], base("kurokkuwa")["R"]), ("KEY_PAGEUP", "KEY_ESC"))             # kurokkuwa apps take over
         self.assertEqual((base("default")["L"], base("default")["START"]), ("KEY_PAGEUP", "KEY_F9"))
         self.assertNotIn("START", store.profiles["default"]["long"])         # the user's Start stays immediate
         self.assertEqual(store.effective("app:Reader")["base"]["R"], "KEY_SPACE")
@@ -189,7 +189,7 @@ class PadTests(TmpCase):
         self.assertEqual(PadStore(path, family=family).profiles, store.profiles)                           # done once
 
     def test_a_version_4_file_with_only_the_old_defaults_becomes_the_new_defaults(self):
-        from zettai_launcher.pad_migrate import V4
+        from kurokkuwa_launcher.pad_migrate import V4
         old = {name: {"layer": None if name == "launcher" else "X", "base": dict(base),
                       "layer_map": {} if name == "launcher" else {"A": "KEY_LEFTCTRL+KEY_C"}} for name, base in V4.items()}
         old["app:Foo"] = {"layer": "X", "base": {**V4["default"], "Y": "KEY_F9"}, "layer_map": {}}
@@ -377,7 +377,7 @@ class PadPublisherTests(TmpCase):
 
 class FamilyTests(TmpCase):
     def test_windows_fall_into_families_by_their_class(self):
-        for app_id, terminal, family in (("zettai-comics", False, "zettai"), ("blackbox-view", False, "zettai"),
+        for app_id, terminal, family in (("kurokkuwa-comics", False, "kurokkuwa"), ("blackbox-view", False, "kurokkuwa"),
                                          ("lxterminal", False, "terminal"), ("", True, "terminal"), ("firefox", False, "default"),
                                          ("", False, "default")):
             self.assertEqual(family_of(app_id, terminal), family, (app_id, terminal))
@@ -406,7 +406,7 @@ class RunningTests(TmpCase):
 
     def test_an_app_does_not_inherit_the_launchers_window_class(self):
         with unittest.mock.patch.dict(os.environ, {"SDL_VIDEO_WAYLAND_WMCLASS": "launcher-ui", "SDL_VIDEO_X11_WMCLASS": "launcher-ui"}):
-            self.r.start(AppEntry("Zettai", "zettai"), 4)
+            self.r.start(AppEntry("Kurokkuwa", "kurokkuwa"), 4)
         env = self.r.entries[0].proc.kw["env"]
         self.assertNotIn("SDL_VIDEO_WAYLAND_WMCLASS", env)       # else the app's window is "launcher-ui" and cannot stay behind
         self.assertNotIn("SDL_VIDEO_X11_WMCLASS", env)

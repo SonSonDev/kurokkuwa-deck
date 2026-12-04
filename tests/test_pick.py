@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from zettai_media.pick import EXIT_CANCELLED, EXIT_CHOSEN, PickProcess, PickRequest, command, read_result, write_result
+from kurokkuwa_media.pick import EXIT_CANCELLED, EXIT_CHOSEN, PickProcess, PickRequest, command, read_result, write_result
 
 
 class FakeChild:
@@ -34,10 +34,10 @@ class RequestTests(unittest.TestCase):
             PickRequest(kind="books")
 
     def test_the_command_line(self):
-        self.assertEqual(command(PickRequest(), "/r.json", ["zettai"]), ["zettai", "--pick", "--result", "/r.json"])
-        full = command(PickRequest("image", True, True, "/start"), "/r.json", ["zettai"])
-        self.assertEqual(full, ["zettai", "--pick", "--result", "/r.json", "--kind", "image", "--multiple", "--dirs", "--start", "/start"])
-        self.assertIn("zettai_explorer", command(PickRequest(), "/r.json"))                  # by default: this interpreter, the explorer
+        self.assertEqual(command(PickRequest(), "/r.json", ["kurokkuwa"]), ["kurokkuwa", "--pick", "--result", "/r.json"])
+        full = command(PickRequest("image", True, True, "/start"), "/r.json", ["kurokkuwa"])
+        self.assertEqual(full, ["kurokkuwa", "--pick", "--result", "/r.json", "--kind", "image", "--multiple", "--dirs", "--start", "/start"])
+        self.assertIn("kurokkuwa_explorer", command(PickRequest(), "/r.json"))                  # by default: this interpreter, the explorer
 
 
 class ResultFileTests(unittest.TestCase):
@@ -73,12 +73,12 @@ class ProcessTests(unittest.TestCase):
         def popen(cmd, **k):
             self.started.append(cmd)
             return self.child
-        return PickProcess(PickRequest("comic"), self.r / "result.json", popen=popen, executable=["zettai"], **kw)
+        return PickProcess(PickRequest("comic"), self.r / "result.json", popen=popen, executable=["kurokkuwa"], **kw)
 
     def test_waiting_then_chosen_with_the_paths(self):
         p = self.start()
         self.assertEqual(p.poll(), "waiting")
-        self.assertEqual(self.started[0][:4], ["zettai", "--pick", "--result", str(self.r / "result.json")])
+        self.assertEqual(self.started[0][:4], ["kurokkuwa", "--pick", "--result", str(self.r / "result.json")])
         write_result(self.r / "result.json", ["/a.cbz"])
         self.child.code = EXIT_CHOSEN
         self.assertEqual((p.poll(), p.paths), ("chosen", ["/a.cbz"]))
@@ -103,7 +103,7 @@ class ProcessTests(unittest.TestCase):
         self.assertEqual(p.poll(), "cancelled")
 
     def test_an_owned_result_folder_is_removed_afterwards(self):
-        p = PickProcess(PickRequest(), popen=lambda cmd, **k: self.child, executable=["zettai"])
+        p = PickProcess(PickRequest(), popen=lambda cmd, **k: self.child, executable=["kurokkuwa"])
         folder = p.result.parent
         write_result(p.result, ["/a"])
         self.child.code = EXIT_CHOSEN

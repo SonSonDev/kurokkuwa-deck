@@ -1,9 +1,9 @@
 import unittest
 
-from zettai_comics.catalogue import Entry
-from zettai_comics.collectionlist import CollectionList
-from zettai_comics.state import ShelfState
-from zettai_media.collections import Collection
+from kurokkuwa_comics.catalogue import Entry
+from kurokkuwa_comics.collectionlist import CollectionList
+from kurokkuwa_comics.state import ShelfState
+from kurokkuwa_media.collections import Collection
 
 
 class ListOfCollections(unittest.TestCase):

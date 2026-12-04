@@ -1,4 +1,4 @@
-"""The smallest real Zettai app: a counter. Everything it needs comes from the toolbox's shared names (`zettai_*.shared`).
+"""The smallest real Kurokkuwa app: a counter. Everything it needs comes from the toolbox's shared names (`kurokkuwa_*.shared`).
 
 It gets for free what every app has: the window, skins and variants, interface size, the shortcut editor, the help screen,
 the actions menu, the notice line, the log file, a gamepad-ready keymap. What is left to write is what the app is about:
@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pygame
 
-from zettai_core.shared import (
+from kurokkuwa_core.shared import (
     Action,
     action as _a,
     app_config_dir,
@@ -25,9 +25,9 @@ from zettai_core.shared import (
     load_keymap,
     shared_config_dir,
 )
-from zettai_ui.shared import AppShell, detect_ppi, FooterView, HeaderView, LayerStack, MenuItem, MenuLayer, Painter, skins
+from kurokkuwa_ui.shared import AppShell, detect_ppi, FooterView, HeaderView, LayerStack, MenuItem, MenuLayer, Painter, skins
 
-APP_NAME = "zettai-hello"
+APP_NAME = "kurokkuwa-hello"
 
 # The context says which shortcuts apply; ours sits under "list", so the arrows, Enter and Escape behave as everywhere.
 CONTEXTS: dict[str, Context] = {**COMMON_CONTEXTS, "hello": Context("list", "Counter")}
@@ -41,7 +41,7 @@ ACTIONS: tuple[Action, ...] = (
 class App(AppShell):
     def __init__(self, screen: pygame.Surface, *, cfg_dir: Path | None = None, shared_dir: Path | None = None,
                  ppi: float | None = None, use_default_keys: bool = False):
-        # What the shell asks of an app (see the docstring of zettai_ui.shell):
+        # What the shell asks of an app (see the docstring of kurokkuwa_ui.shell):
         self.screen = screen
         self.cfg_dir = cfg_dir or app_config_dir(APP_NAME)
         self.shared_dir = shared_dir or shared_config_dir()

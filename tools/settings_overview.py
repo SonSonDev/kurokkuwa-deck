@@ -7,8 +7,8 @@
 """
 import sys
 
-from zettai_core import settings_defs  # noqa: F401 - registers the settings of the toolkit
-from zettai_core.settings_schema import REGISTRY
+from kurokkuwa_core import settings_defs  # noqa: F401 - registers the settings of the toolkit
+from kurokkuwa_core.settings_schema import REGISTRY
 
 
 def main(argv: list[str]) -> int:

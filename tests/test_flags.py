@@ -5,7 +5,7 @@ import unittest
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
-from zettai_ui import flags
+from kurokkuwa_ui import flags
 
 
 def at(surface, fx, fy):
@@ -120,7 +120,7 @@ class StyleTests(unittest.TestCase):
         self.assertIsNone(self.look("zz"))
 
     def test_every_skin_asks_for_a_discreet_flag_that_is_within_its_limits(self):
-        from zettai_ui.skin import skin_class, skin_keys
+        from kurokkuwa_ui.skin import skin_class, skin_keys
         for key in skin_keys():
             st = skin_class(key).flag_style
             self.assertTrue(0.25 <= st.share <= 0.5, key)                                     # small, but a readable size

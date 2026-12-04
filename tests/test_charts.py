@@ -5,11 +5,11 @@ import unittest
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
-from zettai_core.chartmath import downsample, format_elapsed, nice_range, nice_step, ticks, time_step
-from zettai_ui.metrics import make_metrics
-from zettai_ui.painter import Painter
-from zettai_ui.skin import make_skin, skin_class, skin_keys
-from zettai_ui.views import ChartSeries, ChartView, StatView
+from kurokkuwa_core.chartmath import downsample, format_elapsed, nice_range, nice_step, ticks, time_step
+from kurokkuwa_ui.metrics import make_metrics
+from kurokkuwa_ui.painter import Painter
+from kurokkuwa_ui.skin import make_skin, skin_class, skin_keys
+from kurokkuwa_ui.views import ChartSeries, ChartView, StatView
 
 SIZES = ((1280, 720, 295), (720, 1280, 295), (800, 480, 160), (320, 240, 96))
 

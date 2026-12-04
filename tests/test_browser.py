@@ -5,9 +5,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from zettai_explorer.browser import BrowserState, OpenFile
-from zettai_ui.metrics import Viewport
-from zettai_explorer.listing import SortKey
+from kurokkuwa_explorer.browser import BrowserState, OpenFile
+from kurokkuwa_ui.metrics import Viewport
+from kurokkuwa_explorer.listing import SortKey
 
 
 class BrowserTests(unittest.TestCase):
@@ -173,7 +173,7 @@ class BackgroundGoTests(unittest.TestCase):
 
     def test_slow_listing_is_finished_by_poll(self):
         import threading
-        import zettai_explorer.browser as br
+        import kurokkuwa_explorer.browser as br
         gate = threading.Event()
         real = br.list_dir
 
@@ -198,7 +198,7 @@ class BackgroundGoTests(unittest.TestCase):
         self.assertEqual([e.name for e in b.entries], ["a.txt"])
 
     def test_a_newer_move_replaces_the_pending_one(self):
-        import zettai_explorer.browser as br
+        import kurokkuwa_explorer.browser as br
         b = br.BrowserState(str(self.root))
         with mock.patch.object(br, "GO_WAIT", 5):
             self.assertTrue(b._go(str(self.root / "slow")))

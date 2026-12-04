@@ -13,9 +13,9 @@ MAX_FILE_LINES = 400
 # Files already above the limit when the ratchet was set (2026-11-30): they may not grow, new ones may not join them.
 # Re-set to the exact sizes on 2026-11-30 after the logging change (a few lines per file); they only shrink from here.
 BIG_FILES = {
-    "zettai_explorer/app.py": 598, "zettai_silentfill/app.py": 542, "zettai_ui/skin.py": 523, "zettai_launcher/app.py": 440,
-    "zettai_explorer/operations.py": 561, "zettai_explorer/browser.py": 456, "zettai_explorer/archives.py": 454,
-    "zettai_explorer/fileops.py": 430, "zettai_media/image_viewer.py": 407,
+    "kurokkuwa_explorer/app.py": 598, "kurokkuwa_silentfill/app.py": 542, "kurokkuwa_ui/skin.py": 523, "kurokkuwa_launcher/app.py": 440,
+    "kurokkuwa_explorer/operations.py": 561, "kurokkuwa_explorer/browser.py": 456, "kurokkuwa_explorer/archives.py": 454,
+    "kurokkuwa_explorer/fileops.py": 430, "kurokkuwa_media/image_viewer.py": 407,
 }
 MAX_SWALLOWED = 2         # only the two `queue.Full` flow-control handlers; the rest log what they survive
 MAX_BROAD = 0             # unjustified `except Exception` / bare `except`: narrow it, or `# noqa: BLE001 - why` (a cleanup that re-raises is fine)

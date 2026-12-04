@@ -1,6 +1,6 @@
 # Roadmap
 
-Where Zettai Deck is going, in order, and why. `SPEC.md` describes behaviour feature by feature; this file orders the work.
+Where Kurokkuwa Deck is going, in order, and why. `SPEC.md` describes behaviour feature by feature; this file orders the work.
 Status: **done**, **in progress**, **next**, **planned**. Updated at the end of each milestone (the milestone's last commit).
 
 ## 0. Ground rules for every milestone
@@ -28,7 +28,7 @@ Status: **done**, **in progress**, **next**, **planned**. Updated at the end of 
 | Dialogs | text field (selection, word moves), text input dialog, choice dialog, compact dialog frame |
 | Explorer operations | copy / cut / paste with progress and name-clash dialogs, rename, new folder/file, trash, delete for good, copy path, properties (M1) |
 
-| Silent Fill client | `zettai_silentfill`: sign-in, list with preview, search, filters, tags, copy, download, add text, delete (first version, 2026-11-28) |
+| Silent Fill client | `kurokkuwa_silentfill`: sign-in, list with preview, search, filters, tags, copy, download, add text, delete (first version, 2026-11-28) |
 
 ## 2. Milestones
 
@@ -53,7 +53,7 @@ Done early so every later screen inherits the pane structure.
 - Settings (group *Explorer*): layout, preview content (what to show), preview delay, columns of the list (name / size / date / type), pane proportions (balanced / wide list / wide preview), show the parent column.
 - Also uses the width elsewhere: Settings screen as two panes (groups | settings; planned, the screen is still one list at a time: groups under categories, then a group's settings under sections), shortcut editor with a detail pane, Help with the context's actions beside the key map.
 - Try on the device: which layout reads best at arm's length, pane proportions, preview latency on the CM4.
-- **Delivered**: pane planner (`zettai_ui/panes.py`: single / list + preview / three columns / two lists, `auto` by width with automatic fall-back when a layout does not fit), pane geometry shared by drawing and paging (`explorer_view.py`), per-pane columns (a narrow pane shows two-line rows, a wide one size, date and type), skin hooks `paint_pane_frame` and `paint_preview` (every skin gets a default), the preview worker (`preview.py`: text excerpt, picture thumbnail with EXIF orientation and dimensions, folder content, file facts; one worker, newest request wins, cache, delay), the parent column, two independent lists with *Switch pane* (Ctrl+Tab), *Copy/Move to the other pane* (Shift+F5 / Shift+F6) and *Next layout* (Ctrl+Shift+L), settings group *Explorer* (layout, pane widths, preview pictures, preview delay, largest picture previewed), 45 new tests.
+- **Delivered**: pane planner (`kurokkuwa_ui/panes.py`: single / list + preview / three columns / two lists, `auto` by width with automatic fall-back when a layout does not fit), pane geometry shared by drawing and paging (`explorer_view.py`), per-pane columns (a narrow pane shows two-line rows, a wide one size, date and type), skin hooks `paint_pane_frame` and `paint_preview` (every skin gets a default), the preview worker (`preview.py`: text excerpt, picture thumbnail with EXIF orientation and dimensions, folder content, file facts; one worker, newest request wins, cache, delay), the parent column, two independent lists with *Switch pane* (Ctrl+Tab), *Copy/Move to the other pane* (Shift+F5 / Shift+F6) and *Next layout* (Ctrl+Shift+L), settings group *Explorer* (layout, pane widths, preview pictures, preview delay, largest picture previewed), 45 new tests.
 - **Left**: the Settings and shortcut-editor screens as two panes (planned with the screens' redesign), the folder-size setting, previews of PDF, audio and video (done: `media_preview.py`).
 
 ### M3 — Moving around: path, places, search, open with *(done, with gaps)*
@@ -83,15 +83,15 @@ Done early so every later screen inherits the pane structure.
 - Try on the device: ball feel while panning and seeking, decoding speed of large photos on the CM4.
 
 ### M6 — Organisation *(done, with gaps)*
-- **Delivered**: `library.py` (SQLite in `~/.config/zettai/library.db`, numbered migrations each in one transaction, a newer file refused and left alone; favourites, tags, folders left out; the data follows renames, moves and undo, and is forgotten on a permanent delete; JSON export/import that merges and rejects bad data; "forget missing items"), `organisation.py` (Ctrl+D favourite, Alt+T tags with `name` / `-name`, Alt+F favourites, Alt+G by tag, `#tag` in the search, Alt+X leave a folder out, duplicates screen), `duplicates.py` (size, then ends, then full hash; hard links and links ignored; group by name and size as a faster option), the keep-one wizard (Enter on a group, then on the copy to keep; `O` oldest, `N` newest; the others go to the trash and Ctrl+Z brings them back). Settings group *Organisation*: where tags show, how duplicates are judged.
-- **Gaps**: tags show after the size and date of two-line rows and in the preview, not as chips in the wide columns; no "sort rules" (nothing in the explorer needed them yet); no tag rename/delete screen (the library supports it); export/import use a fixed file (`~/.config/zettai/library-export.json`); the excluded-folders list has no add-by-path (use Alt+X in the folder).
+- **Delivered**: `library.py` (SQLite in `~/.config/kurokkuwa/library.db`, numbered migrations each in one transaction, a newer file refused and left alone; favourites, tags, folders left out; the data follows renames, moves and undo, and is forgotten on a permanent delete; JSON export/import that merges and rejects bad data; "forget missing items"), `organisation.py` (Ctrl+D favourite, Alt+T tags with `name` / `-name`, Alt+F favourites, Alt+G by tag, `#tag` in the search, Alt+X leave a folder out, duplicates screen), `duplicates.py` (size, then ends, then full hash; hard links and links ignored; group by name and size as a faster option), the keep-one wizard (Enter on a group, then on the copy to keep; `O` oldest, `N` newest; the others go to the trash and Ctrl+Z brings them back). Settings group *Organisation*: where tags show, how duplicates are judged.
+- **Gaps**: tags show after the size and date of two-line rows and in the preview, not as chips in the wide columns; no "sort rules" (nothing in the explorer needed them yet); no tag rename/delete screen (the library supports it); export/import use a fixed file (`~/.config/kurokkuwa/library-export.json`); the excluded-folders list has no add-by-path (use Alt+X in the folder).
 - (Original plan below.)
 - **Favourites, tags, sort rules, excluded folders, duplicate finder, export/import of the data (JSON).** Storage: SQLite (standard library), one file in the config folder, with migrations and migration tests (the Android app uses Room).
 - Tag chips in the preview and list, `#tag` search, a favourites place, a duplicates screen (group by size then checksum, keep-one wizard, everything through the trash).
 - Settings: where tags show, duplicate comparison (size+name / checksum), excluded folders list.
 
 ### M7 — Gallery *(done, with gaps)*
-- **Delivered**: picture wall (Ctrl+G: every picture below the folder, found by the scanner while you look; `gallery.py` model, `gallery_layer.py`), sections by day, month, folder or none (G cycles), thumbnails sized small / medium / large (+ / -) cropped to a square or whole, a rail of section names on wide screens, selection, favourites and tags, copy/move to a folder with completion, Enter opens the viewer over the wall's order and the cursor follows you back. **Thumbnail cache** (`thumbs.py`, `~/.cache/zettai/thumbs`): small JPEGs keyed by path, modification time, size and bucket, size-limited with the oldest removed first, filled by two worker threads, the visible rows first, then a few rows each way; JPEGs are decoded at reduced size. Settings group *Gallery* (size, grouping, shape, clear the cache, cache limit).
+- **Delivered**: picture wall (Ctrl+G: every picture below the folder, found by the scanner while you look; `gallery.py` model, `gallery_layer.py`), sections by day, month, folder or none (G cycles), thumbnails sized small / medium / large (+ / -) cropped to a square or whole, a rail of section names on wide screens, selection, favourites and tags, copy/move to a folder with completion, Enter opens the viewer over the wall's order and the cursor follows you back. **Thumbnail cache** (`thumbs.py`, `~/.cache/kurokkuwa/thumbs`): small JPEGs keyed by path, modification time, size and bucket, size-limited with the oldest removed first, filled by two worker threads, the visible rows first, then a few rows each way; JPEGs are decoded at reduced size. Settings group *Gallery* (size, grouping, shape, clear the cache, cache limit).
 - **Gaps**: dates come from the file's modification time (not EXIF); no collections (named groups of folders); no thumbnails for PDF or video; the wall is one scan of the folder below, not a standing index, so a big card is rescanned each time; no free-text search inside the wall. Scrolling smoothness with thousands of pictures on the CM4 is untested.
 - (Original plan below.)
 - Timeline by date, folders view, collections (named groups of folders), several layouts, a date rail on the side on wide screens, **thumbnail cache on disk** (`~/.cache`, size-limited, generated by worker threads with priority to what is on screen; Pillow with draft mode for JPEG to stay fast on the CM4).
@@ -129,7 +129,7 @@ Images (Pillow): crop, rotate, resize, light and colour, filters, hide a zone, r
 6. **M8, M9** are independent and can move earlier if a need arises.
 
 ## 4b. Proposed, not scheduled: the media apps
-See `MEDIA-APPS.md` (milestones A to G: extract `zettai_media`, index and pick protocol, then Comics, Gallery, Player, Videos). **Comics is done** as a library app (`COMICS-LIBRARY.md`, L0 to L6, 2026-11-30 to 12-01: shelf, tags with two levels and colours, collections with a manual order, page removal, a gate for a future vault); Gallery, Player and Videos stay proposals until their review.
+See `MEDIA-APPS.md` (milestones A to G: extract `kurokkuwa_media`, index and pick protocol, then Comics, Gallery, Player, Videos). **Comics is done** as a library app (`COMICS-LIBRARY.md`, L0 to L6, 2026-11-30 to 12-01: shelf, tags with two levels and colours, collections with a manual order, page removal, a gate for a future vault); Gallery, Player and Videos stay proposals until their review.
 
 ## 5. Not planned
 Cloud sync, network protocols (FTP/SMB), OCR, PDF forms and search, Android-specific storage access, a private vault (set aside in the Android project too; **asked for again for later**, with the seams already built into Comics: see `COMICS-LIBRARY.md`, sections 7 and 8).
@@ -137,6 +137,6 @@ Cloud sync, network protocols (FTP/SMB), OCR, PDF forms and search, Android-spec
 ## 6. Open questions (answer when you have tried it)
 - Which default layout feels best (columns, list + preview, two lists)? It is a setting; the default can change.
 - Trackball: the five sensitivity levels and the speed boost were chosen blind (Settings → Trackball → Test).
-- ~~Should media playback be its own app (`zettai_player`) rather than a viewer inside the explorer?~~ Decided 2026-11-29 for a viewer inside the explorer, then **reversed the same day**: four dedicated apps (Comics, Gallery, Player, Videos), see the proposal below.
-- **Proposal to review**: `MEDIA-APPS.md` (shared `zettai_media` package, a light media index, explorer pick mode, milestones A to G). Nothing is started; the points to decide are in its section 8.
+- ~~Should media playback be its own app (`kurokkuwa_player`) rather than a viewer inside the explorer?~~ Decided 2026-11-29 for a viewer inside the explorer, then **reversed the same day**: four dedicated apps (Comics, Gallery, Player, Videos), see the proposal below.
+- **Proposal to review**: `MEDIA-APPS.md` (shared `kurokkuwa_media` package, a light media index, explorer pick mode, milestones A to G). Nothing is started; the points to decide are in its section 8.
 - Language: French by default on this device once translated, or English with a selector?

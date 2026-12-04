@@ -21,7 +21,7 @@ The explorer keeps its own quick viewers for previewing: the apps are for living
 The media code is already modular but lives inside the explorer's package, so another app cannot use it without breaking the
 rule "apps never import other apps":
 
-| Needed by | Module(s) today (`zettai_explorer/`) | Nature |
+| Needed by | Module(s) today (`kurokkuwa_explorer/`) | Nature |
 |---|---|---|
 | all | `viewing.py` (page sources, loader, view state), `thumbs.py` (thumbnail cache + worker), `filekinds.py` | pure / worker |
 | Comics | `comics.py` (CbzSource, SpreadSource, ReadingProgress), `comic_strip.py`, `comic_viewer.py` | pure + layer |
@@ -29,16 +29,16 @@ rule "apps never import other apps":
 | Player, Videos | `player_engine.py`, `player_audio.py`, `player_layer.py`, `media_preview.py` (ffprobe) | engine + layer |
 | later | `library.py` (favourites, tags in SQLite) | pure |
 
-Reading progress is a JSON file (`~/.config/zettai/reading-progress.json`). The explorer's "Open with" already lists
+Reading progress is a JSON file (`~/.config/kurokkuwa/reading-progress.json`). The explorer's "Open with" already lists
 applications through `gio mime` and the `.desktop` files, so a new app that declares its `MimeType` appears there by itself.
 
 ## 3. Architecture
-### 3.1 A new shared package: `zettai_media`
-Dependencies stay downward: `zettai_core ← zettai_ui ← zettai_media ← apps`. `tests/test_architecture.py` gets a fifth row
-(`zettai_media` may import core, ui, pygame, PIL; apps may import media). Pure modules stay free of Pygame, as today.
+### 3.1 A new shared package: `kurokkuwa_media`
+Dependencies stay downward: `kurokkuwa_core ← kurokkuwa_ui ← kurokkuwa_media ← apps`. `tests/test_architecture.py` gets a fifth row
+(`kurokkuwa_media` may import core, ui, pygame, PIL; apps may import media). Pure modules stay free of Pygame, as today.
 
 ```
-zettai_media/
+kurokkuwa_media/
   sources.py viewing.py thumbs.py filekinds.py      page sources, loaders, thumbnail cache         (moved, pure)
   comics.py comic_strip.py                           CBZ/CBR/CB7 reading, strips, spreads            (moved, pure)
   probe.py player_engine.py player_audio.py          ffprobe, decoders, audio                        (moved, pure/worker)
@@ -47,11 +47,11 @@ zettai_media/
   index.py scanner.py roots.py progress.py           NEW: shared index, background scan, folders, resume positions
   pick.py                                            NEW: the pick-mode protocol (section 5)
 ```
-The explorer imports from `zettai_media` and keeps what is about files: browser, listing, file operations, trash, jobs,
+The explorer imports from `kurokkuwa_media` and keeps what is about files: browser, listing, file operations, trash, jobs,
 organisation, preview, editors. The move is done with `git mv`, one module family per commit, tests green after each.
 
 ### 3.2 One package per app
-`zettai_comics`, `zettai_gallery`, `zettai_player`, `zettai_videos`: each has `actions.py` (its own keys on top of the
+`kurokkuwa_comics`, `kurokkuwa_gallery`, `kurokkuwa_player`, `kurokkuwa_videos`: each has `actions.py` (its own keys on top of the
 common ones), `state.py` + `rows.py`/`shelf.py` (pure view models), `screen.py` (geometry; drawing only through the skin),
 `app.py` (window, loop, routing chord → action → layer or screen). Same shape as Silent Fill and the launcher.
 
@@ -63,7 +63,7 @@ focus visibility and overflow at the four sizes.
 ## 4. The library: chosen folders, light index
 - **Folders** ("roots") per medium, defaults `~/Comics`, `~/Pictures`, `~/Music`, `~/Videos`, editable in each app and in
   settings. Added from the explorer in pick mode (section 5) or by typing a path.
-- **One shared SQLite file**, `~/.local/share/zettai/media.db` (WAL mode, so several apps can read while one scans):
+- **One shared SQLite file**, `~/.local/share/kurokkuwa/media.db` (WAL mode, so several apps can read while one scans):
   `roots(kind, path)`, `items(path, kind, root, size, mtime, title, series, number, duration, width, height, meta JSON,
   added)`, `progress(path, position, total, finished, updated)`. Progress replaces `reading-progress.json` (migrated once,
   the old file kept until the owner deletes it).
@@ -78,9 +78,9 @@ focus visibility and overflow at the four sizes.
 
 ## 5. Explorer ⇄ apps (two processes)
 ```
-App ──spawn──▶ zettai-explorer --pick [--kind K] [--multiple] [--dirs] [--start PATH] --result FILE
+App ──spawn──▶ kurokkuwa-explorer --pick [--kind K] [--multiple] [--dirs] [--start PATH] --result FILE
 App ◀─ FILE ── {"paths": ["…"]}  written atomically; exit 0 = chosen, exit 1 = cancelled
-App ──spawn──▶ zettai-explorer --select PATH          "show this file in the explorer"
+App ──spawn──▶ kurokkuwa-explorer --select PATH          "show this file in the explorer"
 Explorer ──"Open with"──▶ comics PATH | gallery PATH | player PATH | videos PATH   (a file or a folder)
 ```
 - **Pick mode**: the explorer starts with a restricted action set (navigate, select, confirm, cancel), only the wanted kinds
@@ -113,7 +113,7 @@ choice, which the current engine may not offer).
 ## 7. Milestones (no durations promised)
 | | Content | Visible result | Size |
 |---|---|---|---|
-| A | Extract `zettai_media`, update the architecture test, imports in the explorer | **none** (tests green, screenshots identical) | M |
+| A | Extract `kurokkuwa_media`, update the architecture test, imports in the explorer | **none** (tests green, screenshots identical) | M |
 | B | Index + scanner + roots + progress (with migration), pick protocol (`--pick`, `--select`), "Open with" | explorer can pick; no new app yet | M |
 | C | **Comics** app, `comics` command and launcher entry (replaces the `cbz` entry; `cbz` stays an alias) | shelf + reader | M |
 | D | **Gallery** app | wall + albums + slideshow | S |
@@ -155,7 +155,7 @@ Real layout (official photo): D-pad left; **L / R** (the trackball's two buttons
 media app (**updated 2026-11-29, one-hand use: L = A and R = B**, see below): **L = confirm / open (Enter), R = cancel / close (Escape)**; in the viewers L also turns the page forward and the ball goes back; **Start = play / pause** (or the main action of the
 screen); **Select = shortcut help**; D-pad = move or seek; A = open / confirm; B = back; X = home; Y = actions menu.
 
-| App | Idea from Android | Zettai today | Proposal on the buttons |
+| App | Idea from Android | Kurokkuwa today | Proposal on the buttons |
 |---|---|---|---|
 | Videos, Player | **Resume**: a video of 2 min+ left between 10 s and 95 % restarts 3 s before the place, no question | resume exists for comics only | same rule from the shared `progress` table; nothing to press |
 | Videos | **Speed** 0.5x…2x, kept from video to video | none | Y menu "Speed"; or hold R = 2x while held |
@@ -178,17 +178,17 @@ Not taken from Android: gestures (double tap, pinch, brightness/volume drags), n
 Status is updated in the commit that finishes each step.
 | Step | Content | Status |
 |---|---|---|
-| 0 | Launcher entry **Gallery** (stopgap): `zettai-explorer --gallery`, `gallery` command, `.desktop` | done |
-| A1 | Package `zettai_media` + architecture rule (core ← ui ← media ← apps) | done |
+| 0 | Launcher entry **Gallery** (stopgap): `kurokkuwa-explorer --gallery`, `gallery` command, `.desktop` | done |
+| A1 | Package `kurokkuwa_media` + architecture rule (core ← ui ← media ← apps) | done |
 | A2 | Move the pure helpers: `viewing`, `thumbs`, `filekinds`, `sources` | done |
-| A3 | Move the pure comics modules: `comics`, `comic_strip` (and `natural_key` to `zettai_core.sorting`) | done |
+| A3 | Move the pure comics modules: `comics`, `comic_strip` (and `natural_key` to `kurokkuwa_core.sorting`) | done |
 | A4 | Move the layers: `image_viewer`, `comic_viewer`, `gallery`, `gallery_layer` (`comic_viewer` needs `image_viewer`) | done |
 | A5 | Move player: `media_preview`, `player_engine`, `player_audio`, `player_layer`, `playback_progress` | done |
-| B1a | Shared index module `zettai_media.index` (SQLite WAL, migrations, roots, items, progress, two apps at once) | done |
+| B1a | Shared index module `kurokkuwa_media.index` (SQLite WAL, migrations, roots, items, progress, two apps at once) | done |
 | B1b | Reading and playing progress stored in the index (`ProgressStore`, API unchanged), one-time import of the JSON files (left untouched), `App.data_dir` | done |
-| B2a | Scanner: background incremental walk, names and folders give title/series/number/album (`zettai_media.scanner`) | done |
-| B2b | Enrichment: comic page counts (zip directory), duration and tags of sounds and videos (ffprobe), trickled in the background (`zettai_media.enrich`) | done |
-| B3a | Pick protocol module `zettai_media.pick`: request, command line, result file, child state | done |
+| B2a | Scanner: background incremental walk, names and folders give title/series/number/album (`kurokkuwa_media.scanner`) | done |
+| B2b | Enrichment: comic page counts (zip directory), duration and tags of sounds and videos (ffprobe), trickled in the background (`kurokkuwa_media.enrich`) | done |
+| B3a | Pick protocol module `kurokkuwa_media.pick`: request, command line, result file, child state | done |
 | B3b | Explorer side: `--pick` (restricted actions, banner, dimmed files, Enter/Start/Esc) and `--select PATH` | done |
 | C1 | Comics app: window, shelf of covers from the index, scanner and enrichment running | done (the library proposal `COMICS-LIBRARY.md` refines the next steps: L2 onwards) |
 | D | **Gallery** app (wall, albums, slideshow), replaces the stopgap | |

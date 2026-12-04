@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from zettai_explorer import reading as r
+from kurokkuwa_explorer import reading as r
 
 
 class LoadTests(unittest.TestCase):

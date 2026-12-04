@@ -5,8 +5,8 @@ from pathlib import Path
 
 from PIL import Image
 
-from zettai_explorer import imageedit as ie
-from zettai_explorer.imageedit import EditSession, Op
+from kurokkuwa_explorer import imageedit as ie
+from kurokkuwa_explorer.imageedit import EditSession, Op
 
 
 def quad(w=80, h=40):

@@ -4,8 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from zettai_media.folders import DEFAULT, FolderRow, LibraryFolders
-from zettai_media.index import MediaIndex
+from kurokkuwa_media.folders import DEFAULT, FolderRow, LibraryFolders
+from kurokkuwa_media.index import MediaIndex
 
 
 class Tmp(unittest.TestCase):

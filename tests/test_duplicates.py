@@ -4,7 +4,7 @@ import threading
 import unittest
 from pathlib import Path
 
-from zettai_explorer import duplicates as dup
+from kurokkuwa_explorer import duplicates as dup
 
 
 class DupCase(unittest.TestCase):

@@ -5,7 +5,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from zettai_silentfill.client import ApiError, Cancelled, SilentFillClient, normalise_origin, safe_filename, unique_path
+from kurokkuwa_silentfill.client import ApiError, Cancelled, SilentFillClient, normalise_origin, safe_filename, unique_path
 
 ITEM = {"id": "a1", "kind": "text", "title": "hello", "body": "hello world", "mime": None, "size": None, "number": 1,
         "preview": None, "thumbnail": False, "tags": ["work"], "card": None, "pinned": True,
@@ -210,7 +210,7 @@ class UploadTests(unittest.TestCase):
 
     def test_cancel_stops_and_deletes_what_the_server_has(self):
         import threading
-        from zettai_silentfill.client import Cancelled
+        from kurokkuwa_silentfill.client import Cancelled
         stop = threading.Event()
         stop.set()
         with self.assertRaises(Cancelled):

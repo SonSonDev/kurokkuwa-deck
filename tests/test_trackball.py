@@ -1,9 +1,9 @@
 import unittest
 
-from zettai_core.keymap import Keymap, format_chord, normalize_chord
-from zettai_core.settings_store import SettingsStore
-from zettai_core.trackball import COUNTS_PER_STEP, BallStep, TrackballConfig, TrackballEngine
-from zettai_explorer.actions import ACTIONS, CONTEXTS
+from kurokkuwa_core.keymap import Keymap, format_chord, normalize_chord
+from kurokkuwa_core.settings_store import SettingsStore
+from kurokkuwa_core.trackball import COUNTS_PER_STEP, BallStep, TrackballConfig, TrackballEngine
+from kurokkuwa_explorer.actions import ACTIONS, CONTEXTS
 
 CFG = TrackballConfig(dead_zone=0, typing_guard_ms=0, acceleration="off", axis_lock=False, counts_per_step=40)
 

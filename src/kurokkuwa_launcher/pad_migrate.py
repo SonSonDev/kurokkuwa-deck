@@ -1,0 +1,65 @@
+"""Upgrades gamepad profile files saved by earlier versions. Pure: data in, profiles of the current format out.
+
+Before version 2 there was no binding for L, R, Select and Start: each saved profile gets the old default of the buttons it
+never had. Before version 3, L and R sent previous / next (Alt+arrows): those old defaults become Enter and Escape. Before
+version 4 one profile ("default") ruled every app: kurokkuwa apps take it over, and the others lose the old defaults of L, R,
+Select and Start, which acted on top of their own clicks and keys. Version 5 brought new defaults (X and Y free, long
+presses, no layer button) and apps keep only their changes. What the user set himself stays in every case.
+"""
+from __future__ import annotations
+
+import copy
+from collections.abc import Callable
+
+_HOME = "KEY_LEFTCTRL+KEY_LEFTALT+KEY_H"
+_PAD = {"A": "KEY_ENTER", "B": "KEY_ESC", "X": _HOME, "Y": "KEY_TAB"}
+_OLD = {"L": "KEY_ENTER", "R": "KEY_ESC", "SELECT": "KEY_F1", "START": "KEY_PAUSE"}
+V4 = {"launcher": {**_PAD, **_OLD}, "kurokkuwa": {**_PAD, **_OLD}, "terminal": _PAD, "default": _PAD}   # version 4's base keys
+OLD_L, OLD_R = "KEY_LEFTALT+KEY_LEFT", "KEY_LEFTALT+KEY_RIGHT"
+NEW_IN_V2 = ("L", "R", "SELECT", "START")
+
+
+def _to_v4(bases: dict[str, dict], version: int, family: Callable[[str], str]) -> dict[str, dict]:
+    if version < 2:
+        for base in bases.values():
+            for button in NEW_IN_V2:
+                base.setdefault(button, _OLD[button])
+    if version < 3:
+        for base in bases.values():
+            for button, previous in (("L", OLD_L), ("R", OLD_R)):
+                if base.get(button) == previous:
+                    base[button] = _OLD[button]
+    if version < 4:
+        saved = set(bases)
+        if "default" in saved:
+            bases["kurokkuwa"] = dict(bases["default"])
+        for name in saved:
+            if name == "default" or (name.startswith("app:") and family(name[4:]) != "kurokkuwa"):
+                bases[name] = {b: v for b, v in bases[name].items() if _OLD.get(b) != v}
+    return bases
+
+
+def upgrade(data: dict, version: int, defaults: dict, family: Callable[[str], str]) -> dict[str, dict]:
+    """The profiles (current format) that a file of `version` holding `data` turns into: only the saved ones."""
+    bases = {}
+    for name, prof in data.items():
+        if isinstance(prof, dict) and isinstance(prof.get("base", {}), dict):
+            bases[name] = {b: v for b, v in prof.get("base", {}).items() if isinstance(v, str) and v.startswith("KEY_")}
+    out = {}
+    for name, base in _to_v4(bases, version, family).items():
+        if name.startswith("app:"):
+            before = V4[family(name[4:])]
+            changes = {b: base.get(b, "") for b in {*base, *before} if base.get(b) != before.get(b)}
+            if changes:
+                out[name] = {"base": changes, "long": {}}
+        elif name in defaults:
+            prof = copy.deepcopy(defaults[name])
+            for button in {*base, *V4[name]}:
+                if base.get(button) != V4[name].get(button):          # the user's own choice
+                    prof["long"].pop(button, None)
+                    if button in base:
+                        prof["base"][button] = base[button]
+                    else:
+                        prof["base"].pop(button, None)
+            out[name] = prof
+    return out

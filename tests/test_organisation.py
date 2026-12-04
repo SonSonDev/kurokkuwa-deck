@@ -7,7 +7,7 @@ from pathlib import Path
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_layouts import LayoutCase
-from zettai_explorer import duplicates
+from kurokkuwa_explorer import duplicates
 
 
 class OrgCase(LayoutCase):

@@ -16,9 +16,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 import pygame
 from PIL import Image, ImageDraw
 
-from zettai_comics.app import App
-from zettai_media.progress import close_stores
-from zettai_ui.skin import skin_class, skin_keys
+from kurokkuwa_comics.app import App
+from kurokkuwa_media.progress import close_stores
+from kurokkuwa_ui.skin import skin_class, skin_keys
 
 SIZES = {"uconsole": (1280, 720, 295), "portrait": (720, 1280, 295), "small": (800, 480, 160), "hdmi": (1920, 1080, 96)}
 TITLES = ["Blue Period 01", "Blue Period 02", "Blue Period 03", "Dungeon Meshi 05", "Vinland Saga 06", "Vinland Saga 07", "Monster 09",

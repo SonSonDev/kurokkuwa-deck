@@ -13,9 +13,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tests"))
 import pygame
 
 from test_launcher_logic import FakeProc, FakeWindows
-from zettai_launcher.app import LauncherApp
-from zettai_launcher.paths import Paths
-from zettai_ui.skin import skin_class, skin_keys
+from kurokkuwa_launcher.app import LauncherApp
+from kurokkuwa_launcher.paths import Paths
+from kurokkuwa_ui.skin import skin_class, skin_keys
 
 SIZES = {"uconsole": (1280, 720, 295), "portrait": (720, 1280, 295), "small": (800, 480, 160), "hdmi": (1920, 1080, 96)}
 NAMES = ["Files", "Notes", "Obsidian", "Browser", "Terminal", "Genji", "Music", "Images", "Settings", "Calculator",
@@ -40,7 +40,7 @@ def main(outdir: str, only: list[str]) -> None:
                     screen = pygame.display.set_mode((w, h))
                     case = root / f"{key}-{variant}-{label}"
                     paths = Paths(conf=root / "launcher.conf", state=case / "state.json", pad=case / "pad.json",
-                                  pad_state=case / "zettai-pad", vt=1, legacy_pid=case / "legacy-pid", pad_map=case / "map", pad_mode=case / "mode", registry=case / "reg", mainpid=case / "pid",
+                                  pad_state=case / "kurokkuwa-pad", vt=1, legacy_pid=case / "legacy-pid", pad_map=case / "map", pad_mode=case / "mode", registry=case / "reg", mainpid=case / "pid",
                                   keymap=case / "keymap.json", shared=case / "shared", app_dirs=(str(root / "apps"),))
                     case.mkdir()
                     win = FakeWindows()

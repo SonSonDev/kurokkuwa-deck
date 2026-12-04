@@ -1,5 +1,5 @@
 [project]
-name = "zettai-deck"
+name = "kurokkuwa-deck"
 version = "0.1.0"
 description = "File manager and gallery for the ClockworkPi uConsole (Pygame, keyboard and gamepad first)"
 requires-python = ">=3.11"
@@ -10,4 +10,4 @@ dependencies = []
 where = ["src"]
 
 [tool.setuptools.package-data]
-zettai_ui = ["fonts/*.ttf", "fonts/licenses/*.txt"]
+kurokkuwa_ui = ["fonts/*.ttf", "fonts/licenses/*.txt"]

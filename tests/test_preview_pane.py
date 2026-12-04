@@ -5,10 +5,10 @@ import unittest
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
-from zettai_ui.metrics import make_metrics
-from zettai_ui.painter import Painter
-from zettai_ui.skin import make_skin, skin_class, skin_keys
-from zettai_ui.views import PreviewView
+from kurokkuwa_ui.metrics import make_metrics
+from kurokkuwa_ui.painter import Painter
+from kurokkuwa_ui.skin import make_skin, skin_class, skin_keys
+from kurokkuwa_ui.views import PreviewView
 
 SIZES = ((1280, 720, 295), (800, 480, 160), (720, 1280, 295))
 TITLE = "A very long gallery title with many words in it so that one line of the preview pane can never hold all of it [English]"
@@ -196,13 +196,13 @@ class TailTests(PreviewCase):
 
 class PictureCacheTests(PreviewCase):
     def test_a_scaled_copy_keeps_its_picture_alive_so_its_id_cannot_be_reused(self):
-        from zettai_ui import icons
+        from kurokkuwa_ui import icons
         img = picture()
         icons.fitted(img, 50, 50)
         self.assertTrue(any(entry[0] is img for entry in icons._scaled.values()))
 
     def test_fitted_takes_the_whole_rectangle_as_far_as_the_aspect_allows(self):
-        from zettai_ui.icons import fitted, scaled
+        from kurokkuwa_ui.icons import fitted, scaled
         tall = fitted(picture(200, 300), 400, 600)
         self.assertEqual(tall.get_size(), (400, 600))
         self.assertEqual(fitted(picture(200, 300), 400, 300).get_size(), (200, 300))     # the height is the limit

@@ -8,7 +8,7 @@ from pathlib import Path
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_layouts import LayoutCase
-from zettai_explorer.navigation import check_path, complete_path, resolve_path
+from kurokkuwa_explorer.navigation import check_path, complete_path, resolve_path
 
 
 class PathHelperTests(unittest.TestCase):

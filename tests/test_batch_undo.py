@@ -3,9 +3,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from zettai_explorer import batch_rename as br
-from zettai_explorer.trash import Trash
-from zettai_explorer.undo import Step, UndoJournal
+from kurokkuwa_explorer import batch_rename as br
+from kurokkuwa_explorer.trash import Trash
+from kurokkuwa_explorer.undo import Step, UndoJournal
 
 
 class Tmp(unittest.TestCase):

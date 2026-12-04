@@ -5,7 +5,7 @@ import threading
 import unittest
 from pathlib import Path
 
-from zettai_media.index import KINDS, MIGRATIONS, IndexTooNew, Item, MediaIndex
+from kurokkuwa_media.index import KINDS, MIGRATIONS, IndexTooNew, Item, MediaIndex
 
 
 class Clock:

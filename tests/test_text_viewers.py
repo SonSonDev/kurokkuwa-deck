@@ -10,11 +10,11 @@ import pygame
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_layouts import LayoutCase
-from zettai_core.textbuffer import TextBuffer
-from zettai_explorer import reading
-from zettai_explorer.text_editor import TextEditorLayer, can_edit
-from zettai_explorer.text_viewer import TextViewerLayer
-from zettai_ui.skin import skin_class, skin_keys
+from kurokkuwa_core.textbuffer import TextBuffer
+from kurokkuwa_explorer import reading
+from kurokkuwa_explorer.text_editor import TextEditorLayer, can_edit
+from kurokkuwa_explorer.text_viewer import TextViewerLayer
+from kurokkuwa_ui.skin import skin_class, skin_keys
 
 
 class BufferTests(unittest.TestCase):

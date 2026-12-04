@@ -11,8 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from PIL import Image
 
 from test_layouts import LayoutCase
-from zettai_media.image_viewer import ImageViewerLayer
-from zettai_explorer.text_viewer import TextViewerLayer
+from kurokkuwa_media.image_viewer import ImageViewerLayer
+from kurokkuwa_explorer.text_viewer import TextViewerLayer
 
 
 class ArchiveCase(LayoutCase):
@@ -212,14 +212,14 @@ class ExtractTests(ArchiveCase):
         with zipfile.ZipFile(self.home / "big.zip", "w") as z:
             z.writestr("zeros", b"0" * 5000)
         self.app.settings_store.set("explorer.archive_limit", 2)
-        self.app.arch.limits = lambda: __import__("zettai_explorer.archives", fromlist=["Limits"]).Limits(max_total=1000)
+        self.app.arch.limits = lambda: __import__("kurokkuwa_explorer.archives", fromlist=["Limits"]).Limits(max_total=1000)
         self.app.browser.reload()
         self.app.browser.focus_name("big.zip")
         self.press("ctrl+e")
         self.wait_job()
         self.assertIn("more than the limit", self.app._toast)
         self.assertFalse((self.home / "big").exists())
-        self.assertEqual([n for n in os.listdir(self.home) if "zettai-part" in n], [])
+        self.assertEqual([n for n in os.listdir(self.home) if "kurokkuwa-part" in n], [])
 
     def test_several_archives_at_once_and_tar(self):
         with tarfile.open(self.home / "t.tar.gz", "w:gz") as t:

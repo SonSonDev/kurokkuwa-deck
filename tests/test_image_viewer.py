@@ -9,10 +9,10 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_layouts import LayoutCase
-from zettai_media.image_viewer import ImageViewerLayer
-from zettai_ui.painter import Painter
-from zettai_ui.skin import make_skin, skin_class, skin_keys
-from zettai_ui.metrics import make_metrics
+from kurokkuwa_media.image_viewer import ImageViewerLayer
+from kurokkuwa_ui.painter import Painter
+from kurokkuwa_ui.skin import make_skin, skin_class, skin_keys
+from kurokkuwa_ui.metrics import make_metrics
 
 
 class ViewerCase(LayoutCase):

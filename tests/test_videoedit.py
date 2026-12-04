@@ -5,8 +5,8 @@ import threading
 import unittest
 from pathlib import Path
 
-from zettai_explorer import videoedit as ve
-from zettai_explorer.videoedit import VideoError, VideoInfo, VideoPlan
+from kurokkuwa_explorer import videoedit as ve
+from kurokkuwa_explorer.videoedit import VideoError, VideoInfo, VideoPlan
 
 INFO = VideoInfo(duration=10.0, width=1280, height=720, has_audio=True, fps=25)
 NOAUDIO = VideoInfo(10.0, 1280, 720, False, 25)
@@ -113,7 +113,7 @@ class RealFfmpegTests(unittest.TestCase):
         return Path(self.dir.name) / name
 
     def leftovers(self):
-        return [n for n in os.listdir(self.dir.name) if "zettai-part" in n]
+        return [n for n in os.listdir(self.dir.name) if "kurokkuwa-part" in n]
 
     def test_probe_of_a_real_file(self):
         self.assertAlmostEqual(self.info.duration, 4.0, delta=0.3)

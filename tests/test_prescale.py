@@ -3,7 +3,7 @@ import unittest
 
 from PIL import Image
 
-from zettai_media.prescale import Prescaler
+from kurokkuwa_media.prescale import Prescaler
 
 
 def rgb(size, colour=(200, 50, 50)):

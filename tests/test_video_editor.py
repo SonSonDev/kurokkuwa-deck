@@ -11,9 +11,9 @@ import pygame
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_layouts import LayoutCase
-from zettai_explorer import videoedit as ve
-from zettai_explorer.video_editor import ROWS, VideoEditorLayer
-from zettai_ui.skin import skin_class, skin_keys
+from kurokkuwa_explorer import videoedit as ve
+from kurokkuwa_explorer.video_editor import ROWS, VideoEditorLayer
+from kurokkuwa_ui.skin import skin_class, skin_keys
 
 
 

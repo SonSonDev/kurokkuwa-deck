@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 from test_comics import png
-from zettai_media import comic_edit as e
+from kurokkuwa_media import comic_edit as e
 
 NAMES = tuple(f"p{i:02d}.png" for i in range(1, 11))
 INFO = b"<ComicInfo><Series>X</Series><PageCount>10</PageCount></ComicInfo>"

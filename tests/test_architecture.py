@@ -6,13 +6,13 @@ from pathlib import Path
 SRC = Path(__file__).resolve().parent.parent / "src"
 # package -> top-level modules it may import (besides the standard library)
 ALLOWED = {
-    "zettai_core": {"zettai_core"},
-    "zettai_ui": {"zettai_core", "zettai_ui", "pygame", "evdev", "PIL"},
-    "zettai_media": {"zettai_core", "zettai_ui", "zettai_media", "pygame", "PIL"},
-    "zettai_explorer": {"zettai_core", "zettai_ui", "zettai_media", "zettai_explorer", "pygame", "PIL"},
-    "zettai_launcher": {"zettai_core", "zettai_ui", "zettai_launcher", "pygame"},
-    "zettai_comics": {"zettai_core", "zettai_ui", "zettai_media", "zettai_comics", "pygame", "PIL"},
-    "zettai_silentfill": {"zettai_core", "zettai_ui", "zettai_silentfill", "pygame"},
+    "kurokkuwa_core": {"kurokkuwa_core"},
+    "kurokkuwa_ui": {"kurokkuwa_core", "kurokkuwa_ui", "pygame", "evdev", "PIL"},
+    "kurokkuwa_media": {"kurokkuwa_core", "kurokkuwa_ui", "kurokkuwa_media", "pygame", "PIL"},
+    "kurokkuwa_explorer": {"kurokkuwa_core", "kurokkuwa_ui", "kurokkuwa_media", "kurokkuwa_explorer", "pygame", "PIL"},
+    "kurokkuwa_launcher": {"kurokkuwa_core", "kurokkuwa_ui", "kurokkuwa_launcher", "pygame"},
+    "kurokkuwa_comics": {"kurokkuwa_core", "kurokkuwa_ui", "kurokkuwa_media", "kurokkuwa_comics", "pygame", "PIL"},
+    "kurokkuwa_silentfill": {"kurokkuwa_core", "kurokkuwa_ui", "kurokkuwa_silentfill", "pygame"},
 }
 # modules of the app that must stay free of Pygame (pure logic: unit-tested without a display)
 PURE_APP_MODULES = {"browser.py", "listing.py", "picking.py", "settings.py", "actions.py", "fileops.py", "trash.py", "jobs.py", "preview.py"}
@@ -20,7 +20,7 @@ PURE_LAUNCHER_MODULES = {"desktop.py", "state.py", "home.py", "pad.py", "pad_edi
                          "actions.py", "paths.py"}
 PURE_SILENTFILL_MODULES = {"client.py", "connection.py", "state.py", "rows.py", "system.py", "actions.py", "localfiles.py", "transfer.py"}
 PURE_MEDIA_MODULES = {"filekinds.py", "viewing.py", "thumbs.py", "comics.py", "comic_strip.py", "gallery.py",
-                      "media_preview.py", "player_engine.py", "playback_progress.py", "index.py", "library.py", "progress.py", "scanner.py", "enrich.py", "pick.py", "folders.py"}   # grows as the pure media modules move into zettai_media
+                      "media_preview.py", "player_engine.py", "playback_progress.py", "index.py", "library.py", "progress.py", "scanner.py", "enrich.py", "pick.py", "folders.py"}   # grows as the pure media modules move into kurokkuwa_media
 PURE_UI_MODULES = {"metrics.py", "views.py"}  # no Pygame either, apps' pure logic imports them
 
 
@@ -54,25 +54,25 @@ class ArchitectureTests(unittest.TestCase):
                 self.assertEqual(relative_escapes(path, package), [])
 
     def test_core_never_imports_pygame(self):
-        for path in (SRC / "zettai_core").rglob("*.py"):
+        for path in (SRC / "kurokkuwa_core").rglob("*.py"):
             self.assertNotIn("pygame", imports_of(path), str(path))
 
     def test_pure_modules_never_import_pygame(self):
         for name in PURE_APP_MODULES:
-            self.assertNotIn("pygame", imports_of(SRC / "zettai_explorer" / name), name)
+            self.assertNotIn("pygame", imports_of(SRC / "kurokkuwa_explorer" / name), name)
         for name in PURE_LAUNCHER_MODULES:
-            self.assertNotIn("pygame", imports_of(SRC / "zettai_launcher" / name), name)
+            self.assertNotIn("pygame", imports_of(SRC / "kurokkuwa_launcher" / name), name)
         for name in PURE_SILENTFILL_MODULES:
-            self.assertNotIn("pygame", imports_of(SRC / "zettai_silentfill" / name), name)
+            self.assertNotIn("pygame", imports_of(SRC / "kurokkuwa_silentfill" / name), name)
         for name in PURE_MEDIA_MODULES:
-            self.assertNotIn("pygame", imports_of(SRC / "zettai_media" / name), name)
+            self.assertNotIn("pygame", imports_of(SRC / "kurokkuwa_media" / name), name)
         for name in PURE_UI_MODULES:
-            self.assertNotIn("pygame", imports_of(SRC / "zettai_ui" / name), name)
+            self.assertNotIn("pygame", imports_of(SRC / "kurokkuwa_ui" / name), name)
 
     def test_screens_do_not_draw_primitives_themselves(self):
         """Drawing belongs to skins: the explorer's screen code must not call pygame.draw or load fonts."""
-        for path in [*(SRC / "zettai_explorer").rglob("*.py"), *(SRC / "zettai_media").rglob("*.py"), *(SRC / "zettai_launcher").rglob("*.py"),
-                     *(SRC / "zettai_silentfill").rglob("*.py")]:
+        for path in [*(SRC / "kurokkuwa_explorer").rglob("*.py"), *(SRC / "kurokkuwa_media").rglob("*.py"), *(SRC / "kurokkuwa_launcher").rglob("*.py"),
+                     *(SRC / "kurokkuwa_silentfill").rglob("*.py")]:
             text = path.read_text(encoding="utf-8")
             self.assertNotIn("pygame.draw", text, path.name)
             self.assertNotIn("font.Font", text, path.name)

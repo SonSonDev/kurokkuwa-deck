@@ -10,13 +10,13 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 from PIL import Image
 
-from zettai_media import comic_edit as edit
-from zettai_media.comic_pages_layer import PageGridLayer, PageGridServices
-from zettai_media.comics import CbzSource
-from zettai_ui.layers import CLOSE
-from zettai_ui.metrics import make_metrics
-from zettai_ui.painter import Painter
-from zettai_ui.skin import make_skin, skin_class, skin_keys
+from kurokkuwa_media import comic_edit as edit
+from kurokkuwa_media.comic_pages_layer import PageGridLayer, PageGridServices
+from kurokkuwa_media.comics import CbzSource
+from kurokkuwa_ui.layers import CLOSE
+from kurokkuwa_ui.metrics import make_metrics
+from kurokkuwa_ui.painter import Painter
+from kurokkuwa_ui.skin import make_skin, skin_class, skin_keys
 
 
 def png(n: int) -> bytes:

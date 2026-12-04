@@ -5,13 +5,13 @@ import unittest
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
-from zettai_core import settings_defs  # noqa: F401 - registers the toolkit's settings
-from zettai_core.settings_schema import REGISTRY
-from zettai_core.settings_store import SettingsStore
-from zettai_ui.metrics import make_metrics
-from zettai_ui.painter import Painter
-from zettai_ui.settings_layer import SettingsLayer
-from zettai_ui.skin import make_skin, skin_keys
+from kurokkuwa_core import settings_defs  # noqa: F401 - registers the toolkit's settings
+from kurokkuwa_core.settings_schema import REGISTRY
+from kurokkuwa_core.settings_store import SettingsStore
+from kurokkuwa_ui.metrics import make_metrics
+from kurokkuwa_ui.painter import Painter
+from kurokkuwa_ui.settings_layer import SettingsLayer
+from kurokkuwa_ui.skin import make_skin, skin_keys
 
 
 def layer() -> SettingsLayer:

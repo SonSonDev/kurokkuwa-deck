@@ -1,7 +1,7 @@
 """The shared stack of modal layers."""
 import unittest
 
-from zettai_ui.layerstack import CLOSE, LayerStack
+from kurokkuwa_ui.layerstack import CLOSE, LayerStack
 
 
 class Fake:

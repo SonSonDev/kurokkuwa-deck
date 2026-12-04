@@ -9,14 +9,14 @@ from unittest import mock
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
-from zettai_core.actions import Action, Context
-from zettai_core.appearance import Appearance
-from zettai_core.keymap import Keymap
-from zettai_core.settings_store import SettingsStore
-from zettai_ui.layers import MenuLayer
-from zettai_ui.layerstack import LayerStack
-from zettai_ui.shell import SCALE_MAX, SCALE_MIN, AppShell
-from zettai_ui.skin import skin_class, skin_keys
+from kurokkuwa_core.actions import Action, Context
+from kurokkuwa_core.appearance import Appearance
+from kurokkuwa_core.keymap import Keymap
+from kurokkuwa_core.settings_store import SettingsStore
+from kurokkuwa_ui.layers import MenuLayer
+from kurokkuwa_ui.layerstack import LayerStack
+from kurokkuwa_ui.shell import SCALE_MAX, SCALE_MIN, AppShell
+from kurokkuwa_ui.skin import skin_class, skin_keys
 
 
 CONTEXTS = {"global": Context(None, "App"), "screen": Context("global", "Screen")}
@@ -114,7 +114,7 @@ class ShellTests(unittest.TestCase):
     def test_a_notice_lasts_its_time_then_goes(self):
         self.app.toast("hello")
         self.assertEqual(self.app.current_toast(), "hello")
-        with mock.patch("zettai_ui.shell.time.monotonic", return_value=time.monotonic() + self.app.TOAST_SECONDS + 1):
+        with mock.patch("kurokkuwa_ui.shell.time.monotonic", return_value=time.monotonic() + self.app.TOAST_SECONDS + 1):
             self.assertEqual(self.app.current_toast(), "")
 
     def test_an_app_can_keep_a_notice_longer(self):

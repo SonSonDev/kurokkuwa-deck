@@ -8,15 +8,15 @@ from pathlib import Path
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
-from zettai_media.folders import LibraryFolders
-from zettai_media.folders_layer import folders_layer, shown
-from zettai_media.index import MediaIndex
-from zettai_media.pick import EXIT_CANCELLED, EXIT_CHOSEN, PickProcess, PickRequest, write_result
-from zettai_media.pick_layer import PickWaitLayer
-from zettai_ui.layers import CLOSE
-from zettai_ui.metrics import make_metrics
-from zettai_ui.painter import Painter
-from zettai_ui.skin import make_skin, skin_class, skin_keys
+from kurokkuwa_media.folders import LibraryFolders
+from kurokkuwa_media.folders_layer import folders_layer, shown
+from kurokkuwa_media.index import MediaIndex
+from kurokkuwa_media.pick import EXIT_CANCELLED, EXIT_CHOSEN, PickProcess, PickRequest, write_result
+from kurokkuwa_media.pick_layer import PickWaitLayer
+from kurokkuwa_ui.layers import CLOSE
+from kurokkuwa_ui.metrics import make_metrics
+from kurokkuwa_ui.painter import Painter
+from kurokkuwa_ui.skin import make_skin, skin_class, skin_keys
 
 
 class Tmp(unittest.TestCase):
@@ -136,7 +136,7 @@ class WaitTests(Tmp):
         self.child = FakeChild()
         self.result = self.r / "result.json"
         self.got, self.failed = [], []
-        process = PickProcess(PickRequest(dirs=True), self.result, popen=lambda cmd, **k: self.child, executable=["zettai"])
+        process = PickProcess(PickRequest(dirs=True), self.result, popen=lambda cmd, **k: self.child, executable=["kurokkuwa"])
         return PickWaitLayer(process, self.got.extend, lambda: self.failed.append(True))
 
     def test_it_waits_then_hands_over_the_chosen_folder_once(self):

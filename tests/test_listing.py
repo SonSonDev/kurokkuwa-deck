@@ -3,9 +3,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from zettai_media.filekinds import kind_of
-from zettai_core.sorting import natural_key
-from zettai_explorer.listing import Listing, ListingError, SortKey, SortSpec, list_dir
+from kurokkuwa_media.filekinds import kind_of
+from kurokkuwa_core.sorting import natural_key
+from kurokkuwa_explorer.listing import Listing, ListingError, SortKey, SortSpec, list_dir
 
 
 class KindTests(unittest.TestCase):

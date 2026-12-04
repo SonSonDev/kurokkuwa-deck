@@ -7,8 +7,8 @@ from pathlib import Path
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
-from zettai_explorer.app import App
-from zettai_ui.layers import HelpLayer, KeymapLayer, MenuLayer
+from kurokkuwa_explorer.app import App
+from kurokkuwa_ui.layers import HelpLayer, KeymapLayer, MenuLayer
 
 
 class AppRoutingTests(unittest.TestCase):
@@ -77,7 +77,7 @@ class AppRoutingTests(unittest.TestCase):
         self.assertEqual(self.app.layers, [])
 
     def test_every_menu_action_has_a_section(self):
-        from zettai_explorer.action_groups import grouped
+        from kurokkuwa_explorer.action_groups import grouped
         sections = grouped(self.app._available_actions())
         self.assertNotIn("more", [key for key, _title, _ids in sections])
 
@@ -147,7 +147,7 @@ class AppRoutingTests(unittest.TestCase):
         self.assertEqual(self.app.browser.view, "grid")
 
     def test_every_skin_runs_the_whole_app(self):
-        from zettai_ui.skin import skin_class, skin_keys
+        from kurokkuwa_ui.skin import skin_class, skin_keys
         for key in skin_keys():
             for variant in skin_class(key).variants:
                 app = App(self.screen, start_dir=str(self.home), cfg_dir=self.cfg / f"{key}{variant}",

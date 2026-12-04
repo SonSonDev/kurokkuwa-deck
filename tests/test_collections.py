@@ -2,8 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from zettai_media import collections as col
-from zettai_media.library import Library
+from kurokkuwa_media import collections as col
+from kurokkuwa_media.library import Library
 
 
 class Collections(unittest.TestCase):
@@ -74,7 +74,7 @@ class Collections(unittest.TestCase):
             lib.db.commit()
             lib.close()
             lib = Library(path)
-            from zettai_media.library import MIGRATIONS
+            from kurokkuwa_media.library import MIGRATIONS
             self.assertEqual(lib.version, len(MIGRATIONS))
             c = col.create(lib, "x")
             col.add(lib, c, ["/a"])
@@ -92,7 +92,7 @@ class Collections(unittest.TestCase):
         self.assertEqual(other.import_data(data)[1], "")
         self.assertEqual(col.paths(other, d), ["/z", "/b", "/a"])                  # merged at the end, nothing replaced
         self.assertEqual(len(col.all_collections(other)), 1)
-        self.assertEqual(other.import_data({"format": "zettai-library", "version": 1, "collections": [5, {"name": 3}]})[1], "")
+        self.assertEqual(other.import_data({"format": "kurokkuwa-library", "version": 1, "collections": [5, {"name": 3}]})[1], "")
 
 
 

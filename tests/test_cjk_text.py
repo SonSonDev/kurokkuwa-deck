@@ -4,11 +4,11 @@ import unittest
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
-from zettai_ui import fonts
-from zettai_ui.fonts import has_glyphs, is_wide, load_font, render_text, runs, text_width
-from zettai_ui.painter import Painter
-from zettai_ui.metrics import make_metrics
-from zettai_ui.skin import make_skin, skin_keys
+from kurokkuwa_ui import fonts
+from kurokkuwa_ui.fonts import has_glyphs, is_wide, load_font, render_text, runs, text_width
+from kurokkuwa_ui.painter import Painter
+from kurokkuwa_ui.metrics import make_metrics
+from kurokkuwa_ui.skin import make_skin, skin_keys
 
 HAS_CJK = any(os.path.isfile(p) for p in fonts._SYSTEM_CJK)
 SAMPLES = {"japanese": "日本語かな", "simplified": "你好，世界，这是测试", "traditional": "這是一個測試", "korean": "안녕하세요"}

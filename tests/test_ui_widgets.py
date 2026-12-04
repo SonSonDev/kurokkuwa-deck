@@ -6,17 +6,17 @@ from pathlib import Path
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
-from zettai_core.actions import Action, Context
-from zettai_core.keymap import Keymap
-from zettai_core import status as status_module
-from zettai_core.status import battery_percent, battery_text, status_text
-from zettai_ui import fonts
-from zettai_ui.itemview import columns_for, draw_items, viewport_for
-from zettai_ui.layers import CLOSE, HelpLayer, MenuItem, MenuLayer
-from zettai_ui.metrics import make_metrics
-from zettai_ui.painter import Painter
-from zettai_ui.skin import make_skin, skin_keys
-from zettai_ui.views import RowView
+from kurokkuwa_core.actions import Action, Context
+from kurokkuwa_core.keymap import Keymap
+from kurokkuwa_core import status as status_module
+from kurokkuwa_core.status import battery_percent, battery_text, status_text
+from kurokkuwa_ui import fonts
+from kurokkuwa_ui.itemview import columns_for, draw_items, viewport_for
+from kurokkuwa_ui.layers import CLOSE, HelpLayer, MenuItem, MenuLayer
+from kurokkuwa_ui.metrics import make_metrics
+from kurokkuwa_ui.painter import Painter
+from kurokkuwa_ui.skin import make_skin, skin_keys
+from kurokkuwa_ui.views import RowView
 
 
 class StatusTests(unittest.TestCase):

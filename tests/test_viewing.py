@@ -6,8 +6,8 @@ from pathlib import Path
 
 from PIL import Image
 
-from zettai_media import viewing as v
-from zettai_explorer.listing import Entry
+from kurokkuwa_media import viewing as v
+from kurokkuwa_explorer.listing import Entry
 
 VW, VH = 1280, 640
 

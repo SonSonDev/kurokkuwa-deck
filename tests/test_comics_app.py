@@ -11,20 +11,20 @@ import pygame
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_comics import png
-from zettai_comics import screen as shelf_screen
-from zettai_comics.actions import ACTIONS, MENU_GROUPS
-from zettai_comics.app import App
-from zettai_comics.catalogue import Catalogue, Entry, OpenGate
-from zettai_comics.state import ShelfState
-from zettai_media import tagging
-from zettai_media.covers import CoverCache
-from zettai_media.index import Item, MediaIndex
-from zettai_media.progress import ProgressStore, close_stores
-from zettai_ui.actionmenu import place_in_groups
-from zettai_ui.layers import MenuLayer
-from zettai_ui.metrics import make_metrics
-from zettai_ui.painter import Painter
-from zettai_ui.skin import make_skin, skin_class, skin_keys
+from kurokkuwa_comics import screen as shelf_screen
+from kurokkuwa_comics.actions import ACTIONS, MENU_GROUPS
+from kurokkuwa_comics.app import App
+from kurokkuwa_comics.catalogue import Catalogue, Entry, OpenGate
+from kurokkuwa_comics.state import ShelfState
+from kurokkuwa_media import tagging
+from kurokkuwa_media.covers import CoverCache
+from kurokkuwa_media.index import Item, MediaIndex
+from kurokkuwa_media.progress import ProgressStore, close_stores
+from kurokkuwa_ui.actionmenu import place_in_groups
+from kurokkuwa_ui.layers import MenuLayer
+from kurokkuwa_ui.metrics import make_metrics
+from kurokkuwa_ui.painter import Painter
+from kurokkuwa_ui.skin import make_skin, skin_class, skin_keys
 
 
 def entry(i, status="new", fraction=0.0) -> Entry:
@@ -134,7 +134,7 @@ class ViewsTests(unittest.TestCase):
 
 class TagTests(unittest.TestCase):
     def setUp(self):
-        from zettai_media.library import Library
+        from kurokkuwa_media.library import Library
         self.index = MediaIndex(":memory:")
         self.store = ProgressStore(self.index)
         self.lib = Library(":memory:")
@@ -198,7 +198,7 @@ class TagTests(unittest.TestCase):
 
 class NegatedFilters(unittest.TestCase):
     def test_a_minus_asks_for_the_absence(self):
-        from zettai_comics.catalogue import _tagged
+        from kurokkuwa_comics.catalogue import _tagged
         e = Entry("/x", "x", 0, "new", 0.0, 0.0, ("artist:mimo", "sci-fi"))
         self.assertTrue(_tagged(e, ["artist:*", "sci-fi"]))
         self.assertFalse(_tagged(e, ["-artist:*"]))
@@ -459,7 +459,7 @@ class ShelfTests(AppCase):
         self.assertTrue(app.running)
 
     def test_old_copies_are_purged_at_start_according_to_the_setting(self):
-        from zettai_media import comic_edit
+        from kurokkuwa_media import comic_edit
         folder = comic_edit.backup_folder(self.r / "data")
         folder.mkdir(parents=True)
         old, new = folder / "old.cbz", folder / "new.cbz"
@@ -703,7 +703,7 @@ class ShelfTests(AppCase):
         self.new_tag(app, "artist", "mimo")
         self.press(app, "escape")
         sheet = self.open_sheet(app)
-        self.assertIn(("artist", "mimo"), __import__("zettai_comics.sheet", fromlist=["tag_groups"]).tag_groups(sheet.entry))
+        self.assertIn(("artist", "mimo"), __import__("kurokkuwa_comics.sheet", fromlist=["tag_groups"]).tag_groups(sheet.entry))
 
     def tagged_library(self, app):
         e = app.state.entries
@@ -773,7 +773,7 @@ class ShelfTests(AppCase):
         self.settle(app)
         self.open_tags(app)
         self.assertEqual(app.state.entries, [])
-        with mock.patch("zettai_comics.screen.draw_list") as drawn:
+        with mock.patch("kurokkuwa_comics.screen.draw_list") as drawn:
             app.draw()
         self.assertTrue(drawn.called)
 
@@ -843,7 +843,7 @@ class ShelfTests(AppCase):
         self.settle(app)
         self.go(app, "continue")
         self.assertEqual(app.state.entries, [])
-        with mock.patch("zettai_comics.screen.draw_menu") as menu, mock.patch.object(app.skin, "paint_message") as message:
+        with mock.patch("kurokkuwa_comics.screen.draw_menu") as menu, mock.patch.object(app.skin, "paint_message") as message:
             app.draw()
         self.assertTrue(menu.called)
         self.assertEqual(message.call_args.args[2], "Nothing to continue")
@@ -1106,7 +1106,7 @@ class ShelfTests(AppCase):
         folder = self.r / "home" / "Comics"
         cid = app.catalogue.create_collection("A")
         app.library.db.commit()
-        from zettai_media import collections as col
+        from kurokkuwa_media import collections as col
         col.add(app.library, cid, [str(folder / "Series 01.cbz"), str(folder / "Series 02.cbz"), str(folder / "Series 03.cbz")])
         self.assertEqual(app.catalogue.collection_rows()[0].count, 2)
         self.assertEqual([e.title for e in app.catalogue.collection_entries(cid)], ["Series 01", "Series 03"])
@@ -1227,7 +1227,7 @@ class ShelfTests(AppCase):
         app.refresh()
         self.press(app, "r", "right", "escape")
         self.assertEqual([e.title for e in app.state.entries], ["Series 01", "Series 02", "Series 03"])
-        from zettai_media import tagging
+        from kurokkuwa_media import tagging
         self.assertEqual(tagging.tag_order(app.library, "serie:berserk"), [])
 
     def test_a_file_moved_outside_the_explorer_keeps_its_tags_favourite_collection_and_place(self):
@@ -1326,7 +1326,7 @@ class ShelfTests(AppCase):
         new = folder / "Plain Pages.cbz"
         self.assertTrue(new.exists())
         self.assertFalse((folder / "Plain Pages.zip").exists())
-        from zettai_media import comic_edit
+        from kurokkuwa_media import comic_edit
         self.assertTrue((comic_edit.backup_folder(self.r / "data") / "Plain Pages.zip").exists())
         moved = next(e for e in app.catalogue.entries() if e.path == str(new))
         self.assertEqual((moved.tags, moved.favourite, moved.status), (("serie:plain",), True, "reading"))
@@ -1414,8 +1414,8 @@ class DrawingTests(AppCase):
 
 class JobsTests(AppCase):
     def test_the_scan_then_the_page_counts_then_one_last_refresh(self):
-        from zettai_comics.jobs import LibraryJobs
-        from zettai_media.progress import store_for
+        from kurokkuwa_comics.jobs import LibraryJobs
+        from kurokkuwa_media.progress import store_for
         store = store_for(self.r / "data", self.r / "shared")
         self.addCleanup(close_stores)
         jobs = LibraryJobs(store.index.path, lambda: [str(self.r / "home" / "Comics")], lambda: [])
@@ -1433,7 +1433,7 @@ class JobsTests(AppCase):
         self.assertEqual({i.meta.get("pages") for i in store.index.items("comics")}, {3})
 
     def test_disabled_jobs_do_nothing(self):
-        from zettai_comics.jobs import LibraryJobs
+        from kurokkuwa_comics.jobs import LibraryJobs
         jobs = LibraryJobs(self.r / "x.db", lambda: [], lambda: [], enabled=False)
         jobs.start()
         self.assertEqual((jobs.busy, jobs.poll()), (False, False))

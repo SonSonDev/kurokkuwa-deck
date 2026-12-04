@@ -3,9 +3,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from zettai_media.index import MediaIndex
-from zettai_media.playback_progress import MIN_LENGTH, PlaybackProgress
-from zettai_media.progress import ProgressStore
+from kurokkuwa_media.index import MediaIndex
+from kurokkuwa_media.playback_progress import MIN_LENGTH, PlaybackProgress
+from kurokkuwa_media.progress import ProgressStore
 
 
 class Clock:

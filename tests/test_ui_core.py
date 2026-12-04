@@ -6,13 +6,13 @@ from pathlib import Path
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
-from zettai_core.formatting import format_date, format_size
-from zettai_core.appearance import Appearance, load_appearance
-from zettai_core.paths import app_config_dir, migrate_config, shared_config_dir
-from zettai_explorer.settings import Settings, load_settings
-from zettai_ui.display import parse_wlr_randr
-from zettai_ui.input import chord_from_event
-from zettai_ui.metrics import make_metrics, scroll_to
+from kurokkuwa_core.formatting import format_date, format_size
+from kurokkuwa_core.appearance import Appearance, load_appearance
+from kurokkuwa_core.paths import app_config_dir, migrate_config, shared_config_dir
+from kurokkuwa_explorer.settings import Settings, load_settings
+from kurokkuwa_ui.display import parse_wlr_randr
+from kurokkuwa_ui.input import chord_from_event
+from kurokkuwa_ui.metrics import make_metrics, scroll_to
 
 
 def key(k, mod=0):
@@ -152,14 +152,14 @@ class PathsTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.old_env = os.environ.get("ZETTAI_CONFIG_ROOT")
-        os.environ["ZETTAI_CONFIG_ROOT"] = tmp.name
-        self.addCleanup(lambda: os.environ.pop("ZETTAI_CONFIG_ROOT") if self.old_env is None else os.environ.update(ZETTAI_CONFIG_ROOT=self.old_env))
+        self.old_env = os.environ.get("KUROKKUWA_CONFIG_ROOT")
+        os.environ["KUROKKUWA_CONFIG_ROOT"] = tmp.name
+        self.addCleanup(lambda: os.environ.pop("KUROKKUWA_CONFIG_ROOT") if self.old_env is None else os.environ.update(KUROKKUWA_CONFIG_ROOT=self.old_env))
         self.root = Path(tmp.name)
 
     def test_folders(self):
-        self.assertEqual(shared_config_dir(), self.root / "zettai")
-        self.assertEqual(app_config_dir("zettai-explorer"), self.root / "zettai-explorer")
+        self.assertEqual(shared_config_dir(), self.root / "kurokkuwa")
+        self.assertEqual(app_config_dir("kurokkuwa-explorer"), self.root / "kurokkuwa-explorer")
 
     def test_a_renamed_apps_config_is_moved_once(self):
         (self.root / "old-name").mkdir()

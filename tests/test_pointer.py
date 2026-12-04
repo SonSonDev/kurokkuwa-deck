@@ -6,7 +6,7 @@ from unittest import mock
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 import pygame
 
-from zettai_ui.display import hide_pointer, open_window
+from kurokkuwa_ui.display import hide_pointer, open_window
 
 
 class PointerTests(unittest.TestCase):
@@ -21,12 +21,12 @@ class PointerTests(unittest.TestCase):
 
     def test_the_explorer_window_has_no_pointer(self):
         pygame.mouse.set_visible(True)
-        open_window("Test", "zettai-test", (320, 240))
+        open_window("Test", "kurokkuwa-test", (320, 240))
         self.assertFalse(pygame.mouse.get_visible())
 
     def test_the_launcher_window_has_no_pointer(self):
         pygame.mouse.set_visible(True)
-        open_window("Test", "zettai-test", fullscreen=True)
+        open_window("Test", "kurokkuwa-test", fullscreen=True)
         self.assertFalse(pygame.mouse.get_visible())
 
 
@@ -41,26 +41,26 @@ class OpenWindowTests(unittest.TestCase):
             os.environ.pop(var, None)
 
     def test_the_window_has_the_asked_size_and_title(self):
-        screen = open_window("My app", "zettai-test", (640, 400))
+        screen = open_window("My app", "kurokkuwa-test", (640, 400))
         self.assertEqual(screen.get_size(), (640, 400))
         self.assertEqual(pygame.display.get_caption()[0], "My app")
 
     def test_the_default_size_is_1280_by_720(self):
-        self.assertEqual(open_window("My app", "zettai-test").get_size(), (1280, 720))
+        self.assertEqual(open_window("My app", "kurokkuwa-test").get_size(), (1280, 720))
 
     def test_the_window_class_tells_the_launcher_which_app_it_is(self):
-        open_window("My app", "zettai-test")
-        self.assertEqual((os.environ["SDL_VIDEO_WAYLAND_WMCLASS"], os.environ["SDL_VIDEO_X11_WMCLASS"]), ("zettai-test",) * 2)
+        open_window("My app", "kurokkuwa-test")
+        self.assertEqual((os.environ["SDL_VIDEO_WAYLAND_WMCLASS"], os.environ["SDL_VIDEO_X11_WMCLASS"]), ("kurokkuwa-test",) * 2)
 
     def test_a_window_class_set_from_outside_is_not_overridden(self):
         os.environ["SDL_VIDEO_WAYLAND_WMCLASS"] = "chosen-by-the-caller"
-        open_window("My app", "zettai-test")
+        open_window("My app", "kurokkuwa-test")
         self.assertEqual(os.environ["SDL_VIDEO_WAYLAND_WMCLASS"], "chosen-by-the-caller")
 
     def test_a_window_is_resizable_and_a_fullscreen_one_is_not_asked_for_a_size(self):
-        screen = open_window("My app", "zettai-test", (320, 200))
+        screen = open_window("My app", "kurokkuwa-test", (320, 200))
         self.assertTrue(pygame.display.get_surface().get_flags() & pygame.RESIZABLE)
-        full = open_window("My app", "zettai-test", (320, 200), fullscreen=True)
+        full = open_window("My app", "kurokkuwa-test", (320, 200), fullscreen=True)
         self.assertTrue(full.get_flags() & pygame.FULLSCREEN)
 
 

@@ -4,8 +4,8 @@ import time
 import unittest
 from pathlib import Path
 
-from zettai_explorer.preview import PreviewData, PreviewLimits, PreviewManager, build_preview
-from zettai_ui.panes import PROPORTIONS, effective_layout, plan, split_widths
+from kurokkuwa_explorer.preview import PreviewData, PreviewLimits, PreviewManager, build_preview
+from kurokkuwa_ui.panes import PROPORTIONS, effective_layout, plan, split_widths
 
 
 class Tmp(unittest.TestCase):
@@ -153,7 +153,7 @@ class ManagerTests(Tmp):
     def test_only_the_newest_request_is_worked_on(self):
         import threading
         gate = threading.Event()
-        import zettai_explorer.preview as module
+        import kurokkuwa_explorer.preview as module
         real = module.build_preview
         seen = []
         def slow(path, limits):
@@ -186,7 +186,7 @@ class ManagerTests(Tmp):
         self.assertLessEqual(len(m._cache), 3)
 
     def test_a_bug_in_building_is_contained(self):
-        import zettai_explorer.preview as module
+        import kurokkuwa_explorer.preview as module
         real = module.build_preview
         module.build_preview = lambda p, l: (_ for _ in ()).throw(RuntimeError("boom"))
         try:
@@ -256,7 +256,7 @@ class MediaPreviewTests(Tmp):
     def test_pdf_facts_and_first_page(self):
         from PIL import Image
         import io
-        from zettai_media.media_preview import pdf_preview
+        from kurokkuwa_media.media_preview import pdf_preview
         png = io.BytesIO()
         Image.new("RGB", (40, 60), "white").save(png, "PNG")
         run = self.fake({"pdfinfo": b"Title: Plan\nPages: 7\nPage size: 595 x 842 pts (A4)\n", "pdftoppm": png.getvalue()})
@@ -265,13 +265,13 @@ class MediaPreviewTests(Tmp):
         self.assertEqual(made.image[:2], (40, 60))
 
     def test_a_missing_tool_gives_nothing(self):
-        from zettai_media.media_preview import audio_preview, pdf_preview, video_preview
+        from kurokkuwa_media.media_preview import audio_preview, pdf_preview, video_preview
         for fn in (pdf_preview, video_preview, audio_preview):
             self.assertIsNone(fn(Path("x"), 512, True, self.fake({})))
 
     def test_audio_tags_are_found_whatever_their_case(self):
         import json
-        from zettai_media.media_preview import audio_preview
+        from kurokkuwa_media.media_preview import audio_preview
         probe = json.dumps({"streams": [{"codec_type": "audio", "codec_name": "flac", "sample_rate": "44100"}],
                             "format": {"duration": "185.4", "bit_rate": "900000", "tags": {"TITLE": "Umi", "Artist": "Genji"}}})
         made = audio_preview(Path("a.flac"), 512, True, self.fake({"ffprobe": probe.encode()}))
@@ -282,7 +282,7 @@ class MediaPreviewTests(Tmp):
 
     def test_video_facts(self):
         import json
-        from zettai_media.media_preview import video_preview
+        from kurokkuwa_media.media_preview import video_preview
         probe = json.dumps({"streams": [{"codec_type": "video", "codec_name": "h264", "width": 1920, "height": 1080,
                                          "avg_frame_rate": "30000/1001"}, {"codec_type": "audio", "codec_name": "aac"}],
                             "format": {"duration": "3725"}})

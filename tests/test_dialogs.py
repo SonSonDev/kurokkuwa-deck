@@ -4,12 +4,12 @@ import unittest
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
-from zettai_core.textfield import TextField
-from zettai_ui.dialogs import TextInputLayer, choice_layer
-from zettai_ui.layers import CLOSE
-from zettai_ui.metrics import make_metrics
-from zettai_ui.painter import Painter
-from zettai_ui.skin import make_skin, skin_class, skin_keys
+from kurokkuwa_core.textfield import TextField
+from kurokkuwa_ui.dialogs import TextInputLayer, choice_layer
+from kurokkuwa_ui.layers import CLOSE
+from kurokkuwa_ui.metrics import make_metrics
+from kurokkuwa_ui.painter import Painter
+from kurokkuwa_ui.skin import make_skin, skin_class, skin_keys
 
 
 class TextFieldTests(unittest.TestCase):

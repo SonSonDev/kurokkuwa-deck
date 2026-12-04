@@ -7,8 +7,8 @@ from pathlib import Path
 from unittest import mock
 
 from test_comics import png
-from zettai_media import comic_convert as cv
-from zettai_media.comics import CbzSource
+from kurokkuwa_media import comic_convert as cv
+from kurokkuwa_media.comics import CbzSource
 
 
 class Convert(unittest.TestCase):

@@ -10,11 +10,11 @@ from types import SimpleNamespace
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_layouts import LayoutCase
-from zettai_explorer.app import App
-from zettai_explorer.picking import ALLOWED, Picker
-from zettai_explorer.trash import Trash
-from zettai_media.filekinds import kind_of
-from zettai_media.pick import EXIT_CANCELLED, EXIT_CHOSEN, PickRequest, read_result
+from kurokkuwa_explorer.app import App
+from kurokkuwa_explorer.picking import ALLOWED, Picker
+from kurokkuwa_explorer.trash import Trash
+from kurokkuwa_media.filekinds import kind_of
+from kurokkuwa_media.pick import EXIT_CANCELLED, EXIT_CHOSEN, PickRequest, read_result
 
 SRC = Path(__file__).resolve().parent.parent / "src"
 
@@ -200,7 +200,7 @@ class CommandLine(unittest.TestCase):
     """The real command line: arguments are checked before any window opens."""
     def run_cli(self, *args):
         env = {**os.environ, "PYTHONPATH": str(SRC), "SDL_VIDEODRIVER": "dummy", "SDL_AUDIODRIVER": "dummy"}
-        return subprocess.run([sys.executable, "-m", "zettai_explorer", *args], env=env, capture_output=True, text=True, timeout=60)
+        return subprocess.run([sys.executable, "-m", "kurokkuwa_explorer", *args], env=env, capture_output=True, text=True, timeout=60)
 
     def test_pick_needs_a_result_file(self):
         r = self.run_cli("--pick")
@@ -231,16 +231,16 @@ class WindowIdentity(unittest.TestCase):
         return ns
 
     def test_each_purpose_has_its_own_class(self):
-        from zettai_explorer.__main__ import window_identity
+        from kurokkuwa_explorer.__main__ import window_identity
         classes = {window_identity(self.args())[0], window_identity(self.args("--gallery"))[0], window_identity(self.args("--pick"))[0]}
         self.assertEqual(len(classes), 3)
-        self.assertEqual(window_identity(self.args())[0], "zettai-explorer")                 # the explorer keeps its own
-        self.assertEqual(window_identity(self.args("--gallery")), ("zettai-gallery", "Zettai Gallery"))
+        self.assertEqual(window_identity(self.args())[0], "kurokkuwa-explorer")                 # the explorer keeps its own
+        self.assertEqual(window_identity(self.args("--gallery")), ("kurokkuwa-gallery", "Kurokkuwa Gallery"))
 
     def test_an_explicit_class_and_title_win(self):
-        from zettai_explorer.__main__ import window_identity
-        self.assertEqual(window_identity(self.args("--gallery", "--wm-class=zettai-comics", "--title=Zettai Comics")),
-                         ("zettai-comics", "Zettai Comics"))
+        from kurokkuwa_explorer.__main__ import window_identity
+        self.assertEqual(window_identity(self.args("--gallery", "--wm-class=kurokkuwa-comics", "--title=Kurokkuwa Comics")),
+                         ("kurokkuwa-comics", "Kurokkuwa Comics"))
 
 
 if __name__ == "__main__":

@@ -8,10 +8,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from zettai_explorer import fileops
-from zettai_explorer.fileops import (Answer, Conflict, Decision, OpResult, Progress, Transfer, delete_permanently, is_inside,
+from kurokkuwa_explorer import fileops
+from kurokkuwa_explorer.fileops import (Answer, Conflict, Decision, OpResult, Progress, Transfer, delete_permanently, is_inside,
                                      make_dir, make_file, measure, rename, split_ext, unique_name, validate_name)
-from zettai_explorer.trash import Trash
+from kurokkuwa_explorer.trash import Trash
 
 ASK_KEEP = lambda c: Answer(Decision.KEEP_BOTH)
 FAIL_ASK = lambda c: (_ for _ in ()).throw(AssertionError(f"unexpected conflict on {c.dst.name}"))
@@ -153,7 +153,7 @@ class CopyTests(Tmp):
             seen.append((p.done_files, sorted(os.listdir(self.dst))))
         self.run_copy([f], progress=spy, report_interval=0)
         self.assertEqual(os.listdir(self.dst), ["big"])
-        self.assertTrue(any(names == [".big.zettai-part"] for _, names in seen), "written under a temporary name")
+        self.assertTrue(any(names == [".big.kurokkuwa-part"] for _, names in seen), "written under a temporary name")
         self.assertFalse(any("big" in names for done, names in seen if done == 0), "the real name appears only when the copy is complete")
 
     def test_a_cancel_removes_the_partial_file(self):
@@ -257,7 +257,7 @@ class CopyTests(Tmp):
             res = self.run_copy([unreadable])
             self.assertEqual(len(res.failed), 1)
             self.assertEqual(os.listdir(self.dst).count("locked"), 0)
-            self.assertFalse([n for n in os.listdir(self.dst) if n.endswith(".zettai-part")])
+            self.assertFalse([n for n in os.listdir(self.dst) if n.endswith(".kurokkuwa-part")])
 
     def test_special_files_are_skipped_not_copied(self):
         os.mkfifo(self.src / "pipe")
@@ -463,7 +463,7 @@ class TrashTests(Tmp):
 
     def test_a_failure_leaves_no_orphan_info_file(self):
         f = self.write(self.src / "a")
-        with mock.patch("os.rename", side_effect=OSError(errno.EPERM, "nope")), mock.patch("zettai_explorer.trash.Transfer") as T:
+        with mock.patch("os.rename", side_effect=OSError(errno.EPERM, "nope")), mock.patch("kurokkuwa_explorer.trash.Transfer") as T:
             T.return_value.run.return_value = OpResult(failed=[(f, "nope")])
             with self.assertRaises(OSError):
                 self.trash.trash(f)

@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from zettai_core.atomic import write_atomic
+from kurokkuwa_core.atomic import write_atomic
 
 
 class AtomicTests(unittest.TestCase):
@@ -45,14 +45,14 @@ class AtomicTests(unittest.TestCase):
     def test_a_failure_keeps_the_old_file_and_leaves_nothing_behind(self):
         path = self.dir / "a.txt"
         write_atomic(path, "old")
-        with mock.patch("zettai_core.atomic.os.replace", side_effect=OSError("disk gone")):
+        with mock.patch("kurokkuwa_core.atomic.os.replace", side_effect=OSError("disk gone")):
             with self.assertRaises(OSError):
                 write_atomic(path, "new")
         self.assertEqual(path.read_text(), "old")
         self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["a.txt"])
 
     def test_fsync_is_only_asked_for_when_requested(self):
-        with mock.patch("zettai_core.atomic.os.fsync") as sync:
+        with mock.patch("kurokkuwa_core.atomic.os.fsync") as sync:
             write_atomic(self.dir / "a", "x")
             sync.assert_not_called()
             write_atomic(self.dir / "b", "x", fsync=True)

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from zettai_media.thumbs import BUCKETS, ThumbCache, ThumbWorker, bucket_for
+from kurokkuwa_media.thumbs import BUCKETS, ThumbCache, ThumbWorker, bucket_for
 
 
 class Tmp(unittest.TestCase):
@@ -91,7 +91,7 @@ class CacheTests(Tmp):
         self.assertEqual(self.cache.size(), 0)
 
     def test_an_unwritable_cache_still_gives_thumbnails(self):
-        c = ThumbCache("/proc/zettai-no-such-place/thumbs")
+        c = ThumbCache("/proc/kurokkuwa-no-such-place/thumbs")
         t = c.make(self.pic("a.png"), 96)
         self.assertFalse(t.error)
 

@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from zettai_core.jsonstore import read_json, write_json
+from kurokkuwa_core.jsonstore import read_json, write_json
 
 
 class JsonStoreTests(unittest.TestCase):
@@ -38,7 +38,7 @@ class JsonStoreTests(unittest.TestCase):
     def test_a_crash_while_writing_keeps_the_old_file_whole(self):
         path = self.dir / "a.json"
         write_json(path, {"v": 1})
-        with mock.patch("zettai_core.atomic.os.replace", side_effect=OSError("disk gone")):
+        with mock.patch("kurokkuwa_core.atomic.os.replace", side_effect=OSError("disk gone")):
             with self.assertRaises(OSError):
                 write_json(path, {"v": 2})
         self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {"v": 1})

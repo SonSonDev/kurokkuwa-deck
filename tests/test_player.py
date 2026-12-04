@@ -16,12 +16,12 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 import pygame
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from zettai_media.player_engine import BYTES_PER_SECOND, MediaInfo, PlayerEngine, fit_size
-from zettai_media.player_layer import PlayerLayer
-from zettai_ui.layers import CLOSE
-from zettai_ui.metrics import make_metrics
-from zettai_ui.painter import Painter
-from zettai_ui.skin import make_skin
+from kurokkuwa_media.player_engine import BYTES_PER_SECOND, MediaInfo, PlayerEngine, fit_size
+from kurokkuwa_media.player_layer import PlayerLayer
+from kurokkuwa_ui.layers import CLOSE
+from kurokkuwa_ui.metrics import make_metrics
+from kurokkuwa_ui.painter import Painter
+from kurokkuwa_ui.skin import make_skin
 
 
 class FakeSink:
@@ -218,7 +218,7 @@ class LayerTests(unittest.TestCase):
             p = Path(tmp.name) / name
             p.write_bytes(b"x")
             self.files.append(str(p))
-        import zettai_media.player_layer as pl
+        import kurokkuwa_media.player_layer as pl
         info = lambda path: MediaInfo(self.duration[0], 64, 48, 25.0, has_audio=True, has_video=not str(path).endswith(".mp3"))
         patcher = unittest.mock.patch.object(pl, "probe_media", info)
         patcher.start()
@@ -230,8 +230,8 @@ class LayerTests(unittest.TestCase):
 
     def store(self):
         """A progress store on this test's own index file (a second call is like another run of the player)."""
-        from zettai_media.index import MediaIndex
-        from zettai_media.progress import ProgressStore
+        from kurokkuwa_media.index import MediaIndex
+        from kurokkuwa_media.progress import ProgressStore
         index = MediaIndex(self.progress_file)
         self.addCleanup(index.close)
         return ProgressStore(index)
@@ -247,7 +247,7 @@ class LayerTests(unittest.TestCase):
         layer.draw(Painter(self.screen, skin, make_metrics(640, 360, 160, 1.0)))
 
     def test_a_long_file_resumes_a_few_seconds_before_where_it_was_left(self):
-        from zettai_media.playback_progress import PlaybackProgress
+        from kurokkuwa_media.playback_progress import PlaybackProgress
         self.duration[0] = 600.0
         progress = PlaybackProgress(self.store())
         progress.record(self.files[0], 125.0, 600.0)
@@ -256,7 +256,7 @@ class LayerTests(unittest.TestCase):
         self.assertIn("2:02", layer._overlay[0])                    # "Resumed at 2:02"
 
     def test_closing_remembers_the_place(self):
-        from zettai_media.playback_progress import PlaybackProgress
+        from kurokkuwa_media.playback_progress import PlaybackProgress
         self.duration[0] = 600.0
         progress = PlaybackProgress(self.store())
         layer = self.layer(0, progress)
@@ -268,7 +268,7 @@ class LayerTests(unittest.TestCase):
         self.assertAlmostEqual(again.resume_at(self.files[0], 600.0), 297.0, delta=1.5)
 
     def test_a_short_file_or_the_setting_off_starts_at_zero(self):
-        from zettai_media.playback_progress import PlaybackProgress
+        from kurokkuwa_media.playback_progress import PlaybackProgress
         progress = PlaybackProgress(self.store())
         progress.record(self.files[0], 125.0, 600.0)
         self.assertAlmostEqual(self.layer(0, progress).position(), 0.0, delta=1.0)   # the file is 60 s here: too short
@@ -409,7 +409,7 @@ class LayerTests(unittest.TestCase):
         layer.close()                                            # closing twice is harmless
 
     def test_every_skin_draws_it(self):
-        from zettai_ui.skin import skin_class, skin_keys
+        from kurokkuwa_ui.skin import skin_class, skin_keys
         layer = self.layer()
         wait_for(lambda: len(layer.engine._frames) == 5)
         layer.handle("player.info")
@@ -428,7 +428,7 @@ class RealFfmpegTests(unittest.TestCase):
                         "-f", "lavfi", "-i", "sine=duration=3", "-shortest", str(self.video)], check=True)
 
     def test_frames_and_sound_flow_and_seeking_works(self):
-        from zettai_media.player_engine import probe_media
+        from kurokkuwa_media.player_engine import probe_media
         info = probe_media(self.video)
         self.assertEqual((info.width, info.height, info.has_audio, info.has_video), (160, 120, True, True))
         self.assertAlmostEqual(info.duration, 3.0, delta=0.3)
@@ -463,7 +463,7 @@ class RealFfmpegTests(unittest.TestCase):
 @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not installed")
 class MixerSinkTests(unittest.TestCase):
     def test_sound_reaches_the_mixer_and_the_clock_advances(self):
-        from zettai_media.player_audio import MixerSink
+        from kurokkuwa_media.player_audio import MixerSink
         sink = MixerSink()
         self.addCleanup(sink.close)
         chunk = b"\x00\x10" * int(BYTES_PER_SECOND * 0.1 // 2)
@@ -532,7 +532,7 @@ class SharedMixerTests(unittest.TestCase):
 
     def test_closing_one_sink_leaves_the_other_playing(self):
         os.environ["SDL_AUDIODRIVER"] = "dummy"
-        from zettai_media.player_audio import MixerSink
+        from kurokkuwa_media.player_audio import MixerSink
         old, new = MixerSink(), MixerSink()
         self.addCleanup(new.close)
         self.assertNotEqual(old._channel_id, new._channel_id)
@@ -543,7 +543,7 @@ class SharedMixerTests(unittest.TestCase):
 
     def test_the_last_sink_frees_the_sound_card(self):
         os.environ["SDL_AUDIODRIVER"] = "dummy"
-        from zettai_media.player_audio import MixerSink
+        from kurokkuwa_media.player_audio import MixerSink
         sink = MixerSink()
         sink.close()
         self.assertIsNone(pygame.mixer.get_init())

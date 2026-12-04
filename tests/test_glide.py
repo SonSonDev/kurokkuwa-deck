@@ -1,7 +1,7 @@
 """Smooth motion: eases without bounce, does not depend on the frame rate, and never jumps when pushed again while moving."""
 import unittest
 
-from zettai_media.glide import Glide
+from kurokkuwa_media.glide import Glide
 
 
 def run(g, fps, seconds, start=0.0):

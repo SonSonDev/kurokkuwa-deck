@@ -10,9 +10,9 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_layouts import LayoutCase
-from zettai_media.gallery_layer import GalleryLayer
-from zettai_media.image_viewer import ImageViewerLayer
-from zettai_ui.skin import skin_class, skin_keys
+from kurokkuwa_media.gallery_layer import GalleryLayer
+from kurokkuwa_media.image_viewer import ImageViewerLayer
+from kurokkuwa_ui.skin import skin_class, skin_keys
 
 
 class GalleryCase(LayoutCase):
@@ -62,7 +62,7 @@ class GalleryRedrawTests(GalleryCase):
 
 
 class StandaloneGalleryTests(GalleryCase):
-    """The launcher's Gallery entry: `zettai-explorer --gallery FOLDER` shows the wall and quits when it closes."""
+    """The launcher's Gallery entry: `kurokkuwa-explorer --gallery FOLDER` shows the wall and quits when it closes."""
     def test_the_wall_opens_at_once_and_closing_it_quits(self):
         self.app.library_home = str(self.root / "empty-library")        # never the real ~/Pictures
         self.app.library_folders("pictures").add(str(self.home))        # the folders the user chose: the fixture's
@@ -360,7 +360,7 @@ class ChosenFoldersTests(GalleryCase):
         self.assertEqual([os.path.basename(p) for p in again.chosen()], ["Pictures", "Downloads"])
 
     def test_adding_a_folder_waits_for_the_picker_and_takes_its_answer(self):
-        from zettai_media.pick import write_result
+        from kurokkuwa_media.pick import write_result
         started = []
 
         class Child:

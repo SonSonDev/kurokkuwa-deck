@@ -4,10 +4,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from zettai_core import settings_defs  # noqa: F401 - registers the toolkit's settings
-from zettai_core.settings_schema import (CATEGORIES, MAX_CHOICE, MAX_GROUP_SIZE, MAX_HELP, MAX_HINT, MAX_LABEL, REGISTRY,
+from kurokkuwa_core import settings_defs  # noqa: F401 - registers the toolkit's settings
+from kurokkuwa_core.settings_schema import (CATEGORIES, MAX_CHOICE, MAX_GROUP_SIZE, MAX_HELP, MAX_HINT, MAX_LABEL, REGISTRY,
                                          SECTION_THRESHOLD, Choice, Group, Registry, Setting)
-from zettai_core.settings_store import SettingsStore
+from kurokkuwa_core.settings_store import SettingsStore
 
 
 def fresh() -> Registry:
@@ -120,7 +120,7 @@ class RegistryConventionTests(unittest.TestCase):
 
     def test_actions_are_handled_by_something(self):
         """An action row without a handler would do nothing: the apps list what they handle."""
-        from zettai_ui.settings_layer import HANDLED_SETTING_ACTIONS
+        from kurokkuwa_ui.settings_layer import HANDLED_SETTING_ACTIONS
         for s in REGISTRY.settings.values():
             if s.kind == "action":
                 self.assertIn(s.action, HANDLED_SETTING_ACTIONS, s.key)

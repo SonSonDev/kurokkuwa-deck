@@ -12,11 +12,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from zettai_core.keymap import RESERVED_CHORDS, Keymap, normalize_chord
-from zettai_launcher import actions as launcher_actions
-from zettai_launcher.pad import BINDING_RE, BUTTONS, DEFAULT_PAD, PAD_VERSION, PadStore
-from zettai_explorer import actions as explorer_actions
-from zettai_silentfill import actions as silentfill_actions
+from kurokkuwa_core.keymap import RESERVED_CHORDS, Keymap, normalize_chord
+from kurokkuwa_launcher import actions as launcher_actions
+from kurokkuwa_launcher.pad import BINDING_RE, BUTTONS, DEFAULT_PAD, PAD_VERSION, PadStore
+from kurokkuwa_explorer import actions as explorer_actions
+from kurokkuwa_silentfill import actions as silentfill_actions
 
 HARDWARE = ("A", "B", "X", "Y", "L", "R", "SELECT", "START")            # what the uConsole has (measured, docs/ETAT-INTERFACES.md)
 FREE = ("X", "Y")                                                       # left to the user
@@ -59,7 +59,7 @@ class EveryLinkKnowsEveryButton(unittest.TestCase):
             for button, binding in [*prof["base"].items(), *prof["long"].items()]:
                 self.assertRegex(binding, BINDING_RE, (name, button))
                 self.assertNotIn(button, FREE, name)
-        for name in ("launcher", "zettai"):
+        for name in ("launcher", "kurokkuwa"):
             self.assertEqual(set(DEFAULT_PAD[name]["base"]) | set(DEFAULT_PAD[name]["long"]), set(HARDWARE) - set(FREE), name)
 
     def test_other_programs_get_nothing_on_their_clicks(self):
@@ -77,28 +77,28 @@ class EveryLinkKnowsEveryButton(unittest.TestCase):
         except ImportError:
             self.skipTest("python3-evdev is not installed")
         self.assertEqual(set(module.CODES), set(HARDWARE))
-        for button, binding in DEFAULT_PAD["zettai"]["base"].items():
+        for button, binding in DEFAULT_PAD["kurokkuwa"]["base"].items():
             for key in binding.split("+"):
                 self.assertIsNotNone(getattr(module.ec, key, None), (button, key))   # a key the service can really send
 
     def test_the_pad_editor_offers_every_button(self):
-        from zettai_launcher.pad_editor import PadEditor
-        editor = PadEditor(PadStore(Path(tempfile.mkdtemp()) / "pad.json"), ["launcher", "zettai"], "zettai")
+        from kurokkuwa_launcher.pad_editor import PadEditor
+        editor = PadEditor(PadStore(Path(tempfile.mkdtemp()) / "pad.json"), ["launcher", "kurokkuwa"], "kurokkuwa")
         labels = " ".join(r.label for r in editor.rows())
         for button in HARDWARE:
             self.assertIn(button, labels, button)
 
 
 class OneHandUse(unittest.TestCase):
-    """L and R are the trackball's two buttons: with the ball under the thumb a zettai app is used with one hand. L is A and
+    """L and R are the trackball's two buttons: with the ball under the thumb a kurokkuwa app is used with one hand. L is A and
     R is B: whatever A confirms or opens, L does; whatever B cancels or closes, R does."""
-    def test_l_is_a_and_r_is_b_in_the_launcher_and_zettai_profiles(self):
-        for name, prof in ((n, DEFAULT_PAD[n]) for n in ("launcher", "zettai")):
+    def test_l_is_a_and_r_is_b_in_the_launcher_and_kurokkuwa_profiles(self):
+        for name, prof in ((n, DEFAULT_PAD[n]) for n in ("launcher", "kurokkuwa")):
             self.assertEqual(prof["base"]["L"], prof["base"]["A"], name)
             self.assertEqual(prof["base"]["R"], prof["base"]["B"], name)
 
     def test_so_l_and_r_do_the_same_as_a_and_b_in_every_context_of_every_app(self):
-        base = DEFAULT_PAD["zettai"]["base"]
+        base = DEFAULT_PAD["kurokkuwa"]["base"]
         for app, (actions, contexts) in APPS.items():
             keymap = Keymap(actions, contexts)
             for context in contexts:
@@ -109,8 +109,8 @@ class OneHandUse(unittest.TestCase):
     def test_the_viewers_can_be_read_with_one_hand(self):
         """L turns the page forward, R closes; going back is the ball: left at the whole-page size flips back (as the arrows do)."""
         keymap = Keymap(*APPS["explorer"])
-        self.assertEqual(keymap.resolve("comic", chord_of(DEFAULT_PAD["zettai"]["base"]["L"])), "viewer.next")
-        self.assertEqual(keymap.resolve("comic", chord_of(DEFAULT_PAD["zettai"]["base"]["R"])), "viewer.close")
+        self.assertEqual(keymap.resolve("comic", chord_of(DEFAULT_PAD["kurokkuwa"]["base"]["L"])), "viewer.next")
+        self.assertEqual(keymap.resolve("comic", chord_of(DEFAULT_PAD["kurokkuwa"]["base"]["R"])), "viewer.close")
         self.assertEqual(keymap.resolve("comic", "ball+left"), "viewer.pan_left")          # a way back that needs no second hand
         self.assertEqual(keymap.resolve("comic", "ball+right"), "viewer.pan_right")
 
@@ -121,7 +121,7 @@ class EveryKeyDoesSomething(unittest.TestCase):
 
     def action_for(self, app, context, button):
         keymap, _ = self.keymaps()[app]
-        return keymap.resolve(context, chord_of(DEFAULT_PAD["zettai"]["base"][button]))
+        return keymap.resolve(context, chord_of(DEFAULT_PAD["kurokkuwa"]["base"][button]))
 
     def test_the_documented_roles(self):
         for (app, context), roles in ROLES.items():
@@ -131,11 +131,11 @@ class EveryKeyDoesSomething(unittest.TestCase):
     def test_the_help_button_works_in_every_context_of_every_app(self):
         for app, (keymap, contexts) in self.keymaps().items():
             for context in contexts:
-                self.assertEqual(keymap.resolve(context, chord_of(DEFAULT_PAD["zettai"]["base"]["SELECT"])), "app.help", (app, context))
+                self.assertEqual(keymap.resolve(context, chord_of(DEFAULT_PAD["kurokkuwa"]["base"]["SELECT"])), "app.help", (app, context))
 
     def test_the_back_button_does_something_in_every_context_that_is_not_a_bare_parent(self):
         for app, (keymap, contexts) in self.keymaps().items():
-            back = chord_of(DEFAULT_PAD["zettai"]["base"]["B"])
+            back = chord_of(DEFAULT_PAD["kurokkuwa"]["base"]["B"])
             for context, spec in contexts.items():
                 if spec.parent is None:                                  # "global": nothing to go back from
                     continue
@@ -143,7 +143,7 @@ class EveryKeyDoesSomething(unittest.TestCase):
 
     def test_every_button_that_talks_to_the_app_is_used_somewhere(self):
         for app, (keymap, contexts) in self.keymaps().items():
-            for button, binding in DEFAULT_PAD["zettai"]["base"].items():
+            for button, binding in DEFAULT_PAD["kurokkuwa"]["base"].items():
                 if button in COMPOSITOR:
                     continue
                 used = any(keymap.resolve(c, chord_of(binding)) for c in contexts)
@@ -151,7 +151,7 @@ class EveryKeyDoesSomething(unittest.TestCase):
                                  f"{app}: {button} is {'used' if used else 'unused'}; update UNUSED and the docs on purpose")
 
     def test_a_long_select_opens_the_settings(self):
-        chord = chord_of(DEFAULT_PAD["zettai"]["long"]["SELECT"])
+        chord = chord_of(DEFAULT_PAD["kurokkuwa"]["long"]["SELECT"])
         for app, (keymap, contexts) in self.keymaps().items():
             self.assertEqual(keymap.resolve(next(iter(contexts)), chord), "app.settings", app)
 
@@ -185,7 +185,7 @@ class OldFilesStillWork(unittest.TestCase):
         for version in ({}, {"version": 1}):
             store, _ = self.load({"launcher": {"layer": None, "base": dict(four), "layer_map": {}},
                                   "default": {"layer": "X", "base": dict(four), "layer_map": {}}}, **version)
-            for name in ("launcher", "zettai"):
+            for name in ("launcher", "kurokkuwa"):
                 self.assertEqual(store.profiles[name], DEFAULT_PAD[name], (name, version))
 
     def test_a_current_file_is_never_rewritten_just_by_being_read(self):

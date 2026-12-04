@@ -7,7 +7,7 @@ from pathlib import Path
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_layouts import LayoutCase
-from zettai_explorer.trash_screen import apply_retention, expired
+from kurokkuwa_explorer.trash_screen import apply_retention, expired
 
 
 class TrashScreenTests(LayoutCase):

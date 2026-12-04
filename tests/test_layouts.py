@@ -10,13 +10,13 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from zettai_explorer.app import App
-from zettai_explorer.trash import Trash
-from zettai_ui.itemview import columns_for_width
-from zettai_ui.metrics import make_metrics
-from zettai_ui.painter import Painter
-from zettai_ui.skin import make_skin, skin_class, skin_keys
-from zettai_ui.views import PreviewView
+from kurokkuwa_explorer.app import App
+from kurokkuwa_explorer.trash import Trash
+from kurokkuwa_ui.itemview import columns_for_width
+from kurokkuwa_ui.metrics import make_metrics
+from kurokkuwa_ui.painter import Painter
+from kurokkuwa_ui.skin import make_skin, skin_class, skin_keys
+from kurokkuwa_ui.views import PreviewView
 
 
 class LayoutCase(unittest.TestCase):

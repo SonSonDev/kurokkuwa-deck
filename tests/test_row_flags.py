@@ -5,12 +5,12 @@ import unittest
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
-from zettai_ui import flags
-from zettai_ui.itemview import _area, columns_for, draw_pane_items, flag_rect, flag_strip, paint_row
-from zettai_ui.metrics import Viewport, make_metrics
-from zettai_ui.painter import Painter
-from zettai_ui.skin import make_skin, skin_class, skin_keys
-from zettai_ui.views import RowView
+from kurokkuwa_ui import flags
+from kurokkuwa_ui.itemview import _area, columns_for, draw_pane_items, flag_rect, flag_strip, paint_row
+from kurokkuwa_ui.metrics import Viewport, make_metrics
+from kurokkuwa_ui.painter import Painter
+from kurokkuwa_ui.skin import make_skin, skin_class, skin_keys
+from kurokkuwa_ui.views import RowView
 
 SIZES = ((1280, 720, 295), (800, 480, 160), (720, 1280, 295))
 
@@ -109,7 +109,7 @@ class RowFlagTests(FlagCase):
             self.assertEqual(above, tuple(s.get_at((f.x - 40, rect.y + 1))[:3]))              # the focus colour continues to the edge
 
     def test_a_row_that_keeps_the_room_without_a_flag_lines_up_with_the_others(self):
-        from zettai_ui.itemview import NO_FLAG
+        from kurokkuwa_ui.itemview import NO_FLAG
         for key, variant, size in self.each():
             p1, s1 = self.painter(key, variant, size)
             p2, s2 = self.painter(key, variant, size)

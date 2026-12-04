@@ -8,12 +8,12 @@ instead of being guessed. Organisation and readability are enforced by tests.
 ## Where things are
 | What | Where |
 |---|---|
-| The declarations (groups, settings, options, defaults) | `src/zettai_core/settings_defs.py` (the comic reader and comic editing: `settings_defs_comics.py`) |
-| The vocabulary and the validation of declarations | `src/zettai_core/settings_schema.py` |
-| The values (one JSON file, only non-defaults) | `src/zettai_core/settings_store.py`, file `~/.config/zettai/settings.json` |
-| The screen | `src/zettai_ui/settings_layer.py` |
+| The declarations (groups, settings, options, defaults) | `src/kurokkuwa_core/settings_defs.py` (the comic reader and comic editing: `settings_defs_comics.py`) |
+| The vocabulary and the validation of declarations | `src/kurokkuwa_core/settings_schema.py` |
+| The values (one JSON file, only non-defaults) | `src/kurokkuwa_core/settings_store.py`, file `~/.config/kurokkuwa/settings.json` |
+| The screen | `src/kurokkuwa_ui/settings_layer.py` |
 
-Values shared by every Zettai app (like the trackball) live here. App-specific state (the explorer's view and sort, the
+Values shared by every Kurokkuwa app (like the trackball) live here. App-specific state (the explorer's view and sort, the
 launcher's order) stays in the app's own files for now; moving the useful ones into the registry is a planned step.
 
 ## Declaring a setting
@@ -78,5 +78,5 @@ Left/Right change a value, Enter cycles it or opens a sub-screen, R restores one
 Moving onto the first setting of a section brings its heading into view. All of it is remappable like any other action.
 
 ## Current groups
-See the table above and `tools/settings_overview.py`. Values shared by every Zettai app live in
-`~/.config/zettai/settings.json`; the trackball is described in `SPEC.md`, section « Trackball ».
+See the table above and `tools/settings_overview.py`. Values shared by every Kurokkuwa app live in
+`~/.config/kurokkuwa/settings.json`; the trackball is described in `SPEC.md`, section « Trackball ».

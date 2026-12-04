@@ -6,9 +6,9 @@ from pathlib import Path
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
-from zettai_ui import skin as skin_module
-from zettai_ui.skin import make_skin, skin_keys
-from zettai_ui.skins.custom import load_custom_skins
+from kurokkuwa_ui import skin as skin_module
+from kurokkuwa_ui.skin import make_skin, skin_keys
+from kurokkuwa_ui.skins.custom import load_custom_skins
 
 
 class CustomSkinTests(unittest.TestCase):

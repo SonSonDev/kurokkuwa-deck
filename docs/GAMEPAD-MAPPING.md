@@ -63,7 +63,7 @@ base                         what every view starts from
 ├─ console                   text console without a home
 │  └─ program: nano, claude… (optional, phase 4)
 ├─ launcher                  the home screen
-├─ zettai apps  └─ one app   └─ one screen of the app (viewer, player…; optional, phase 4)
+├─ kurokkuwa apps  └─ one app   └─ one screen of the app (viewer, player…; optional, phase 4)
 ├─ terminal     └─ one app
 ├─ other apps   └─ one app (Firefox, Obsidian…)
 └─ graphical                 graphical console without a home
@@ -89,7 +89,7 @@ Actions: a key or key combination (captured or picked); nothing; inherit; home; 
 console. **Not proposed**: running a command (a root service must not run user commands; it would need a user-side agent).
 
 ## 3. How it works
-- One user file, `~/.config/zettai/gamepad.json`, holds every view, console included (no more `sudo` to change it).
+- One user file, `~/.config/kurokkuwa/gamepad.json`, holds every view, console included (no more `sudo` to change it).
 - The service resolves the mapping. A home only publishes *what is in front* (app, family, raw) for its console; without a
   home the service uses the user's `console` view. It reads the user's file only for consoles that user owns, with the
   same checks as the published state, and reloads it on change: an edit applies everywhere at once.
@@ -143,7 +143,7 @@ what would be sent). `pad` stays as the console editor of the `console` view (sa
 | 1 | New file and migration, resolution in the service, gamepad combinations, console view, editor, rescue chord, `padcheck` |
 | 2 | Keyboard combinations (A or B) |
 | 3 | Long press, copy between views, export / import |
-| 4 | Per console program, per screen of a zettai app |
+| 4 | Per console program, per screen of a kurokkuwa app |
 
 Migration: `launcher-pad.json` and `/etc/gamepad-keys.conf` are converted once into the new file, originals kept. One
 `sudo` install of the service per phase that changes it; then no `sudo` to edit mappings.
@@ -189,7 +189,7 @@ file checks, editor state, two homes in headless compositors; then a checklist o
 | Risk | Handling |
 |---|---|
 | An app renamed, translated, or whose window class changes | views keyed by desktop file id and window class, not by the shown name |
-| The user remapped a zettai app's keyboard shortcuts: a button's key now does something else | the editor shows the effect from the app's keymap (« Enter → Open ») |
+| The user remapped a kurokkuwa app's keyboard shortcuts: a button's key now does something else | the editor shows the effect from the app's keymap (« Enter → Open ») |
 | An app removed | its view is kept, listed as absent |
 
 ### Files and processes
@@ -202,7 +202,7 @@ file checks, editor state, two homes in headless compositors; then a checklist o
 
 ## 8. Owner's answers to section 7 (2026-12-04)
 - The recommendations are accepted (editor on factory buttons; first press ignored with the screen off; effect of each key
-  shown for zettai apps; commands sent through tmux after a last check).
+  shown for kurokkuwa apps; commands sent through tmux after a last check).
 - Accidental approval of a Claude Code permission question with `a`: judged unlikely, **kept as a noted risk**. `a` stays
   Enter on a short press by default; moving it to a long press is a per-button choice.
 
@@ -211,7 +211,7 @@ Rules: `a` confirms, `b` cancels, `x` is about home, `y` completes / opens the m
 presses mostly on `select` / `start`; program views never redefine `x`; no `↑` binding (the D-pad has it).
 `short / long`:
 
-| Button | launcher | zettai | terminal | other apps | console | shell | claude |
+| Button | launcher | kurokkuwa | terminal | other apps | console | shell | claude |
 |---|---|---|---|---|---|---|---|
 | a | Enter | Enter | Enter | Enter | Enter | Enter | Enter |
 | b | Esc | Esc | Esc / Ctrl+C | Esc | Esc / Ctrl+C | Ctrl+C | Esc / Ctrl+C |
@@ -236,7 +236,7 @@ presses mostly on `select` / `start`; program views never redefine `x`; no `↑`
 | View | a | b | l | r | select | start |
 |---|---|---|---|---|---|---|
 | launcher | Enter | Esc | Enter | Esc | help / settings | — / leave the home |
-| zettai apps | Enter | Esc | Enter | Esc | help / settings | home / close |
+| kurokkuwa apps | Enter | Esc | Enter | Esc | help / settings | home / close |
 | terminal | Enter | Esc / Ctrl+C | click | click | — | home / close |
 | other apps | Enter | Esc | click | click | — | home / close |
 | graphical, no home | Enter | Esc | click | click | — | home / — |

@@ -1,7 +1,7 @@
 """Tests never touch the owner's real configuration: every app they build is given its own folders.
 
 An app built without ``shared_dir`` reads (and, when a setting was reorganised, rewrites) the real
-``~/.config/zettai/settings.json`` and ``appearance.json``; a test that does so also depends on what the owner chose."""
+``~/.config/kurokkuwa/settings.json`` and ``appearance.json``; a test that does so also depends on what the owner chose."""
 import ast
 import unittest
 from pathlib import Path

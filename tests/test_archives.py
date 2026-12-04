@@ -12,8 +12,8 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from zettai_explorer import archives as ar
-from zettai_explorer.archives import Archive, ArchiveError, Limits
+from kurokkuwa_explorer import archives as ar
+from kurokkuwa_explorer.archives import Archive, ArchiveError, Limits
 
 
 class Tmp(unittest.TestCase):
@@ -48,7 +48,7 @@ class Tmp(unittest.TestCase):
             t.addfile(i, io.BytesIO(data))
 
     def leftovers(self):
-        return sorted(p.name for p in self.r.iterdir() if "zettai-part" in p.name)
+        return sorted(p.name for p in self.r.iterdir() if "kurokkuwa-part" in p.name)
 
 
 class NameTests(unittest.TestCase):

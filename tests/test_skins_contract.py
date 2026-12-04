@@ -5,11 +5,11 @@ import unittest
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
-from zettai_ui.fonts import has_glyphs, load_font
-from zettai_ui.metrics import make_metrics
-from zettai_ui.painter import Painter
-from zettai_ui.skin import TYPE_ROLES, contrast_ratio, make_skin, skin_class, skin_keys
-from zettai_ui.views import AppView, Columns, FooterView, HeaderView, HelpRow, HomeHeaderView, MenuRow, RowView
+from kurokkuwa_ui.fonts import has_glyphs, load_font
+from kurokkuwa_ui.metrics import make_metrics
+from kurokkuwa_ui.painter import Painter
+from kurokkuwa_ui.skin import TYPE_ROLES, contrast_ratio, make_skin, skin_class, skin_keys
+from kurokkuwa_ui.views import AppView, Columns, FooterView, HeaderView, HelpRow, HomeHeaderView, MenuRow, RowView
 
 SIZES = ((1280, 720, 295), (720, 1280, 295), (800, 480, 160), (1920, 1080, 96), (320, 240, 96))
 LONG = "a-very-long-file-name-" * 8 + "end.tar.gz"
@@ -239,7 +239,7 @@ class SkinContract(unittest.TestCase):
     def test_home_draws_everywhere(self):
         icon = pygame.Surface((64, 48), pygame.SRCALPHA)
         icon.fill((200, 80, 20, 255))
-        header = HomeHeaderView("Zettai · Home", "Applications", "14:27", "Sat 28 Nov", "83 %  ·  2 running", ("Notes", "Browser"))
+        header = HomeHeaderView("Kurokkuwa · Home", "Applications", "14:27", "Sat 28 Nov", "83 %  ·  2 running", ("Notes", "Browser"))
 
         def check(skin):
             for w, h, ppi in SIZES:
@@ -269,7 +269,7 @@ class SkinContract(unittest.TestCase):
                 skin.paint_background(p)
                 for text in awkward:
                     skin.paint_header(p, header, HeaderView(text, text, (text, text), text, True))
-                    skin.paint_header(p, header, HeaderView("Zettai", "14:27", (), text))
+                    skin.paint_header(p, header, HeaderView("Kurokkuwa", "14:27", (), text))
                     skin.paint_footer(p, pygame.Rect(0, h - lay.footer_h, w, lay.footer_h), FooterView("?", text, text, text))
                     skin.paint_message(p, lay.body, text, text)
                     for cols in (Columns(), COMPACT, Columns(kind=True), Columns(size=False, date=False, kind=False),

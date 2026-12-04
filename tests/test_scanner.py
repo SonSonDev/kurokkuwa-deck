@@ -4,8 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from zettai_media.index import MediaIndex
-from zettai_media.scanner import Scanner, describe
+from kurokkuwa_media.index import MediaIndex
+from kurokkuwa_media.scanner import Scanner, describe
 
 
 class DescribeTests(unittest.TestCase):

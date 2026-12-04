@@ -13,8 +13,8 @@ and replace what the counter does. Run it with `PYTHONPATH=src:examples python3 
 | slow work off the UI thread (`Worker`), atomic files (`write_atomic`), the log (`setup_log`) | its own data and rules, in pure modules without Pygame |
 
 ## Rules
-- Import the toolbox only from `zettai_core.shared`, `zettai_ui.shared`, `zettai_media.shared`. A test in your repository should say so (see `zettai-eh/tests/test_architecture.py`). If you need something that is not shared, ask whether two apps need it: then it is added to the list on purpose (`tests/test_shared.py`).
-- zettai-deck never imports your app: the dependency goes one way.
+- Import the toolbox only from `kurokkuwa_core.shared`, `kurokkuwa_ui.shared`, `kurokkuwa_media.shared`. A test in your repository should say so (see `kurokkuwa-eh/tests/test_architecture.py`). If you need something that is not shared, ask whether two apps need it: then it is added to the list on purpose (`tests/test_shared.py`).
+- kurokkuwa-deck never imports your app: the dependency goes one way.
 - The app does not draw: it builds view models and the skin paints them. No key is read in a screen: actions come from the keymap, so everything is remappable and works with the gamepad.
 - Every text goes through `tr()`; slow calls go through a `Worker`; an error you survive is logged (`get_logger(__name__)`), never swallowed.
 - Start the app with `setup_log("name")` then `open_window(caption, wm_class, size)`; the `wm_class` is the name the launcher follows the app by.

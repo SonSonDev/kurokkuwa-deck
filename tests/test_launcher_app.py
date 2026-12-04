@@ -13,12 +13,12 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
 from test_launcher_logic import FakeProc, FakeWindows
-from zettai_launcher.actions import ACTIONS, CONTEXTS, INTENDED_SHADOWS
-from zettai_launcher.app import LauncherApp
-from zettai_launcher.pad import PadStore
-from zettai_launcher.paths import Paths
-from zettai_core.keymap import Keymap
-from zettai_ui.layers import HelpLayer, MenuLayer
+from kurokkuwa_launcher.actions import ACTIONS, CONTEXTS, INTENDED_SHADOWS
+from kurokkuwa_launcher.app import LauncherApp
+from kurokkuwa_launcher.pad import PadStore
+from kurokkuwa_launcher.paths import Paths
+from kurokkuwa_core.keymap import Keymap
+from kurokkuwa_ui.layers import HelpLayer, MenuLayer
 
 
 class LauncherAppTests(unittest.TestCase):
@@ -30,7 +30,7 @@ class LauncherAppTests(unittest.TestCase):
         for name, exe in (("Alpha", "sh"), ("Beta", "sh"), ("Gamma", "sh"), ("Delta", "sh"), ("Ghost", "no-such-binary-xyz"), ("Quiet", "sh")):
             (r / "apps" / f"{name}.desktop").write_text(f"[Desktop Entry]\nType=Application\nName={name}\nExec={exe}\n")
         (r / "launcher.conf").write_text("hide = Quiet\nraw = Delta\n")
-        self.paths = Paths(conf=r / "launcher.conf", state=r / "state.json", pad=r / "pad.json", pad_state=r / "zettai-pad", vt=1,
+        self.paths = Paths(conf=r / "launcher.conf", state=r / "state.json", pad=r / "pad.json", pad_state=r / "kurokkuwa-pad", vt=1,
                            registry=r / "reg.json", mainpid=r / "pid", keymap=r / "keymap.json",
                            shared=r / "shared", app_dirs=(str(r / "apps"),))
         self.screen = pygame.display.set_mode((1280, 720))
@@ -267,7 +267,7 @@ class LauncherAppTests(unittest.TestCase):
 
     def test_a_window_the_launcher_did_not_start_gets_the_profile_of_its_family(self):
         self.app.focused = False
-        for app_id, family in (("firefox", "default"), ("lxterminal", "terminal"), ("zettai-comics", "zettai")):
+        for app_id, family in (("firefox", "default"), ("lxterminal", "terminal"), ("kurokkuwa-comics", "kurokkuwa")):
             self.win.wins.append((app_id, app_id))
             self.win.active = app_id
             self.app.poll()
@@ -305,7 +305,7 @@ class LauncherAppTests(unittest.TestCase):
         self.assertEqual(self.state()["profile"]["base"]["Y"], "KEY_F9")
 
     def test_leaving_removes_this_console_s_files_and_no_other(self):
-        from zettai_launcher.session import leave, write_pids
+        from kurokkuwa_launcher.session import leave, write_pids
         self.app.poll()
         other = self.paths.pad_state / "vt2.json"
         other.write_text("{}")
@@ -348,7 +348,7 @@ class LauncherAppTests(unittest.TestCase):
         self.assertEqual(self.make().keymap.resolve("home", "f9"), "home.hide")
 
     def test_renders_at_every_size_with_every_skin(self):
-        from zettai_ui.skin import skin_class, skin_keys
+        from kurokkuwa_ui.skin import skin_class, skin_keys
         for w, h, ppi in ((1280, 720, 295), (720, 1280, 295), (800, 480, 160), (1920, 1080, 96), (320, 240, 96)):
             screen = pygame.display.set_mode((w, h))
             for key in skin_keys():

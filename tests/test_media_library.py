@@ -5,8 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from zettai_media import library as lib
-from zettai_media.library import Library, LibraryTooNew, normalize_tag, parse_tag_edits
+from kurokkuwa_media import library as lib
+from kurokkuwa_media.library import Library, LibraryTooNew, normalize_tag, parse_tag_edits
 
 
 class TagParsingTests(unittest.TestCase):
@@ -110,7 +110,7 @@ class ExportTests(LibraryCase):
         out = self.dir / "export.json"
         self.lib.export_json(out)
         data = json.loads(out.read_text())
-        self.assertEqual((data["format"], data["version"]), ("zettai-library", 1))
+        self.assertEqual((data["format"], data["version"]), ("kurokkuwa-library", 1))
         other = Library()
         self.addCleanup(other.close)
         self.assertEqual(other.import_json(out), (3, ""))
@@ -119,7 +119,7 @@ class ExportTests(LibraryCase):
         self.assertEqual(other.export_data(), self.lib.export_data())
 
     def test_bad_imports_are_refused_and_change_nothing(self):
-        for bad in ([], {"format": "other"}, {"format": "zettai-library", "version": 99}, {"format": "zettai-library", "version": "1"}):
+        for bad in ([], {"format": "other"}, {"format": "kurokkuwa-library", "version": 99}, {"format": "kurokkuwa-library", "version": "1"}):
             self.assertNotEqual(self.lib.import_data(bad)[1], "")
         (self.dir / "junk.json").write_text("{not json")
         self.assertNotEqual(self.lib.import_json(self.dir / "junk.json")[1], "")
@@ -127,7 +127,7 @@ class ExportTests(LibraryCase):
         self.assertEqual(self.lib.export_data()["tags"], {})
 
     def test_hostile_entries_are_skipped(self):
-        data = {"format": "zettai-library", "version": 1, "favourites": [1, None, "relative", "/ok"], "tags": {"/a": "notalist", "/b": [3, "good"], "rel": ["x"]},
+        data = {"format": "kurokkuwa-library", "version": 1, "favourites": [1, None, "relative", "/ok"], "tags": {"/a": "notalist", "/b": [3, "good"], "rel": ["x"]},
                 "excluded": ["", "/x"]}
         self.assertEqual(self.lib.import_data(data)[1], "")
         self.assertEqual(self.lib.favourites(), ["/ok"])

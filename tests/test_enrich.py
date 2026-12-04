@@ -8,8 +8,8 @@ import wave
 import zipfile
 from pathlib import Path
 
-from zettai_media.enrich import Enricher, facts_for
-from zettai_media.index import Item, MediaIndex
+from kurokkuwa_media.enrich import Enricher, facts_for
+from kurokkuwa_media.index import Item, MediaIndex
 
 
 def probe_data(duration="200.5", tags=None, video=None):

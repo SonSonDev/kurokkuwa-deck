@@ -5,9 +5,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from zettai_media import progress as pr
-from zettai_media.index import MediaIndex
-from zettai_media.progress import MIGRATED, ProgressStore, migrate_json_progress, store_for
+from kurokkuwa_media import progress as pr
+from kurokkuwa_media.index import MediaIndex
+from kurokkuwa_media.progress import MIGRATED, ProgressStore, migrate_json_progress, store_for
 
 
 class Clock:

@@ -6,9 +6,9 @@ from pathlib import Path
 
 from PIL import Image
 
-from zettai_media import comics as c
-from zettai_media.index import MediaIndex
-from zettai_media.progress import ProgressStore
+from kurokkuwa_media import comics as c
+from kurokkuwa_media.index import MediaIndex
+from kurokkuwa_media.progress import ProgressStore
 
 
 def png(color=(200, 30, 30), size=(60, 90)) -> bytes:
@@ -147,7 +147,7 @@ class LayerTests(Tmp):
                 "pictures.zoom": "fit", "pictures.enlarge": True, "comics.step": 20, "comics.step_base": "window", "comics.screen": 90}
 
     def layer(self, saved=None, **over):
-        from zettai_media.comic_viewer import ComicViewerLayer
+        from kurokkuwa_media.comic_viewer import ComicViewerLayer
         values = {**self.SETTINGS, **over}
         self.saved = {}
         prog = c.ReadingProgress(self.store())
@@ -166,7 +166,7 @@ class LayerTests(Tmp):
         self.assertEqual(asked, [L])
 
     def test_after_pages_are_removed_the_reader_shows_the_rewritten_book_from_the_given_page(self):
-        from zettai_media import comic_edit
+        from kurokkuwa_media import comic_edit
         L = self.layer()
         L.go_to_page(5)
         res = comic_edit.remove_pages(L.book.path, ["01.png", "02.png", "06.png"])
@@ -196,7 +196,7 @@ class LayerTests(Tmp):
         self.assertTrue(L.bars)
 
     def test_a_book_read_over_a_network_can_ask_for_parallel_loading_in_every_layout(self):
-        from zettai_media.comic_viewer import ComicViewerLayer
+        from kurokkuwa_media.comic_viewer import ComicViewerLayer
 
         class Online(ComicViewerLayer):
             loader_workers = 2
@@ -331,7 +331,7 @@ class LayerTests(Tmp):
 
 class PreviewTests(Tmp):
     def test_the_first_page_is_the_preview(self):
-        from zettai_explorer.preview import PreviewLimits, build_preview
+        from kurokkuwa_explorer.preview import PreviewLimits, build_preview
         path = self.cbz(extra=[("ComicInfo.xml", "<ComicInfo><Series>Zed</Series></ComicInfo>")])
         data = build_preview(path, PreviewLimits())
         self.assertEqual(data.kind, "image")
@@ -340,7 +340,7 @@ class PreviewTests(Tmp):
         self.assertEqual((facts["Pages"], facts["Series"]), ("3", "Zed"))
 
     def test_unreadable_book_and_previews_turned_off(self):
-        from zettai_explorer.preview import PreviewLimits, build_preview
+        from kurokkuwa_explorer.preview import PreviewLimits, build_preview
         (self.r / "bad.cbz").write_bytes(b"nope")
         self.assertEqual(build_preview(self.r / "bad.cbz", PreviewLimits()).kind, "info")
         self.assertEqual(build_preview(self.cbz(), PreviewLimits(images=False)).kind, "info")

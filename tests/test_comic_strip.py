@@ -1,6 +1,6 @@
 import unittest
 
-from zettai_media.comic_strip import Strip
+from kurokkuwa_media.comic_strip import Strip
 
 VW, VH = 1000, 600
 

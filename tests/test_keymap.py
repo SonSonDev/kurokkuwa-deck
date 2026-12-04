@@ -3,10 +3,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from zettai_core.actions import Action, Context
-from zettai_core.keymap import (RESERVED_CHORDS, ConflictError, Keymap, ReservedChordError, context_chain,
+from kurokkuwa_core.actions import Action, Context
+from kurokkuwa_core.keymap import (RESERVED_CHORDS, ConflictError, Keymap, ReservedChordError, context_chain,
                                 format_chord, load_keymap, normalize_chord)
-from zettai_explorer.actions import ACTIONS, CONTEXTS
+from kurokkuwa_explorer.actions import ACTIONS, CONTEXTS
 
 C = {"global": Context(None, "App"), "list": Context("global", "Moving"), "browser": Context("list", "Files"),
      "viewer": Context("global", "Viewer")}
