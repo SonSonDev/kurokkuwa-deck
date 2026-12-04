@@ -1,7 +1,7 @@
 """Clock and battery text for status bars. Pure: reads /sys, never raises.
 
-The charge comes from the `batt` command (estimated from the voltage: the power chip's own gauge
-over-reads by about 70 points on the uConsole). Without `batt`, or on another machine, it falls back
+The charge comes from the `batt` command (usable charge estimated from the voltage; the power chip's own
+gauge does not reach zero when the uConsole shuts down). Without `batt`, or on another machine, it falls back
 to the gauge the system reports. `batt` runs in a background thread and is cached, so drawing never waits.
 """
 from __future__ import annotations
