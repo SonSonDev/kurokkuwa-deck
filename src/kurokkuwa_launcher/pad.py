@@ -17,10 +17,14 @@ from kurokkuwa_core.jsonstore import read_json, write_json
 from kurokkuwa_core.log import get as get_logger
 
 from . import pad_migrate
+from .programs import PROGRAMS, read_console
 log = get_logger(__name__)
 
 BUTTONS = ["A", "B", "X", "Y", "L", "R", "SELECT", "START"]  # L/R are the mouse buttons: their click always goes through, keys are added
-BINDING_RE = re.compile(r"^KEY_[A-Z0-9_]+(\+KEY_[A-Z0-9_]+)*$")
+_CHORD = r"KEY_[A-Z0-9_]+(\+KEY_[A-Z0-9_]+)*"
+# keys held together; chords sent one after the other (","); or a text typed at a console ("TYPE:…", program views)
+BINDING_RE = re.compile(rf"^({_CHORD}(,{_CHORD}){{0,7}}|TYPE:[^\x00-\x1f]{{1,200}})$")
+SPARSE = ("app:", "program:")           # views that keep only their changes over a parent
 HOME_KEYS = "KEY_LEFTCTRL+KEY_LEFTALT+KEY_H"
 CLOSE_KEYS = "KEY_LEFTALT+KEY_F4"                                                        # the home's compositor closes the app
 SETTINGS_KEYS = "KEY_LEFTCTRL+KEY_COMMA"
@@ -70,6 +74,8 @@ PRESETS = [(N_("None"), ""), (N_("Capture a key…"), "@capture"), (N_("Enter"),
            (N_("Settings (Ctrl+,)"), SETTINGS_KEYS), (N_("Play or pause"), "KEY_PAUSE"), (N_("Close app (Alt+F4)"), CLOSE_KEYS),
            (N_("Launcher home (Ctrl+Alt+H)"), HOME_KEYS)]
 
+PROGRAM_PRESETS = ("TYPE:claude", "TYPE:home", "KEY_ESC,KEY_ESC", "KEY_LEFTCTRL+KEY_B,KEY_LEFTCTRL+KEY_B",
+                   "KEY_LEFTCTRL+KEY_R", "KEY_LEFTSHIFT+KEY_TAB", "KEY_LEFTCTRL+KEY_L")      # offered in program views only
 _MOD_KEYS = {"ctrl": "KEY_LEFTCTRL", "alt": "KEY_LEFTALT", "shift": "KEY_LEFTSHIFT", "super": "KEY_LEFTMETA"}
 _SPECIAL = {"enter": "ENTER", "escape": "ESC", "tab": "TAB", "space": "SPACE", "backspace": "BACKSPACE",
             "delete": "DELETE", "insert": "INSERT", "left": "LEFT", "right": "RIGHT", "up": "UP", "down": "DOWN",
@@ -79,8 +85,12 @@ _SPECIAL = {"enter": "ENTER", "escape": "ESC", "tab": "TAB", "space": "SPACE", "
 def binding_label(b: str) -> str:
     if not b:
         return "—"
+    if b.startswith("TYPE:"):
+        return tr("Type “{text}”", text=b[5:])
+    if "," in b:
+        return ", ".join(binding_label(part) for part in b.split(","))
     txt = "+".join(KEY_LABELS.get(p[4:], p[4:]) for p in b.split("+"))
-    return txt + (" " + tr("(Home)") if b == "KEY_LEFTCTRL+KEY_LEFTALT+KEY_H" else "")
+    return txt + (" " + tr("(Home)") if b == HOME_KEYS else "")
 
 
 def chord_to_binding(chord: str) -> str | None:
@@ -103,13 +113,15 @@ def chord_to_binding(chord: str) -> str | None:
 
 
 class PadStore:
-    """All profiles: the launcher's, one per family of windows, and per app only what the user changed there (an empty
-    binding there means "nothing"). `family` names the family of an app (by name); `on_change` runs after every edit."""
+    """All profiles: the launcher's, one per family of windows, and per app or console program only what the user changed
+    there (an empty binding there means "nothing"). `family` names the family of an app (by name), `console` gives the
+    console's own buttons; `on_change` runs after every edit."""
 
     def __init__(self, path: Path, on_change: Callable[[], None] = lambda: None,
-                 family: Callable[[str], str] = lambda name: "default"):
+                 family: Callable[[str], str] = lambda name: "default", console: Callable[[], dict] = read_console):
         self.path = Path(path)
-        self.on_change, self.family = on_change, family
+        self.on_change, self.family, self.console = on_change, family, console
+        self.clear_line = True                     # at a shell, erase a line already begun before typing a command
         self.profiles: dict[str, dict] = copy.deepcopy(DEFAULT_PAD)
         self.long_ms = LONG_MS
         self.problems: list[str] = []
@@ -127,7 +139,7 @@ class PadStore:
         """Another home (on another console) may have saved the file."""
         if self._stamp() == self._seen:
             return False
-        self.profiles, self.long_ms = copy.deepcopy(DEFAULT_PAD), LONG_MS
+        self.profiles, self.long_ms, self.clear_line = copy.deepcopy(DEFAULT_PAD), LONG_MS, True
         self._load()
         return True
 
@@ -147,10 +159,10 @@ class PadStore:
             self._migrate(data, version)
             return
         self.long_ms = clamp_long(raw.get("long_ms") if raw is not None else None)
+        self.clear_line = (raw or {}).get("clear_line") is not False
         for name, prof in data.items():
             if isinstance(prof, dict):
-                app = name.startswith("app:")
-                self.profiles[name] = {m: clean_map(prof.get(m), empty=app) for m in MAPS}
+                self.profiles[name] = {m: clean_map(prof.get(m), empty=name.startswith(SPARSE)) for m in MAPS}
 
     def _migrate(self, data: dict, version: int) -> None:
         """Bring a saved file up to date, once; the file as it was is kept beside it."""
@@ -166,23 +178,28 @@ class PadStore:
             log.debug("_migrate: ignored %s", exc)
 
     def effective(self, scope: str, family: str | None = None) -> dict:
-        """The maps that apply for `scope`: an app's changes over its family's profile."""
+        """The maps that apply for `scope`: an app's changes over its family's profile, a program's over the console's."""
         own = self.profiles.get(scope)
-        if not scope.startswith("app:"):
+        if not scope.startswith(SPARSE):
             return {m: dict((own or self.profiles["default"])[m]) for m in MAPS}
-        family = family if family in self.profiles else self.family(scope[4:])
-        out = {m: dict(self.profiles[family][m]) for m in MAPS}
-        for button in BUTTONS:
-            if own and button in own["base"] and button not in own["long"]:
-                out["long"].pop(button, None)          # a redefined button does not keep the family's long action
-        for m in MAPS:
-            out[m].update((own or {}).get(m, {}))
-            out[m] = {b: v for b, v in out[m].items() if v}
+        if scope.startswith("program:"):
+            parent, layers = self.console(), [PROGRAMS.get(scope), own]
+        else:
+            family = family if family in self.profiles else self.family(scope[4:])
+            parent, layers = self.profiles[family], [own]
+        out = {m: dict(parent[m]) for m in MAPS}
+        for layer in filter(None, layers):
+            for button in BUTTONS:
+                if button in layer["base"] and button not in layer["long"]:
+                    out["long"].pop(button, None)          # a redefined button does not keep the parent's long action
+            for m in MAPS:
+                out[m].update(layer.get(m, {}))
+                out[m] = {b: v for b, v in out[m].items() if v}
         return out
 
     def profile_for(self, ctx: str, family: str = "default") -> dict:
-        """What is published for a context: 'launcher', a family, or 'app:<Name>' (over the app's family)."""
-        if not ctx.startswith("app:") and ctx not in self.profiles:
+        """What is published for a context: 'launcher', a family, 'app:<Name>' (over the app's family) or 'program:<name>'."""
+        if not ctx.startswith(SPARSE) and ctx not in self.profiles:
             ctx = family if family in self.profiles else "default"
         return {**self.effective(ctx, family if ctx.startswith("app:") else None), "long_ms": self.long_ms}
 
@@ -194,22 +211,27 @@ class PadStore:
         return any(self.profiles.get(scope, {}).get(m) for m in MAPS)
 
     def save(self) -> None:
-        write_json(self.path, {"version": PAD_VERSION, "long_ms": self.long_ms, "profiles": self.profiles})
+        write_json(self.path, {"version": PAD_VERSION, "long_ms": self.long_ms, "clear_line": self.clear_line,
+                               "profiles": self.profiles})
         self._seen = self._stamp()
 
     def set_binding(self, scope: str, button: str, kind: str, binding: str | None) -> None:
-        """Set one press (`kind`: "base" = short, "long"). "" = nothing; None = follow the family again (apps only)."""
-        app = scope.startswith("app:")
+        """Set one press (`kind`: "base" = short, "long"). "" = nothing; None = follow the parent again (sparse views)."""
+        sparse = scope.startswith(SPARSE)
+        short_before = self.effective(scope)["base"].get(button, "") if sparse else ""
         prof = self.profiles.setdefault(scope, {m: {} for m in MAPS})
-        if binding or (binding == "" and app):
+        if binding or (binding == "" and sparse):
             prof[kind][button] = binding
         else:
             prof[kind].pop(button, None)
-        if app and kind == "long" and binding and button not in prof["base"]:
-            inherited = self.profiles[self.family(scope[4:])]["base"].get(button, "")
-            prof["base"][button] = inherited                    # so that the short press stays what it was
-        if app and not any(prof.values()):
+        if sparse and kind == "long" and binding and button not in prof["base"]:
+            prof["base"][button] = short_before                    # so that the short press stays what it was
+        if sparse and not any(prof.values()):
             del self.profiles[scope]
+        self._changed()
+
+    def set_clear_line(self, on: bool) -> None:
+        self.clear_line = on
         self._changed()
 
     def set_long_ms(self, value: int) -> None:
@@ -217,8 +239,8 @@ class PadStore:
         self._changed()
 
     def reset(self, scope: str) -> None:
-        """An app forgets its changes; the others return to their factory values."""
-        if scope.startswith("app:"):
+        """A sparse view forgets its changes; the others return to their factory values."""
+        if scope.startswith(SPARSE):
             self.profiles.pop(scope, None)
         else:
             self.profiles[scope] = copy.deepcopy(DEFAULT_PAD[scope])
@@ -265,8 +287,8 @@ class PadPublisher:
     console, so that several homes never overwrite each other. The service only believes a live process of the console's
     user, hence the pid and its start time."""
 
-    def __init__(self, folder: Path, vt: int, pid: int | None = None):
-        self.path, self.vt = Path(folder) / f"vt{vt}.json", vt
+    def __init__(self, folder: Path, vt: int, pid: int | None = None, suffix: str = ""):
+        self.path, self.vt = Path(folder) / f"vt{vt}{suffix}.json", vt      # suffix ".agent": the console agent's file
         self.pid = pid or os.getpid()
 
     def publish(self, context: str, profile: dict, raw: bool = False) -> None:

@@ -38,6 +38,8 @@ src/
     running.py windows.py         apps kept in the background, followed through `wlrctl` (injectable runner)       (pure)
     pad.py pad_editor.py          gamepad profiles and the state machine of their editor                           (pure)
     pad_migrate.py                upgrades profile files saved by earlier versions                                 (pure)
+    programs.py                   buttons per console program: defaults, console fallback, program in front      (pure)
+    agent.py                      user service: publishes each console's program view, types bound commands
     padfollow.py session.py           mapping following the window in front, published per console; pid files of a home
     screens.py actions.py paths.py   recents / hidden / gamepad lists as toolkit layers; actions; every file path
     app.py                        window, loop, signals (USR1), polling every 0.5 s, routing chord -> action -> layer or grid

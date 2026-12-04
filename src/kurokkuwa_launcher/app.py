@@ -39,6 +39,7 @@ from .desktop import AppEntry, load_apps, load_conf
 from .home import HomeState
 from .pad import FAMILIES
 from .pad_editor import PadEditor
+from .programs import PROGRAMS
 from .session import leave, write_pids
 from .padfollow import PadFollower
 from .paths import Paths
@@ -317,7 +318,8 @@ class LauncherApp(AppShell):
 
     def _pad_screen(self):
         apps = sorted(self.pad.apps, key=lambda n: (self.pad.family_of_app(n) != "kurokkuwa", n.casefold()))
-        scopes = ["launcher", *FAMILIES, *("app:" + n for n in apps)]
+        programs = sorted({*PROGRAMS, *(s for s in self.pad.store.profiles if s.startswith("program:"))}, reverse=True)
+        scopes = ["launcher", *FAMILIES, *programs, *("app:" + n for n in apps)]
         here = None if self.home.current.special else "app:" + self.home.current.name
         self._buttons_screen = pad_layer(PadEditor(self.pad.store, scopes, here))
         self.pad.set_factory(True)

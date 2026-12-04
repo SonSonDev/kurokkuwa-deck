@@ -1,5 +1,12 @@
 # Decisions (newest first)
 
+## 2026-12-04 — Buttons per console program, typed commands, key sequences
+- Owner: the accepted proposal (`GAMEPAD-MAPPING.md`), « ok » to the second step.
+- `kurokkuwa_launcher.agent` runs as the user: reads tmux, publishes `vt<N>.agent.json`, types through `tmux send-keys` after a last check. `gamepad-keys` types no text: it writes a request.
+- Program views are sparse over the console's buttons (`/etc/gamepad-keys.conf`); bindings gain `KEY_A,KEY_B` (sequence) and `TYPE:text`.
+- Limits: text consoles with tmux only (not yet the terminals of a home); the view in the tmux bar and an on-demand « what do my buttons do » are not done.
+- Back out: disable the user service; `git revert`.
+
 ## 2026-12-04 — The explorer is called « Files »
 - Owner: « je veux renommer kurokkuwa explorer en Files ».
 - Display name `Files`, command `files`, package `kurokkuwa_files`, window class `kurokkuwa-files`, desktop entry and user folder renamed alike. The settings group « Explorer » is now « Browsing » (its category is already « Files »); setting keys (`explorer.*`) are unchanged, so nothing saved is lost.

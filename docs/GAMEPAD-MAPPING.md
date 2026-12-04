@@ -1,7 +1,8 @@
 # Gamepad — free mapping in every view (proposal, to review before any code)
 
 > **Status (2026-12-04): phase 1 is written** (short and long presses, per-app views, new defaults, rescue, screen off).
-> Phase 2 (views per program, typed commands, key sequences) is not. Implementation choices: `DECISIONS.md`.
+> Phase 2 (views per program, typed commands, key sequences) is written for text consoles; terminals of a home, the tmux bar
+> and the on-demand help are not. Implementation choices: `DECISIONS.md`.
 
 ## 0. The owner's answers (2026-12-04) — they win over the text below
 1. Views **per app** (not per screen inside an app).

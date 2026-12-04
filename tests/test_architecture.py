@@ -16,7 +16,7 @@ ALLOWED = {
 }
 # modules of the app that must stay free of Pygame (pure logic: unit-tested without a display)
 PURE_APP_MODULES = {"browser.py", "listing.py", "picking.py", "settings.py", "actions.py", "fileops.py", "trash.py", "jobs.py", "preview.py"}
-PURE_LAUNCHER_MODULES = {"desktop.py", "state.py", "home.py", "pad.py", "pad_editor.py", "pad_migrate.py", "running.py", "windows.py",
+PURE_LAUNCHER_MODULES = {"desktop.py", "state.py", "home.py", "pad.py", "pad_editor.py", "pad_migrate.py", "programs.py", "running.py", "windows.py",
                          "actions.py", "paths.py"}
 PURE_SILENTFILL_MODULES = {"client.py", "connection.py", "state.py", "rows.py", "system.py", "actions.py", "localfiles.py", "transfer.py"}
 PURE_MEDIA_MODULES = {"filekinds.py", "viewing.py", "thumbs.py", "comics.py", "comic_strip.py", "gallery.py",

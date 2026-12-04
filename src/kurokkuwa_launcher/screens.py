@@ -104,6 +104,8 @@ def pad_layer(editor: PadEditor) -> ActionListLayer:
         return None
 
     def banner() -> str:
+        if editor.mode == "type":
+            return editor.message or tr("Type the command, then Enter  ·  Esc cancels")
         if editor.mode == "capture":
             return tr("Press the new key (a modifier alone works too)  ·  Esc cancels")
         return editor.message
