@@ -49,6 +49,7 @@ CACHE_ITEMS = 60               # thumbnails and text snippets kept in memory
 
 
 class App(AppShell):
+    vault_id = APP_NAME
     def __init__(self, screen: pygame.Surface, *, server: str | None = None, cfg_dir: Path | None = None,
                  shared_dir: Path | None = None, ppi: float | None = None, use_default_keys: bool = False,
                  client_factory=SilentFillClient, downloads: Path | None = None):
@@ -499,6 +500,7 @@ class App(AppShell):
         clock = pygame.time.Clock()
         pygame.key.set_repeat(350, 45)
         self.ball.start()
+        self.guard_vault()
         self.start()
         try:
             while self.running:
@@ -516,6 +518,7 @@ class App(AppShell):
         """One turn of the loop (also driven by the tests)."""
         for ev in pygame.event.get():
             self.handle_event(ev)
+        self.watch_vault()
         if self.worker.poll() | self.uploader.poll():
             self.dirty = True
         self._auto_refresh()

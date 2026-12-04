@@ -1,5 +1,11 @@
 # Decisions (newest first)
 
+## 2026-12-04 — Vault, whole applications before the comics
+- Owner: « ok » to going on, with whole applications recommended first.
+- The prompt of a locked app is not a layer: the shell draws it alone and routes every key to it, so no screen needs to know the vault.
+- Esc never quits a running app from the prompt (one press too many must not lose work or stop transfers); the quit key does.
+- Rules are window classes beside the code hash; changed only while open. Back out: `git revert`.
+
 ## 2026-12-04 — Vault, first step: the code and the state
 - Owner: asked to think about a vault; the proposal (`VAULT.md`) accepted with « ok ». V1 hides nothing yet.
 - One action, `vault.toggle` (ctrl+alt+v), instead of separate « open » and « lock »: one gamepad combination is enough, and locking is immediate.

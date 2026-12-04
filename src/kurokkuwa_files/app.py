@@ -68,6 +68,7 @@ APP_NAME = "kurokkuwa-files"
 
 
 class App(AppShell):
+    vault_id = APP_NAME
     def __init__(self, screen: pygame.Surface, *, start_dir: str, cfg_dir: Path | None = None,
                  shared_dir: Path | None = None, ppi: float | None = None, use_default_keys: bool = False,
                  trash: Trash | None = None, cache_dir: Path | None = None, data_dir: Path | None = None,
@@ -544,6 +545,7 @@ class App(AppShell):
         clock = pygame.time.Clock()
         pygame.key.set_repeat(350, 45)
         self.ball.start()
+        self.guard_vault()
         try:
             self._loop(clock)
         finally:
@@ -563,6 +565,7 @@ class App(AppShell):
         while self.running:
             for ev in pygame.event.get():
                 self.handle_event(ev)
+            self.watch_vault()
             self.files.tick()
             for b in self.browsers:
                 if b.poll():

@@ -205,7 +205,7 @@ class AppTests(unittest.TestCase):
         self.assertIn("vault", self.settings_groups(), "to set it up")
         self.assertEqual(self.menu_labels(), ["Settings…"])
         self.make_code()
-        self.assertEqual(self.menu_labels(), ["Lock the vault", "Settings…"])
+        self.assertEqual(self.menu_labels(), ["Lock the vault", "Put this app in the vault", "Settings…"])
         self.assertIn("vault", self.settings_groups())
         self.press("ctrl+alt+v")
         self.assertEqual(self.menu_labels(), ["Settings…"])

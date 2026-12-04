@@ -13,28 +13,31 @@ from .pad_editor import PadEditor
 from .running import Running
 
 
-def recents_layer(running: Running, on_resume: Callable[[object], None]) -> ActionListLayer:
+def recents_layer(running: Running, on_resume: Callable[[object], None], shown: Callable[[], list]) -> ActionListLayer:
     """Apps kept in the background; Enter resumes, Tab closes, the last row closes all."""
     def rows() -> list[MenuRow]:
         out = []
-        for e in running.entries:
+        entries = shown()
+        for e in entries:
             sub = tr("closing…") if e.closing else (tr("terminal") if e.title == "launcher:" + e.name else e.title or tr("opening…"))
             out.append(MenuRow(e.name, sub))
-        if running.entries:
+        if entries:
             out.append(MenuRow(tr("Close all")))
         return out
 
     def on_action(action: str, cursor: int) -> str | None:
-        n = len(running.entries)
+        entries = shown()
+        n = len(entries)
         if action in ("nav.cancel", "recents.back"):
             return CLOSE
         if action == "recents.resume" and n:
             if cursor < n:
-                on_resume(running.entries[cursor])
+                on_resume(entries[cursor])
             else:
-                running.close_all()
+                for e in list(entries):
+                    running.close(e)
         elif action == "recents.close" and cursor < n:
-            running.close(running.entries[cursor])
+            running.close(entries[cursor])
         return None
 
     return ActionListLayer(tr("Recent apps"), "recents", rows, on_action)

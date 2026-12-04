@@ -46,6 +46,7 @@ from .paths import Paths
 from .running import Running
 from .screens import hidden_layer, pad_layer, recents_layer
 from .state import SORTS, load_state
+from .vault_apps import VaultApps
 from .windows import Windows
 from kurokkuwa_core.log import get as get_logger, setup as setup_log
 _log = get_logger(__name__)
@@ -54,7 +55,7 @@ APP_ID = "launcher-ui"  # Wayland app_id of the launcher window: launcher-home a
 SORT_LABELS = {"az": N_("Alphabetical"), "custom": N_("Custom"), "usage": N_("Most used")}
 
 
-class LauncherApp(AppShell):
+class LauncherApp(VaultApps, AppShell):
     TOAST_SECONDS = 15                    # long enough to read « did not open — H hides it »
 
     def __init__(self, screen: pygame.Surface, paths: Paths | None = None, *, windows: Windows | None = None,
@@ -70,7 +71,8 @@ class LauncherApp(AppShell):
         self.conf = load_conf(self.paths.conf)
         all_apps, default_hidden = load_apps(self.conf, self.paths.app_dirs)
         self.state = load_state(self.paths.state)
-        self.home = HomeState(all_apps, default_hidden, self.state)
+        self._concealed = self.vault.concealed_apps()      # what the vault leaves out of every list
+        self.home = HomeState(all_apps, default_hidden, self.state, self._is_concealed)
         progress(0.6, "Interface…")
         self.use_default_keys = use_default_keys
         self.keymap = Keymap(ACTIONS, CONTEXTS) if use_default_keys else load_keymap(ACTIONS, CONTEXTS, self.paths.keymap)
@@ -227,7 +229,7 @@ class LauncherApp(AppShell):
         elif action == "home.launch":
             self.activate(h.current)
         elif action == "home.recents":
-            self.layers.append(recents_layer(self.running, self._resume))
+            self.layers.append(recents_layer(self.running, self._resume, self._running_shown))
         elif action == "home.hide":
             self._hide(self._toast_app if time.monotonic() < self._toast_until and self._toast_app else None)
         elif action == "home.move":
@@ -289,11 +291,11 @@ class LauncherApp(AppShell):
             return MenuItem(label, hint, run=lambda: self.run_action(action))
         keys = self.keymap.keys_for("home.recents")
         real, st = not self.home.current.special, self.state
-        items = [does(tr("Recent apps…"), "home.recents", format_chord(keys[0]) if keys else "")] if self.running.entries else []
+        items = [does(tr("Recent apps…"), "home.recents", format_chord(keys[0]) if keys else "")] if self._running_shown() else []
         items.append(MenuItem(tr("Sort…"), tr_var(SORT_LABELS[st.sort]), run=lambda: self.layers.append(self._sort_menu())))
         if real:
             items += [does(tr("Move the selected icon"), "home.move"), does(tr("Hide the selected icon"), "home.hide")]
-        items += self.menu_tail()
+        items += self._vault_item() + self.menu_tail()
         return MenuLayer(tr("Actions"), items, key="actions")
 
     def _sort_menu(self) -> MenuLayer:
@@ -309,7 +311,8 @@ class LauncherApp(AppShell):
         self._save_state()
 
     def _pad_screen(self):
-        apps = sorted(self.pad.apps, key=lambda n: (self.pad.family_of_app(n) != "kurokkuwa", n.casefold()))
+        gone = {a.name for a in self.home.all_apps if self._is_concealed(a)}
+        apps = sorted(set(self.pad.apps) - gone, key=lambda n: (self.pad.family_of_app(n) != "kurokkuwa", n.casefold()))
         programs = sorted({*PROGRAMS, *(s for s in self.pad.store.profiles if s.startswith("program:"))}, reverse=True)
         scopes = ["launcher", *FAMILIES, *programs, *("app:" + n for n in apps)]
         here = None if self.home.current.special else "app:" + self.home.current.name
@@ -322,6 +325,8 @@ class LauncherApp(AppShell):
         self.running.refresh()
         while self.running.failed:
             name = self.running.failed.pop()
+            if any(a.name == name and self._is_concealed(a) for a in self.home.all_apps):
+                continue
             self._set_toast(tr("“{name}” did not open     H  hides it", name=name), app=name)
         self.pad.set_factory(any(layer is self._buttons_screen for layer in self.layers))
         self.pad.poll(self.focused)
@@ -340,18 +345,19 @@ class LauncherApp(AppShell):
         total_rows = -(-len(h.apps) // vp.columns)
         h.top = scroll_to(h.top, h.selected // vp.columns, vp.rows, total_rows)
         first = h.top * vp.columns
-        names = {e.name for e in self.running.entries if e.visible}
-        starting = {e.name for e in self.running.entries if e.starting}
+        running = self._running_shown()
+        names = {e.name for e in running if e.visible}
+        starting = {e.name for e in running if e.starting}
         spin = (time.monotonic() * 300) % 360
         views = [AppView(i, a.name, None if a.special else find_icon(a.icon), a.special,
                          a.name in names, a.name in starting, spin, i == h.selected, h.moving and i == h.selected)
                  for i, a in enumerate(h.apps) if first <= i < first + vp.rows * vp.columns]
         keys = self.keymap.keys_for("app.help")
         battery = battery_text()
-        parts = ([tr("{n} running", n=len(self.running.entries))] if self.running.entries else [])
+        parts = ([tr("{n} running", n=len(running))] if running else [])
         header = HomeHeaderView(tr("Kurokkuwa · Home"), tr("Applications"), time.strftime("%H:%M"), format_day(),
                                 "  ·  ".join(parts),
-                                tuple(e.name for e in self.running.entries if e.visible))
+                                tuple(e.name for e in running if e.visible))
         draw_home(p, header, views, h.top, len(h.apps),
                   FooterView(format_chord(keys[0]) if keys else "–", tr("shortcuts"), battery or trn("{n} app", "{n} apps", len(h.real_apps)), self._toast))
         for layer in self.layers:
@@ -379,6 +385,9 @@ class LauncherApp(AppShell):
             self.on_ball(self.ball.poll(held_modifiers(), active=self.focused))
             if self.layers.is_live():
                 self.dirty = True
+            if self.watch_vault() and not self.focused:      # no old frame with what has just been locked
+                self.render()
+                pygame.display.flip()
             if signals.get("home"):
                 signals["home"] = False
                 self.go_home()

@@ -1,7 +1,7 @@
 # Vault (proposal, to review before any code)
 
-Status: **V1 done** (2026-12-04, approved with « ok »): the code, the state, the prompt and the settings; **nothing is
-protected yet**. V2 and later are still proposals. Replaces section 7 of `COMICS-LIBRARY.md`; section 8 (the seams
+Status: **V1 and V3 done** (2026-12-04): the code, the state, the prompt, the settings, and **whole applications** (the
+second « ok » took the recommended order, applications before Comics). V2, V4 and later are still proposals. Replaces section 7 of `COMICS-LIBRARY.md`; section 8 (the seams
 already built into Comics) stays valid.
 
 Working assumptions (the recommendations, taken after the owner's « ok »; any of them may be changed):
@@ -61,6 +61,21 @@ The settings of the vault show only when there is no code yet or the vault is op
 vault… » to the Actions menu; invisible also removes the action from the help and the shortcut editor while locked. The
 documentation, the repository and the vault file itself still show that the feature exists.
 
+## 4b. Whole applications (V3, done)
+- A rule is the window class of an application (`StartupWMClass`; its name when the entry declares none). Put in or taken
+  out while open: the app's own Actions menu, or the launcher's for the selected entry.
+- An app that cooperates (`AppShell.vault_id`, `guard_vault`, `watch_vault`: Files, Gallery, Comics, Silent Fill, and
+  applications outside this repository) shows only the prompt while locked: nothing is drawn behind it and no key, text
+  or ball movement reaches it. At the start, Esc ends the app. Under a running app, Esc only clears what was typed and the
+  quit key leaves (an app with unsaved work then asks, behind the prompt: unlock to answer).
+- Other programs can only be left out of the launcher: started elsewhere, they open.
+- The launcher drops a locked app from the grid, the hidden apps, the recent apps, the header, its notices and the gamepad
+  views; it keeps its place in a custom order.
+- A damaged vault file: every cooperating app that asks stays locked; the launcher cannot know the names and lists them all.
+- Limits: pictures stay in memory behind the prompt; work already running (downloads, scans) goes on; the system's window
+  switcher still shows the window and its title; entries in other menus are untouched. No log filter: paths in an
+  unexpected error may still be written.
+
 ## 5. Where a protected thing can leak (inventory)
 | Place | What leaks | Treatment |
 |---|---|---|
@@ -108,7 +123,7 @@ documentation, the repository and the vault file itself still show that the feat
 |---|---|---|
 | V1, done | core module, prompt, settings, lock by the same shortcut | a code that opens and closes, nothing protected yet |
 | V2 | Comics: gate, rules, caches, backups, `comics FILE` | comics, tags, collections, folders can be hidden |
-| V3 | launcher and `kurokkuwa` log filter; whole applications | applications can be hidden |
+| V3, done but the log filter | launcher and `kurokkuwa` log filter; whole applications | applications can be hidden |
 | V4 | explorer: listing, search, preview, trash, archives, file operations | no way round through the explorer |
 | V5 | trials on the device | |
 | V6 | level 2, separate proposal | |
@@ -121,6 +136,6 @@ The card is not encrypted; neither `gocryptfs` nor `fscrypt` is installed; the p
 be tried without limit): a real passphrase is needed, and losing it loses the files.
 
 ## 10. Left for the owner
-1. Next: Comics (V2), or whole applications (V3)?
+1. Next: Comics and its comics, tags, collections and folders (V2, then V4 for the explorer)?
 2. Which gamepad combination for `ctrl+alt+v`?
 3. Level 2: wanted at all?

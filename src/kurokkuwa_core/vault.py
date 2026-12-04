@@ -84,6 +84,8 @@ class Vault:
         try:
             bytes.fromhex(data["salt"]), bytes.fromhex(data["hash"])
             int(data.get("failures", 0)), float(data.get("failed_at", 0))
+            if not all(isinstance(a, str) for a in _list(data.get("apps", []))):
+                raise ValueError("apps")
         except (KeyError, TypeError, ValueError, AttributeError):
             log.warning("the vault file is damaged")
             return {}
@@ -104,7 +106,7 @@ class Vault:
         if self.has_code and not self.unlocked():
             raise PermissionError("the vault is locked")
         salt = secrets.token_bytes(16)
-        self._save({"version": VERSION, "salt": salt.hex(), "hash": _digest(chords, salt).hex(), "failures": 0, "failed_at": 0})
+        self._save({"apps": (self._record() or {}).get("apps", []), "version": VERSION, "salt": salt.hex(), "hash": _digest(chords, salt).hex(), "failures": 0, "failed_at": 0})
         self._open(None)
 
     def wait_left(self) -> float:
@@ -137,6 +139,30 @@ class Vault:
 
     def _save(self, record: dict) -> None:
         write_atomic(self.config, _json(record), private=True, fsync=True)
+
+    # --- what it holds: whole applications, by the class of their window (or their name when they declare none)
+    def protects(self, app: str) -> bool:
+        """Whether a rule covers this application. With a damaged file nobody can tell: yes."""
+        record = self._record()
+        return record is not None and (not record or app in record.get("apps", ()))
+
+    def concealed(self, app: str) -> bool:
+        """Covered by a rule, and the vault is closed."""
+        return self.protects(app) and not self.unlocked()
+
+    def concealed_apps(self) -> frozenset[str]:
+        """The applications to leave out of a list now. Empty with a damaged file: their names are not known then."""
+        record = self._record()
+        return frozenset(record.get("apps", ())) if record and not self.unlocked() else frozenset()
+
+    def set_protected(self, app: str, protected: bool) -> None:
+        """Put an application in the vault or take it out. Only while open. Raises OSError."""
+        with self._exclusive(self.config):
+            if not self.unlocked():
+                raise PermissionError("the vault is locked")
+            record = self._record()
+            apps = set(record.get("apps", ())) - {app}
+            self._save({**record, "apps": sorted(apps | {app} if protected else apps)})
 
     # --- open or closed
     def unlocked(self) -> bool:
@@ -217,6 +243,12 @@ class Vault:
         finally:
             if handle is not None:
                 os.close(handle)
+
+
+def _list(value) -> list:
+    if not isinstance(value, list):
+        raise ValueError("not a list")
+    return value
 
 
 def _json(data: dict) -> str:

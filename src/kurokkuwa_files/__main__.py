@@ -75,6 +75,8 @@ def main(argv: list[str] | None = None) -> int:
     screen = open_window(caption, wm_class, size)
     app = App(screen, start_dir=os.path.dirname(target) if opened else args.folder, use_default_keys=args.default_keys,
               pick=request, pick_result=Path(args.result) if request else None)
+    if args.gallery:
+        app.vault_id = "kurokkuwa-gallery"             # the Gallery of the launcher is put in the vault on its own
     if args.select and opened:
         app.browser.focus_name(os.path.basename(target))     # show it, do not open it
     elif args.gallery and not opened:

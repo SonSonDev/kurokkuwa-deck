@@ -12,7 +12,8 @@ An app subclasses `AppShell` and provides:
   settings_groups, settings_title             the app's own groups, listed first under its name
   settings_actions()                          what its action rows run (extend the shell's)
   _toggle_actions_menu()                      what the menu button opens
-and gets the vault (`vault`; its loop calls `leave_vault` when it ends),
+and gets the vault (`vault`; its loop calls `leave_vault` when it ends; an app that can be locked sets `vault_id` and
+calls `guard_vault` and `watch_vault`, see `vault_actions.VaultDoor`),
 `_apply_appearance`, `_set_look`, `_look_menu`, `scale_ui`, `toast`, `_save_keymap`, and `handle_event` with
 `on_chord`, `on_text`, `on_ball`, `on_wheel`, `on_quit_request`. It keeps `skin`, `metrics` and `dirty` up to date; the draw
 loop reads `skin`/`metrics` and calls `current_toast()`. An app that needs more overrides the hook and calls `super()`.
@@ -144,7 +145,7 @@ class AppShell(VaultActions):
         """Draw a frame, turned if a layer asks for it. What the loop calls; `draw` composes on whatever `screen` is."""
         if self.settings_store is not None:
             self.skin.menu_side = self.settings_store.get("general.menu_side")
-        side = self.view_turn()
+        side = "" if self.door else self.view_turn()
         if side != self._turned:
             self._turned = side
             self._apply_appearance()
@@ -152,6 +153,9 @@ class AppShell(VaultActions):
             self.ball.turn = side
         if not side:
             self._canvas = None
+            if self.door:
+                self.draw_door()
+                return
             self.draw()
             return
         screen = self.screen
@@ -223,6 +227,9 @@ class AppShell(VaultActions):
     def on_chord(self, chord: str) -> None:
         self.dirty = True
         self.vault_activity()
+        if self.door:
+            self.door_chord(chord)
+            return
         chord = turned_chord(chord, self.view_turn())
         if self.layers.wants_raw_keys():
             self.layers.raw_chord(chord)
@@ -238,7 +245,7 @@ class AppShell(VaultActions):
 
     def on_text(self, text: str) -> None:
         """Typed characters (Pygame TEXTINPUT) go to the layer that edits text, if any."""
-        if self.layers.accepts_text():
+        if self.door is None and self.layers.accepts_text():
             self.vault_activity()
             self.layers.type_text(text)
             self.dirty = True
@@ -247,7 +254,7 @@ class AppShell(VaultActions):
         """Trackball steps become actions through the keymap (so they are remappable and depend on the context)."""
         if steps:
             self.vault_activity()
-        if route_ball_steps(steps, self.keymap, self.context, self.layers.top, self.run_action):
+        if self.door is None and route_ball_steps(steps, self.keymap, self.context, self.layers.top, self.run_action):
             self.dirty = True
 
     def _menu_button(self) -> None:

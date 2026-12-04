@@ -111,3 +111,35 @@ class CodeLayer:
         p.skin.paint_secret(p, pygame.Rect(content.x, content.y + row_h, content.w, row_h), len(self.chords))
         p.skin.paint_banner(p, pygame.Rect(content.x, content.y + 2 * row_h, content.w, row_h), self.status(),
                             bool(self.message or self.vault.wait_left()))
+
+
+class DoorLayer(CodeLayer):
+    """What a locked application shows instead of itself. At the start, Esc gives up and the app ends; when the vault closes
+    under a running app, the way out is the app's quit key, so that Esc pressed once too often loses nothing."""
+
+    starting = False
+    refused = False
+    quit_key = ""
+
+    @classmethod
+    def guard(cls, vault: Vault, idle: Callable[[], float | None], *, starting: bool, quit_key: str) -> "DoorLayer":
+        door = cls.ask(vault, idle, lambda: None, ())
+        door.title, door.starting, door.quit_key = tr("Locked"), starting, quit_key
+        return door
+
+    def raw_chord(self, chord: str) -> None:
+        if chord != "escape":
+            super().raw_chord(chord)
+        elif self.chords:
+            self.chords.clear()
+        elif self.starting:
+            self.refused = self.closed = True
+
+    def status(self) -> str:
+        if self.vault.damaged:
+            return tr("The vault file is damaged: delete {path} from a terminal", path=self.vault.config)
+        if self.vault.wait_left() or self.message:
+            return super().status()
+        if self.starting:
+            return tr("Enter confirms, Backspace erases, Esc cancels")
+        return tr("Enter confirms, Backspace erases, {key} quits", key=self.quit_key)

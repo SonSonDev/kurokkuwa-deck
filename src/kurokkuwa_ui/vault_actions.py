@@ -2,14 +2,70 @@
 owner is active, and stay silent about it while it is meant to be invisible."""
 from __future__ import annotations
 
+import time
+
 from kurokkuwa_core.i18n import tr
+from kurokkuwa_core.keymap import format_chord
 from kurokkuwa_core.vault import Vault
 
 from .layers import MenuItem
-from .vault_layer import CodeLayer
+from .painter import Painter
+from .vault_layer import CodeLayer, DoorLayer
+
+WATCH_EVERY = 0.25      # seconds between two looks at the shared state
 
 
-class VaultActions:
+class VaultDoor:
+    """The part of an application that can be put in the vault as a whole: set `vault_id` (the class of its window), call
+    `guard_vault` when the loop starts and `watch_vault` at each turn. While locked, only the prompt is drawn and only it
+    receives keys: nothing behind it can be seen or driven."""
+
+    vault_id = ""
+    door: DoorLayer | None = None
+    _watched = 0.0
+
+    def guard_vault(self) -> None:
+        self.watch_vault(force=True, starting=True)
+
+    def watch_vault(self, force: bool = False, starting: bool = False) -> bool:
+        """Raise or remove the prompt as the vault closes or opens (here or in another app). True when that changed."""
+        if self.door is not None and self.door.live:
+            self.dirty = True                       # the countdown
+        if not self.vault_id or (not force and time.monotonic() - self._watched < WATCH_EVERY):
+            return False
+        self._watched = time.monotonic()
+        shut = self.vault.concealed(self.vault_id)
+        if shut == (self.door is not None):
+            return False
+        keys = self.keymap.keys_for("app.quit")
+        self.door = DoorLayer.guard(self.vault, self._vault_idle, starting=starting,
+                                    quit_key=format_chord(keys[0]) if keys else "Alt+F4") if shut else None
+        self.dirty = True
+        return True
+
+    def door_chord(self, chord: str) -> None:
+        if chord.startswith(("ball+", "wheel+")):
+            return
+        if chord in self.keymap.keys_for("app.quit"):
+            if self.door.starting:
+                self.running = False                # nothing was done yet: nothing to ask about
+            else:
+                self.on_quit_request("app.quit while locked")
+            return
+        self.door.raw_chord(chord)
+        if self.door.refused:
+            self.running = False
+        elif self.door.closed:
+            self.watch_vault(force=True)
+
+    def draw_door(self) -> None:
+        p = Painter(self.screen, self.skin, self.metrics)
+        p.fill(self.screen.get_rect(), self.skin.palette.bg)
+        self.door.draw(p)
+        self.dirty = False
+
+
+class VaultActions(VaultDoor):
     _vault: Vault | None = None
 
     @property
@@ -43,8 +99,23 @@ class VaultActions:
         """The entry of the Actions menu: to lock an open vault, and to open a closed one when it may show itself."""
         if not self.vault.has_code or self.vault_hidden_actions():
             return []
-        label = tr("Lock the vault") if self.vault.unlocked() else tr("Open the vault…")
-        return [MenuItem(label, run=lambda: self.run_action("vault.toggle"))]
+        opened = self.vault.unlocked()
+        label = tr("Lock the vault") if opened else tr("Open the vault…")
+        items = [MenuItem(label, run=lambda: self.run_action("vault.toggle"))]
+        if opened and self.vault_id:
+            inside = self.vault.protects(self.vault_id)
+            label = tr("Take this app out of the vault") if inside else tr("Put this app in the vault")
+            items.append(MenuItem(label, run=lambda: self.put_in_vault(self.vault_id, not inside)))
+        return items
+
+    def put_in_vault(self, app: str, inside: bool) -> None:
+        try:
+            self.vault.set_protected(app, inside)
+        except (OSError, PermissionError) as exc:
+            self.toast(tr("The vault could not be changed: {error}", error=exc))
+            return
+        self.toast(tr("In the vault: hidden when it is locked") if inside else tr("Out of the vault"))
+        self.watch_vault(force=True)
 
     def vault_setting_actions(self) -> dict:
         return {"vault.code": self.choose_vault_code} if self.vault_manageable() else {}
@@ -54,13 +125,17 @@ class VaultActions:
         if self.vault.unlocked():
             self.vault.lock()
             self.toast(tr("Vault locked"))
+            self.watch_vault(force=True)
         elif self.vault.damaged:
             self.toast(tr("The vault file is damaged: delete {path} from a terminal", path=self.vault.config))
         elif self.vault.has_code:
-            self.layers.append(CodeLayer.ask(self.vault, self._vault_idle, lambda: self.toast(tr("Vault open")),
-                                             self.keymap.keys_for("vault.toggle")))
+            self.layers.append(CodeLayer.ask(self.vault, self._vault_idle, self._vault_opened, self.keymap.keys_for("vault.toggle")))
         else:
             self.choose_vault_code()
+
+    def _vault_opened(self) -> None:
+        self.toast(tr("Vault open"))
+        self.watch_vault(force=True)
 
     def choose_vault_code(self) -> None:
         if not self.vault_manageable():

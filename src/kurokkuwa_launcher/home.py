@@ -1,13 +1,17 @@
 """State of the home grid: which app is selected, hidden apps, moving an icon. Pure: no Pygame, no files."""
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from .desktop import AppEntry
 from .state import LauncherState
 
 
 class HomeState:
-    def __init__(self, all_apps: list[AppEntry], default_hidden: dict[str, str], state: LauncherState):
-        self.all_apps, self.default_hidden, self.state = all_apps, default_hidden, state
+    def __init__(self, all_apps: list[AppEntry], default_hidden: dict[str, str], state: LauncherState,
+                 concealed: Callable[[AppEntry], bool] = lambda a: False):
+        """`concealed`: apps that do not exist for now (the vault): in no list, but they keep their place in the order."""
+        self.all_apps, self.default_hidden, self.state, self.concealed = all_apps, default_hidden, state, concealed
         self.selected = 0
         self.top = 0          # first visible grid row
         self.moving = False
@@ -19,8 +23,9 @@ class HomeState:
     def refilter(self, keep: str | None = None) -> None:
         """Rebuild the visible grid (and the hidden list) after anything that can change them."""
         keep = keep or (self.current.name if self.apps else None)
-        visible = [a for a in self.all_apps if not self.state.is_hidden(a.name, self.default_hidden)]
-        self.hidden_apps = [a for a in self.all_apps if self.state.is_hidden(a.name, self.default_hidden)]
+        listed = [a for a in self.all_apps if not self.concealed(a)]
+        visible = [a for a in listed if not self.state.is_hidden(a.name, self.default_hidden)]
+        self.hidden_apps = [a for a in listed if self.state.is_hidden(a.name, self.default_hidden)]
         self.apps = self.state.arrange(visible, has_hidden=bool(self.hidden_apps))
         self.selected = next((i for i, a in enumerate(self.apps) if a.name == keep), min(self.selected, len(self.apps) - 1))
 
@@ -66,7 +71,8 @@ class HomeState:
     def start_moving(self) -> bool:
         if self.current.special:
             return False
-        self.state.order, self.state.sort = [a.name for a in self.real_apps], "custom"
+        self.state.order = self._with_concealed(self.state.order, [a.name for a in self.real_apps])
+        self.state.sort = "custom"
         self.moving = True
         return True
 
@@ -74,8 +80,20 @@ class HomeState:
         name = self.current.name
         if self.current.special:
             return
+        before = self.state.order
         self.state.move([a.name for a in self.real_apps], name, delta)
+        self.state.order = self._with_concealed(before, self.state.order)
         self.refilter(name)
+
+    def _with_concealed(self, before: list[str], shown: list[str]) -> list[str]:
+        """The new order of the apps on screen, the concealed ones put back after the neighbour they had."""
+        gone = {a.name for a in self.all_apps if self.concealed(a)}
+        order = [n for n in shown if n not in gone]
+        for i, name in enumerate(before):
+            if name in gone:
+                earlier = next((n for n in reversed(before[:i]) if n in order), None)
+                order.insert(order.index(earlier) + 1 if earlier else 0, name)
+        return order
 
     def stop_moving(self) -> None:
         self.moving = False

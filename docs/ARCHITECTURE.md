@@ -35,6 +35,7 @@ src/
     framerate.py          30 frames a second at rest, 60 while the top layer says it is `animating`
     input.py display.py   key events -> chords; real density from wlr-randr, hiding the pointer
   kurokkuwa_launcher/        the launcher (home screen of the labwc session), the second app on the toolkit
+    vault_apps.py         the vault in the launcher: locked apps are in no list
     desktop.py state.py home.py   .desktop files and launcher.conf; remembered state (order, usage, hidden); grid selection    (pure)
     running.py windows.py         apps kept in the background, followed through `wlrctl` (injectable runner)       (pure)
     pad.py pad_editor.py          gamepad profiles and the state machine of their editor                           (pure)

@@ -114,6 +114,7 @@ class App(ConvertActions, CollectionActions, TagActions, ShelfActions, AppShell)
         self.layers.append(layer)
         self.dirty = True
 
+    vault_id = APP_NAME
     settings_title = N_("Comics")
     settings_groups = ("comics_library", "comics")
 
@@ -274,6 +275,7 @@ class App(ConvertActions, CollectionActions, TagActions, ShelfActions, AppShell)
         """One turn of the loop (also driven by the tests)."""
         for ev in pygame.event.get():
             self.handle_event(ev)
+        self.watch_vault()
         self.layers.reap()
         self._poll_background()
         if self.converter.poll():
@@ -298,6 +300,7 @@ class App(ConvertActions, CollectionActions, TagActions, ShelfActions, AppShell)
         clock = pygame.time.Clock()
         pygame.key.set_repeat(350, 45)
         self.ball.start()
+        self.guard_vault()
         try:
             while self.running:
                 self.tick()
