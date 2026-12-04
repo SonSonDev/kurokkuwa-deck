@@ -153,3 +153,46 @@ file checks, editor state, two homes in headless compositors; then a checklist o
 3. Modifier leak: A or B?
 4. Which combinations do you want first, and for what?
 5. Long press: wanted?
+
+## 7. Edge cases (study of 2026-12-04) and proposed handling
+
+### Typing commands at the shell
+| Risk | Handling |
+|---|---|
+| The keyboard layout (`us intl`, dead keys, another layout) changes the text typed as key codes | the user-side agent types with `tmux send-keys -l` (exact text); without tmux, key codes limited to characters safe in the layout |
+| A script is running, or `ssh`, `sudo`, an editor | type only when the shell itself is in the foreground (`tpgid == pane_pid`, checked on tty1–3 on 2026-12-04) |
+| The program changed between the press and the typing | the agent checks again right before typing |
+| tmux copy mode | type nothing while `pane_in_mode` |
+| A line already begun | `Ctrl+E`, `Ctrl+U` first (setting); `Ctrl+Y` brings it back |
+| `home` typed in a terminal of a home (refused there) | each command says where it is allowed: console, terminal or both |
+| A shell builtin waiting for input (`read`) looks idle | accepted, rare; long press by default |
+
+### Safety of the actions
+| Risk | Handling |
+|---|---|
+| In Claude Code, `a` = Enter accepts a permission question | to decide: `a` on a long press in the `claude` view, or short (as proposed) |
+| Buttons pressed in a bag or with the screen off | screen off: the first press does nothing (setting) |
+| A mapping without confirm / back / home locks the user out | the editor always runs with the factory buttons; warning on save; rescue chord |
+| Removing home from an app's view | warning: only `Ctrl+Alt+H` on the keyboard is left |
+
+### Short and long press
+| Risk | Handling |
+|---|---|
+| A long mapping costs the key repeat (erase, scroll) | the editor says so |
+| `select+start` (rescue) while both have long mappings | their long actions are suppressed while both are down |
+| `x+y` (raw mode exit) | stays reserved |
+
+### Apps and views
+| Risk | Handling |
+|---|---|
+| An app renamed, translated, or whose window class changes | views keyed by desktop file id and window class, not by the shown name |
+| The user remapped a zettai app's keyboard shortcuts: a button's key now does something else | the editor shows the effect from the app's keymap (« Enter → Open ») |
+| An app removed | its view is kept, listed as absent |
+
+### Files and processes
+| Risk | Handling |
+|---|---|
+| Two homes edit at once | reload before writing, merge per view |
+| Corrupted file (power cut) | atomic write, previous version kept and used |
+| File written by a newer version | read what is known, never overwrite |
+| The agent or a home dies | the console / graphical view applies; `padcheck` says so |
