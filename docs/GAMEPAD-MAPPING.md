@@ -244,7 +244,7 @@ presses mostly on `select` / `start`; program views never redefine `x`; no `↑`
 Open: whether `Ctrl+O` (claude) gets a button; the table of the console, shell and claude views is a proposal.
 
 ## 12. Claude Code view (2026-12-04)
-Decided: `x` = `Ctrl+O`. Recommended, not yet accepted (keys checked on the Claude Code « interactive mode » page):
+Decided (the table below accepted as a whole; keys checked on the Claude Code « interactive mode » page):
 
 | Button | Short | Long |
 |---|---|---|
