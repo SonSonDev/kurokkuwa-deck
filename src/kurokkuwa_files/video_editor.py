@@ -16,6 +16,7 @@ from kurokkuwa_ui.metrics import scroll_to
 from kurokkuwa_ui.painter import Painter
 from kurokkuwa_ui.views import MenuRow
 
+from .screen_menus import VideoEditorMenu
 from . import videoedit as ve
 from .fileops import OpResult, Progress
 from .videoedit import VideoError, VideoPlan
@@ -81,7 +82,7 @@ class FrameGrabber:
         self._thread.join(2)
 
 
-class VideoEditorLayer:
+class VideoEditorLayer(VideoEditorMenu):
     context = "editor"
     wants_raw_keys = False
 
@@ -161,6 +162,10 @@ class VideoEditorLayer:
             else:
                 self._change(key, 1)
         return None
+
+    def on_a_time(self) -> bool:
+        """The focus is on the start or the end, which also move in larger steps."""
+        return ROWS[self.cursor][0] in ("start", "end")
 
     def _change(self, key: str, d: int) -> None:
         p, info = self.plan, self.info

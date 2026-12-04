@@ -16,6 +16,7 @@ from kurokkuwa_core.log import get as get_logger
 log = get_logger(__name__)
 
 RETENTION_DAYS = {"never": 0, "month": 30, "quarter": 90}
+from .screen_menus import trash_menu
 
 
 def expired(entries: list[TrashEntry], days: int, now: float | None = None) -> list[TrashEntry]:
@@ -94,4 +95,5 @@ def trash_layer(trash: Trash, store: SettingsStore, host, notify: Callable[[str]
         return None
 
     return ActionListLayer(tr("Trash"), "trash", rows, on_action,
-                           lambda: tr("The trash is empty") if not state["entries"] else tr("Enter restores, Delete deletes for good, Shift+Delete empties"))
+                           lambda: tr("The trash is empty") if not state["entries"] else tr("Enter restores, Delete deletes for good, Shift+Delete empties"),
+                           menu=lambda: trash_menu(state["entries"]))

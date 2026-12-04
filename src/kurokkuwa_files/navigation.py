@@ -14,6 +14,7 @@ from kurokkuwa_ui.dialogs import TextInputLayer
 from kurokkuwa_ui.layers import CLOSE, ActionListLayer
 from kurokkuwa_ui.views import MenuRow
 
+from .screen_menus import places_menu
 from . import opener, places as places_mod
 from .archives import archive_kind
 from . import videoedit
@@ -155,7 +156,9 @@ class NavController:
                 state["places"] = places_mod.list_places(home)
             return None
 
-        self.host.push(ActionListLayer(tr("Places"), "places", rows, on_action, lambda: tr("Enter goes there, E ejects a drive")))
+        layer = ActionListLayer(tr("Places"), "places", rows, on_action, lambda: tr("Enter goes there, E ejects a drive"),
+                                menu=lambda: places_menu(state["places"][layer.cursor] if state["places"] else None))
+        self.host.push(layer)
 
     def _edit_current(self) -> None:
         cur = self.browser.current

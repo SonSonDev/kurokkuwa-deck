@@ -238,15 +238,21 @@ class SharedActionTests(unittest.TestCase):
         self.app.run_shell_action("app.help")
         self.assertEqual(self.app.layers, [])
 
-    def test_the_menu_button_opens_the_actions_menu_unless_the_layer_has_its_own_use_for_it(self):
+    def test_the_menu_button_opens_the_apps_menu_only_with_no_screen_above(self):
         self.app.run_shell_action("app.menu")
         self.assertEqual(self.app.menus, ["actions"])
-        used = []
+        self.app.layers.push(Capturing())                              # a screen that declares nothing: nothing opens
+        self.app.run_shell_action("app.menu")
+        self.assertEqual((self.names(), self.app.menus), (["Capturing"], ["actions"]))
+
+    def test_a_screen_offers_the_actions_it_declares(self):
         layer = Capturing()
-        layer.own_menu = lambda: used.append(True)
+        layer.menu_sections = lambda: [("One", ["g.help", "no.such.action"]), ("Empty", [])]
         self.app.layers.push(layer)
         self.app.run_shell_action("app.menu")
-        self.assertEqual((used, self.app.menus), ([True], ["actions"]))
+        self.assertEqual([i.label for i in self.app.layers.top.items][:2], ["One", "Appearance…"])
+        self.app.run_shell_action("app.menu")                          # the same button closes it
+        self.assertEqual(self.names(), ["Capturing"])
 
     def test_the_look_menu_opens_once(self):
         self.app.run_shell_action("app.look")

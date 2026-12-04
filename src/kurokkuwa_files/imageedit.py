@@ -146,6 +146,14 @@ class EditSession:
     def applied(self) -> list[Op]:
         return self.ops[:self._pos]
 
+    @property
+    def can_undo(self) -> bool:
+        return self._pos > 0
+
+    @property
+    def can_redo(self) -> bool:
+        return self._pos < len(self.ops)
+
     def undo(self) -> bool:
         if self._pos == 0:
             return False

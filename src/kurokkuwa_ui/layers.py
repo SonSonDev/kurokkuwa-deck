@@ -112,10 +112,13 @@ class ActionListLayer(_Scroller):
 
     def __init__(self, title: str, context: str, rows: Callable[[], list[MenuRow]],
                  on_action: Callable[[str, int], str | None], banner: Callable[[], str | list[str]] | None = None,
-                 raw: tuple[Callable[[], bool], Callable[[str], None]] | None = None, compact: bool = False):
+                 raw: tuple[Callable[[], bool], Callable[[str], None]] | None = None, compact: bool = False,
+                 menu: Callable[[], list[tuple[str, list[str]]]] | None = None):
         """`compact`: a small centred dialog sized to its rows and text lines instead of the full-height panel."""
         self.title, self.context, self._rows, self._on_action, self._banner, self._raw = title, context, rows, on_action, banner, raw
         self.compact = compact
+        if menu:
+            self.menu_sections = menu                   # a screen of its own: what the Actions menu offers over it
         self.after_close: Callable[[], None] | None = None
         self.closed = False
 

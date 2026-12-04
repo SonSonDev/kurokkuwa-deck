@@ -15,6 +15,7 @@ from kurokkuwa_ui.dialogs import TextInputLayer
 from kurokkuwa_ui.layers import CLOSE
 from kurokkuwa_ui.painter import Painter
 
+from .viewer_menu import GalleryMenu
 from . import gallery as model
 from .image_viewer import ImageViewerLayer
 from .thumbs import ThumbWorker, bucket_for
@@ -40,7 +41,7 @@ class GalleryServices:
     complete: Callable[[str], str]                              # path completion for the destination dialog
 
 
-class GalleryLayer:
+class GalleryLayer(GalleryMenu):
     context = "gallery"
     wants_raw_keys = False
 
@@ -65,9 +66,14 @@ class GalleryLayer:
 
     # --- data
     @property
-    def own_menu(self) -> Callable[[], None] | None:
-        """What the menu button (Tab) does here: choose the folders, when they can be chosen (the app asks before its own menu)."""
-        return self.choose_folders if self.configure and self.make_source else None
+    def can_choose_folders(self) -> bool:
+        """Only the wall of the library folders (not the one over a folder of the explorer)."""
+        return bool(self.configure and self.make_source)
+
+    def sizes_left(self) -> tuple[bool, bool]:
+        """Whether the tiles can get (bigger, smaller)."""
+        i = _SIZES.index(self.sv.settings("gallery.size"))
+        return i + 1 < len(_SIZES), i > 0
 
     def choose_folders(self) -> None:
         self.sv.host.push(self.configure(self.reload))
@@ -136,7 +142,7 @@ class GalleryLayer:
                 return None
             self.source.cancel()
             return CLOSE
-        if action == "gallery.folders" and self.own_menu:
+        if action == "gallery.folders" and self.can_choose_folders:
             self.choose_folders()
             return None
         if not lay.flat:
@@ -294,7 +300,7 @@ class GalleryLayer:
         if not lay.flat:
             if self.source.running:
                 skin.paint_message(p, area, tr("Looking for pictures…"), "")
-            elif self.own_menu and not getattr(self.source, "roots", True):
+            elif self.can_choose_folders and not getattr(self.source, "roots", True):
                 skin.paint_message(p, area, tr("No folder to scan"), tr("Press the menu button (Y) to choose the folders"))
             else:
                 skin.paint_message(p, area, tr("No pictures found"), "")
@@ -324,5 +330,5 @@ class GalleryLayer:
             skin.paint_load_line(p, pygame.Rect(0, bar_h, p.rect.w, max(2, p.m.px(2))), load[1], time.monotonic())
         cur = self.layout.flat[self.cursor].name if self.layout.flat and self.cursor < len(self.layout.flat) else ""
         skin.paint_viewer_bar(p, pygame.Rect(0, p.rect.h - bar_h, p.rect.w, bar_h),
-                              cur or (tr("Enter opens · Space selects · G groups · +/- size · Y folders · Esc closes") if self.own_menu
+                              cur or (tr("Enter opens · Space selects · G groups · +/- size · F folders · Esc closes") if self.can_choose_folders
                                       else tr("Enter opens · Space selects · G groups · +/- size · F5 copies · F6 moves · Esc closes")), "", top=False)

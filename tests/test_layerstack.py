@@ -35,13 +35,11 @@ class LayerStackTests(unittest.TestCase):
     def test_an_empty_stack_asks_for_nothing(self):
         s = LayerStack()
         self.assertFalse(s.wants_raw_keys() or s.accepts_text() or s.is_live())
-        self.assertIsNone(s.own_menu())
         self.assertFalse(s.dispatch("x"))
 
     def test_optional_capabilities_default_to_off(self):
         s = LayerStack([Fake()])
         self.assertFalse(s.wants_raw_keys() or s.accepts_text() or s.is_live())
-        self.assertIsNone(s.own_menu())
 
     def test_capabilities_are_read_from_the_top_layer_only(self):
         typed, raw = [], []

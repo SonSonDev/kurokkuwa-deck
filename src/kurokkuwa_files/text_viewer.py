@@ -12,13 +12,14 @@ from kurokkuwa_ui.fonts import text_width
 from kurokkuwa_ui.layers import CLOSE, _Scroller
 from kurokkuwa_ui.painter import Painter
 
+from .screen_menus import TextViewerMenu
 from .reading import MdLine, TextFile, load_text, render_markdown, wrap_line
 
 _MD_ROLES = {"h1": ("display", True), "h2": ("title", True), "h3": ("body", True), "text": ("body", False), "bullet": ("body", False),
              "number": ("body", False), "quote": ("body", False), "code": ("cell", False)}
 
 
-class TextViewerLayer(_Scroller):
+class TextViewerLayer(TextViewerMenu, _Scroller):
     context = "reader"
     wants_raw_keys = False
     live = False

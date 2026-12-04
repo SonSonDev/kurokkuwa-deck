@@ -19,6 +19,7 @@ from kurokkuwa_ui.painter import Painter
 from . import comic_edit as edit
 from .comics import CbzSource
 from .thumbs import bucket_for
+from .viewer_menu import PageGridMenu
 from .viewing import PageLoader
 
 _AHEAD_ROWS = 2
@@ -38,7 +39,7 @@ class PageGridServices:
     data_dir: Path | None = None                        # where the shared data lives (the copies go in `comic-backups` there)
 
 
-class PageGridLayer:
+class PageGridLayer(PageGridMenu):
     context = "pages"
     wants_raw_keys = False
 
@@ -62,6 +63,18 @@ class PageGridLayer:
     @property
     def live(self) -> bool:
         return self._busy or bool(self._loader and self._loader.busy())
+
+    # --- what is possible now (for the Actions menu)
+    @property
+    def busy(self) -> bool:
+        return self._busy
+
+    def can_remove(self) -> bool:
+        return not edit.can_edit(self.book.path) and len(self._targets()) < len(self.pages)
+
+    def sizes_left(self) -> tuple[bool, bool]:
+        i = _SIZES.index(self._size_name())
+        return i + 1 < len(_SIZES), i > 0
 
     # --- input
     def handle(self, action: str) -> str | None:

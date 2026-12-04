@@ -17,6 +17,7 @@ from kurokkuwa_core.i18n import tr
 from kurokkuwa_ui.layers import CLOSE
 from kurokkuwa_ui.painter import Painter
 
+from .viewer_menu import PlayerMenu
 from .media_preview import audio_preview, format_duration
 from .player_engine import MediaInfo, PlayerEngine, probe_media
 from .playback_progress import FLUSH_SECONDS, PlaybackProgress
@@ -29,7 +30,7 @@ BARS_SECONDS = 3.0        # "auto" bars: how long they stay after a key
 OVERLAY_SECONDS = 1.5     # how long a volume change stays on screen
 
 
-class PlayerLayer:
+class PlayerLayer(PlayerMenu):
     context = "player"
     wants_raw_keys = False
 

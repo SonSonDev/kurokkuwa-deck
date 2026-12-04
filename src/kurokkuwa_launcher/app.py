@@ -168,10 +168,10 @@ class LauncherApp(AppShell):
 
     def _toggle_actions_menu(self) -> None:
         """The menu button opens the launcher's own menu (sort, background apps, hidden apps…)."""
-        if isinstance(self.layers.top, MenuLayer) and self.layers.top.key == "settings":
+        if isinstance(self.layers.top, MenuLayer) and self.layers.top.key == "actions":
             self.layers.pop()
         else:
-            self.layers.append(self._settings_menu())
+            self.layers.append(self._home_menu())
 
     def handle_event(self, ev: pygame.event.Event) -> None:
         if ev.type == pygame.WINDOWFOCUSLOST:
@@ -239,7 +239,7 @@ class LauncherApp(AppShell):
         elif action == "home.pad":
             self.layers.append(self._pad_screen())
         elif action == "home.settings":
-            self.layers.append(self._settings_menu())
+            self.layers.append(self._home_menu())
 
     def _settings_action(self, action: str) -> None:
         if action == "trackball.test":
@@ -281,7 +281,7 @@ class LauncherApp(AppShell):
             self._save_state()
 
     # --- layers
-    def _settings_menu(self) -> MenuLayer:
+    def _home_menu(self) -> MenuLayer:
         items = [
             MenuItem(tr("Recent apps…"), format_chord(self.keymap.keys_for("home.recents")[0]) if self.keymap.keys_for("home.recents") else "",
                      run=lambda: self.run_action("home.recents")),
@@ -295,7 +295,7 @@ class LauncherApp(AppShell):
             MenuItem(tr("Reset the order"), run=self._reset_order),
             MenuItem(tr("Customize shortcuts…"), run=lambda: self.run_action("app.keymap")),
         ]
-        return MenuLayer(tr("Settings"), items, key="settings")
+        return MenuLayer(tr("Actions"), items, key="actions")
 
     def _sort_menu(self) -> MenuLayer:
         items = [MenuItem(tr_var(SORT_LABELS[s]), checked=self.state.sort == s, run=lambda s=s: self._set_sort(s)) for s in SORTS]

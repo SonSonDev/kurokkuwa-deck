@@ -12,6 +12,7 @@ from kurokkuwa_ui.dialogs import TextInputLayer, choice_layer
 from kurokkuwa_ui.layers import CLOSE, ActionListLayer
 from kurokkuwa_ui.views import MenuRow
 
+from .screen_menus import duplicates_menu
 from . import duplicates
 from .browser import BrowserState
 from .fileops import OpResult, Progress
@@ -182,7 +183,7 @@ class OrganisationController:
 
         banner = lambda: (tr("{n} groups  ·  {size} to gain", n=len(state["groups"]), size=format_size(sum(g.wasted for g in state["groups"])))
                           if state["groups"] else tr("Nothing left to clean up")) + "  ·  " + tr("Enter chooses, O keeps the oldest, N the newest")
-        return ActionListLayer(tr("Duplicates"), "dupes", rows, on_action, banner)
+        return ActionListLayer(tr("Duplicates"), "dupes", rows, on_action, banner, menu=lambda: duplicates_menu(state["groups"]))
 
     def _group_layer(self, group, on_keep: Callable[[str], None]) -> ActionListLayer:
         def on_action(action: str, cursor: int) -> str | None:
@@ -195,7 +196,8 @@ class OrganisationController:
             return None
 
         return ActionListLayer(tr("Which copy to keep"), "dupes", lambda: [MenuRow(os.path.basename(p), os.path.dirname(p)) for p in group.paths],
-                               on_action, lambda: tr("Enter keeps that copy; the others go to the trash"))
+                               on_action, lambda: tr("Enter keeps that copy; the others go to the trash"),
+                               menu=lambda: [(tr("Duplicates"), ["dupes.open"])])
 
     # --- the data itself
     def _library_export(self) -> None:

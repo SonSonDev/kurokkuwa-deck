@@ -20,6 +20,7 @@ from kurokkuwa_ui.metrics import scroll_to
 from kurokkuwa_ui.painter import Painter
 from kurokkuwa_ui.views import MenuRow
 
+from .screen_menus import ImageEditorMenu
 from . import imageedit as ie
 from .imageedit import EditSession, Op
 
@@ -45,7 +46,7 @@ TOOLS = (("rotate_left", N_("Rotate left")), ("rotate_right", N_("Rotate right")
          ("save", N_("Save a copy")), ("undo", N_("Undo")), ("redo", N_("Redo")))
 
 
-class ImageEditorLayer:
+class ImageEditorLayer(ImageEditorMenu):
     context = "editor"
     wants_raw_keys = False
     live = False

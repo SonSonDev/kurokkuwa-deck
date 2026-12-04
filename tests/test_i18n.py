@@ -202,7 +202,7 @@ class WholeAppTranslationTests(unittest.TestCase):
             app.on_chord("tab")
             menu = app.layers[-1]
             self.assertIsInstance(menu, MenuLayer)
-            self.assertEqual(menu.title, "Réglages")
+            self.assertEqual(menu.title, "Actions")
             self.assertIn("Apps récentes…", [i.label for i in menu.items])
             app.draw()
 

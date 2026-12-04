@@ -110,6 +110,7 @@ def pad_layer(editor: PadEditor) -> ActionListLayer:
             return tr("Press the new key (a modifier alone works too)  ·  Esc cancels")
         return editor.message
 
-    layer = ActionListLayer(tr("Gamepad"), "pad", rows, on_action, banner, raw=(lambda: editor.wants_raw_keys, editor.raw_chord))
+    layer = ActionListLayer(tr("Gamepad"), "pad", rows, on_action, banner, raw=(lambda: editor.wants_raw_keys, editor.raw_chord),
+                            menu=lambda: [(tr("Gamepad"), ["pad.edit", "pad.clear"] if editor.mode == "browse" else [])])
     box["layer"] = layer
     return layer

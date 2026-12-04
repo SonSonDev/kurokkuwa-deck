@@ -326,9 +326,9 @@ class ChosenFoldersTests(GalleryCase):
         self.assertEqual({os.path.basename(os.path.dirname(i.path)) for i in g.layout.flat}, {"Pictures"})
         self.assertEqual(len(g.layout), 2)
 
-    def test_the_menu_button_opens_the_folder_list_and_checking_a_folder_adds_its_pictures(self):
+    def test_the_menu_leads_to_the_folder_list_and_checking_a_folder_adds_its_pictures(self):
         g = self.wall()
-        self.press("tab")                                                  # the Y button
+        self.press("tab", "down", "down", "down", "enter", "enter")        # the menu: Folders, Choose the folders
         layer = self.app.layers[-1]
         self.assertEqual(layer.context, "folders")
         self.assertEqual([(r.label.split("/")[-1], r.checked) for r in layer._rows()[:-1]],
@@ -343,18 +343,18 @@ class ChosenFoldersTests(GalleryCase):
 
     def test_unchecking_every_folder_says_how_to_choose_one(self):
         g = self.wall()
-        self.press("tab", "enter", "escape")                               # uncheck Pictures
+        self.press("f", "enter", "escape")                                 # uncheck Pictures
         g.source.wait()
         self.settle(g)
         self.assertEqual(len(g.layout), 0)
         self.assertEqual(g.source.roots, [])
-        self.assertIsNotNone(g.own_menu)                                   # and the menu button still opens the list
-        self.press("tab")
+        self.assertTrue(g.can_choose_folders)                              # and the menu still leads to the list
+        self.press("tab", "enter", "enter")                                # with no picture, Folders is alone
         self.assertEqual(self.app.layers[-1].context, "folders")
 
     def test_the_choice_is_kept_for_the_next_run(self):
         self.wall()
-        self.press("tab", "down", "enter", "escape")
+        self.press("f", "down", "enter", "escape")
         self.press("escape")
         again = self.app.library_folders("pictures")
         self.assertEqual([os.path.basename(p) for p in again.chosen()], ["Pictures", "Downloads"])
@@ -374,7 +374,7 @@ class ChosenFoldersTests(GalleryCase):
         child = Child()
         self.app._popen = lambda cmd, **kw: started.append(cmd) or child
         g = self.wall()
-        self.press("tab", "down", "down", "enter")                         # the last row: Add a folder…
+        self.press("f", "down", "down", "enter")                           # the last row: Add a folder…
         waiting = self.app.layers[-1]
         self.assertEqual(type(waiting).__name__, "PickWaitLayer")
         self.assertIn("--pick", started[0])
@@ -391,10 +391,10 @@ class ChosenFoldersTests(GalleryCase):
         self.settle(g)
         self.assertEqual(len(g.layout), 6)                                 # 2 + 4
 
-    def test_in_the_explorer_the_wall_is_unchanged_and_the_menu_button_keeps_its_old_job(self):
+    def test_in_the_explorer_the_wall_has_its_own_menu_without_the_folders(self):
         self.press("ctrl+g")
         g = self.app.layers[-1]
-        self.assertIsNone(g.own_menu)
+        self.assertFalse(g.can_choose_folders)
         g.source.wait()
         self.settle(g)
         self.press("tab")

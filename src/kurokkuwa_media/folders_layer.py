@@ -42,6 +42,10 @@ def folders_layer(folders: LibraryFolders, title: str, add_folder: Callable[[Cal
         return [tr("Enter checks or unchecks a folder  ·  the last row adds one  ·  Esc closes"),
                 trn("{n} folder chosen", "{n} folders chosen", chosen)]
 
-    layer = ActionListLayer(title, "folders", rows, on_action, banner)
+    def menu() -> list[tuple[str, list[str]]]:
+        on_folder = layer.cursor < len(folders.rows())
+        return [(tr("Folders"), (["folders.toggle"] if on_folder else []) + ["folders.add"])]
+
+    layer = ActionListLayer(title, "folders", rows, on_action, banner, menu=menu)
     layer.after_close = on_close
     return layer

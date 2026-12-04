@@ -6,7 +6,8 @@ A layer is any object with `context` (str, which shortcuts apply while it is ope
   accepts_text / type_text(text)     the layer edits text (typed characters reach it)
   closed                             set by the layer when it ends itself (a dialog answered by a raw key)
   after_close()                      run once the layer is gone, so its action reaches the layer below
-  own_menu()                         what the menu button does while it is on top
+  menu_sections()                    [(title, action ids)] the Actions menu offers while it is on top, those possible now;
+                                     without it the menu button does nothing there
   live                               the layer animates: keep redrawing
 
 `LayerStack` is a `list` (apps and tests index it, append to it), plus the behaviour the apps used to copy each.
@@ -44,9 +45,6 @@ class LayerStack(list):
 
     def type_text(self, text: str) -> None:
         self.top.type_text(text)
-
-    def own_menu(self) -> Callable[[], None] | None:
-        return getattr(self.top, "own_menu", None) if self else None
 
     def is_live(self) -> bool:
         return bool(self) and bool(getattr(self.top, "live", False))
