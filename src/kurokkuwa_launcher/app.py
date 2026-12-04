@@ -168,10 +168,7 @@ class LauncherApp(AppShell):
 
     def _toggle_actions_menu(self) -> None:
         """The menu button opens the launcher's own menu (sort, background apps, hidden apps…)."""
-        if isinstance(self.layers.top, MenuLayer) and self.layers.top.key == "actions":
-            self.layers.pop()
-        else:
-            self.layers.append(self._home_menu())
+        self.layers.append(self._home_menu())
 
     def handle_event(self, ev: pygame.event.Event) -> None:
         if ev.type == pygame.WINDOWFOCUSLOST:
@@ -282,19 +279,21 @@ class LauncherApp(AppShell):
 
     # --- layers
     def _home_menu(self) -> MenuLayer:
-        items = [
-            MenuItem(tr("Recent apps…"), format_chord(self.keymap.keys_for("home.recents")[0]) if self.keymap.keys_for("home.recents") else "",
-                     run=lambda: self.run_action("home.recents")),
-            MenuItem(tr("Sort…"), tr_var(SORT_LABELS[self.state.sort]), run=lambda: self.layers.append(self._sort_menu())),
-            MenuItem(tr("Settings…"), run=lambda: self.run_action("app.settings")),
-            MenuItem(tr("Appearance…"), run=lambda: self.run_action("app.look")),
-            MenuItem(tr("Background apps…"), tr("max {n}", n=self.state.bg_max), run=lambda: self.layers.append(self._bg_menu())),
-            MenuItem(tr("Gamepad…"), run=lambda: self.run_action("home.pad")),
-            MenuItem(tr("Move the selected icon"), run=lambda: self.run_action("home.move")),
-            MenuItem(tr("Hide the selected icon"), run=lambda: self.run_action("home.hide")),
-            MenuItem(tr("Reset the order"), run=self._reset_order),
-            MenuItem(tr("Customize shortcuts…"), run=lambda: self.run_action("app.keymap")),
-        ]
+        """Only what can be done now: no moving or hiding the launcher's own tiles, no recent apps when nothing runs."""
+        def does(label: str, action: str, hint: str = "") -> MenuItem:
+            return MenuItem(label, hint, run=lambda: self.run_action(action))
+        keys = self.keymap.keys_for("home.recents")
+        real, st = not self.home.current.special, self.state
+        items = [does(tr("Recent apps…"), "home.recents", format_chord(keys[0]) if keys else "")] if self.running.entries else []
+        items += [MenuItem(tr("Sort…"), tr_var(SORT_LABELS[st.sort]), run=lambda: self.layers.append(self._sort_menu())),
+                  does(tr("Settings…"), "app.settings"), does(tr("Appearance…"), "app.look"),
+                  MenuItem(tr("Background apps…"), tr("max {n}", n=st.bg_max), run=lambda: self.layers.append(self._bg_menu())),
+                  does(tr("Gamepad…"), "home.pad")]
+        if real:
+            items += [does(tr("Move the selected icon"), "home.move"), does(tr("Hide the selected icon"), "home.hide")]
+        if st.order or st.usage or st.sort != "az":
+            items.append(MenuItem(tr("Reset the order"), run=self._reset_order))
+        items.append(does(tr("Customize shortcuts…"), "app.keymap"))
         return MenuLayer(tr("Actions"), items, key="actions")
 
     def _sort_menu(self) -> MenuLayer:

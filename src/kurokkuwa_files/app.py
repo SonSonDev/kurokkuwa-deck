@@ -43,6 +43,7 @@ from .explorer_view import ParentColumn, PaneGeometry, compute_panes, draw_explo
 from . import archive_actions, navigation, organisation
 from kurokkuwa_media.library import Library, LibraryTooNew
 from .archive_actions import ArchiveController
+from .availability import available, facts_of
 from kurokkuwa_media.folders import LibraryFolders
 from kurokkuwa_media.folders_layer import folders_layer
 from kurokkuwa_media.gallery_layer import GalleryLayer, GalleryServices
@@ -428,14 +429,14 @@ class App(AppShell):
                 if a.context == "browser" and (a.id in handled or a.id.startswith("media."))]
 
     def _toggle_actions_menu(self) -> None:
-        if self.layers and isinstance(self.layers[-1], MenuLayer):
-            self.layers.pop()
-            return
         self.layers.append(self._actions_menu())
 
     def _actions_menu(self, cursor: int = 0) -> MenuLayer:
         """Sections first (a short list), then the actions of the chosen section; Esc in a section goes back to the sections."""
-        sections = [(group_title(key, english), ids) for key, english, ids in grouped(self._available_actions())]
+        facts = facts_of(self.browser, clipboard=bool(self.files.clipboard.paths), undo=len(self.files.journal) > 0,
+                         two_lists=self._is_dual(), music=self.background is not None)
+        now = [a for a in self._available_actions() if available(a, facts)]                       # only what can be done now
+        sections = [(group_title(key, english), ids) for key, english, ids in grouped(now)]
         extras = [MenuItem(tr("Settings…"), run=lambda: self.run_action("app.settings")),
                   MenuItem(tr("Appearance…"), run=lambda: self.run_action("app.look")),
                   MenuItem(tr("Customize shortcuts…"), run=lambda: self.run_action("app.keymap"))]

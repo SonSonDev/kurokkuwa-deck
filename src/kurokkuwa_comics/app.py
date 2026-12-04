@@ -33,7 +33,7 @@ from kurokkuwa_ui.actionmenu import actions_menu, place_in_groups
 from kurokkuwa_ui.display import detect_ppi
 from kurokkuwa_ui.framerate import frame_rate
 from kurokkuwa_ui.input import held_modifiers
-from kurokkuwa_ui.layers import MenuItem, MenuLayer
+from kurokkuwa_ui.layers import MenuItem
 from kurokkuwa_ui.layerstack import LayerStack
 from kurokkuwa_ui.painter import Painter
 from kurokkuwa_ui.shell import AppShell
@@ -205,9 +205,6 @@ class App(ConvertActions, CollectionActions, TagActions, ShelfActions, AppShell)
 
     # --- the actions menu
     def _toggle_actions_menu(self) -> None:
-        if isinstance(self.layers.top, MenuLayer):
-            self.layers.pop()
-            return
         now = [a.id for a in ACTIONS if a.context == "shelf" and available(self.state, a.id, self.catalogue.has_tags)]
         sections = [(tr_var(title), ids) for _, title, ids in place_in_groups(MENU_GROUPS, now)]      # only what means something now
         extras = [MenuItem(tr("Settings…"), run=lambda: self.run_action("app.settings")),

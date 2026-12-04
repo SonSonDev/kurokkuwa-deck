@@ -159,7 +159,7 @@ class WholeAppTranslationTests(unittest.TestCase):
     """A catalog really changes what the applications show."""
 
     MESSAGES = {"Show shortcuts": "Afficher les raccourcis", "Files and folders": "Fichiers et dossiers", "Reverse order": "Ordre inverse",
-                "Recent apps…": "Apps récentes…", "Settings": "Réglages", "{n} item": {"one": "{n} élément", "other": "{n} éléments"},
+                "Recent apps…": "Apps récentes…", "Sort…": "Trier…", "Settings": "Réglages", "{n} item": {"one": "{n} élément", "other": "{n} éléments"},
                 "shortcuts": "raccourcis", "orange": "orangé", "Shortcuts": "Raccourcis"}
 
     def test_explorer(self):
@@ -203,7 +203,7 @@ class WholeAppTranslationTests(unittest.TestCase):
             menu = app.layers[-1]
             self.assertIsInstance(menu, MenuLayer)
             self.assertEqual(menu.title, "Actions")
-            self.assertIn("Apps récentes…", [i.label for i in menu.items])
+            self.assertIn("Trier…", [i.label for i in menu.items])
             app.draw()
 
 
