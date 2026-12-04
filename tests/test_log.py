@@ -40,8 +40,8 @@ class LogTests(unittest.TestCase):
 
     def test_a_survived_error_is_written_with_its_module(self):
         log.setup("demo")
-        log.get("kurokkuwa_explorer.fileops").warning("could not remove %s", "/tmp/x")
-        self.assertIn("kurokkuwa.kurokkuwa_explorer.fileops: could not remove /tmp/x", self.text())
+        log.get("kurokkuwa_files.fileops").warning("could not remove %s", "/tmp/x")
+        self.assertIn("kurokkuwa.kurokkuwa_files.fileops: could not remove /tmp/x", self.text())
 
     def test_debug_is_hidden_by_default_and_shown_on_request(self):
         log.setup("demo")

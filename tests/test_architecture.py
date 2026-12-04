@@ -9,7 +9,7 @@ ALLOWED = {
     "kurokkuwa_core": {"kurokkuwa_core"},
     "kurokkuwa_ui": {"kurokkuwa_core", "kurokkuwa_ui", "pygame", "evdev", "PIL"},
     "kurokkuwa_media": {"kurokkuwa_core", "kurokkuwa_ui", "kurokkuwa_media", "pygame", "PIL"},
-    "kurokkuwa_explorer": {"kurokkuwa_core", "kurokkuwa_ui", "kurokkuwa_media", "kurokkuwa_explorer", "pygame", "PIL"},
+    "kurokkuwa_files": {"kurokkuwa_core", "kurokkuwa_ui", "kurokkuwa_media", "kurokkuwa_files", "pygame", "PIL"},
     "kurokkuwa_launcher": {"kurokkuwa_core", "kurokkuwa_ui", "kurokkuwa_launcher", "pygame"},
     "kurokkuwa_comics": {"kurokkuwa_core", "kurokkuwa_ui", "kurokkuwa_media", "kurokkuwa_comics", "pygame", "PIL"},
     "kurokkuwa_silentfill": {"kurokkuwa_core", "kurokkuwa_ui", "kurokkuwa_silentfill", "pygame"},
@@ -59,7 +59,7 @@ class ArchitectureTests(unittest.TestCase):
 
     def test_pure_modules_never_import_pygame(self):
         for name in PURE_APP_MODULES:
-            self.assertNotIn("pygame", imports_of(SRC / "kurokkuwa_explorer" / name), name)
+            self.assertNotIn("pygame", imports_of(SRC / "kurokkuwa_files" / name), name)
         for name in PURE_LAUNCHER_MODULES:
             self.assertNotIn("pygame", imports_of(SRC / "kurokkuwa_launcher" / name), name)
         for name in PURE_SILENTFILL_MODULES:
@@ -71,7 +71,7 @@ class ArchitectureTests(unittest.TestCase):
 
     def test_screens_do_not_draw_primitives_themselves(self):
         """Drawing belongs to skins: the explorer's screen code must not call pygame.draw or load fonts."""
-        for path in [*(SRC / "kurokkuwa_explorer").rglob("*.py"), *(SRC / "kurokkuwa_media").rglob("*.py"), *(SRC / "kurokkuwa_launcher").rglob("*.py"),
+        for path in [*(SRC / "kurokkuwa_files").rglob("*.py"), *(SRC / "kurokkuwa_media").rglob("*.py"), *(SRC / "kurokkuwa_launcher").rglob("*.py"),
                      *(SRC / "kurokkuwa_silentfill").rglob("*.py")]:
             text = path.read_text(encoding="utf-8")
             self.assertNotIn("pygame.draw", text, path.name)

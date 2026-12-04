@@ -10,11 +10,11 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from kurokkuwa_explorer.app import App
-from kurokkuwa_explorer.fileops import Answer, Conflict, Decision, OpResult
-from kurokkuwa_explorer.job_layers import JobLayer
-from kurokkuwa_explorer.jobs import Job
-from kurokkuwa_explorer.trash import Trash
+from kurokkuwa_files.app import App
+from kurokkuwa_files.fileops import Answer, Conflict, Decision, OpResult
+from kurokkuwa_files.job_layers import JobLayer
+from kurokkuwa_files.jobs import Job
+from kurokkuwa_files.trash import Trash
 from kurokkuwa_ui.dialogs import TextInputLayer
 from kurokkuwa_ui.skin import skin_class, skin_keys
 
@@ -22,7 +22,7 @@ from kurokkuwa_ui.skin import skin_class, skin_keys
 # ------------------------------------------------------------------------------ the job runner
 class JobTests(unittest.TestCase):
     def test_a_job_runs_in_a_thread_and_reports_progress(self):
-        from kurokkuwa_explorer.fileops import Progress
+        from kurokkuwa_files.fileops import Progress
         def work(ctx):
             ctx.progress(Progress(total_files=2, done_files=1, current="a"))
             return OpResult(done=[(Path("a"), Path("b"))])

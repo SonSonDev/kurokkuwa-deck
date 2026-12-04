@@ -1,5 +1,11 @@
 # Decisions (newest first)
 
+## 2026-12-04 — The explorer is called « Files »
+- Owner: « je veux renommer kurokkuwa explorer en Files ».
+- Display name `Files`, command `files`, package `kurokkuwa_files`, window class `kurokkuwa-files`, desktop entry and user folder renamed alike. The settings group « Explorer » is now « Browsing » (its category is already « Files »); setting keys (`explorer.*`) are unchanged, so nothing saved is lost.
+- Older entries of this file use the new name.
+- Back out: `git revert`.
+
 ## 2026-12-04 — The family is renamed « kurokkuwa » (clockwork, said the Japanese way)
 - Owner: the former name, « zettai », belongs to the Android file manager and no longer had much to do with the apps here.
 - Repositories `kurokkuwa-deck` and `kurokkuwa-eh`, packages `kurokkuwa_*`, window classes, commands (`kurokkuwa`), environment variables, user folders (`~/.config`, `~/.local/share`, `~/.cache`) moved, not copied.
@@ -80,7 +86,7 @@
 
 ## 2026-11-30 — The favourites and tags library moves to `kurokkuwa_media`
 - Why: the Comics library (and later Gallery) tags comics with the explorer's tags; an app may not import another app, and a tag must mean the same thing everywhere.
-- Choice: `git mv kurokkuwa_explorer/library.py kurokkuwa_media/library.py`, API and file (`library.db`) unchanged; the explorer imports it from there; the test moved with it (`tests/test_media_library.py`) and the module is on the pure list of the architecture test.
+- Choice: `git mv kurokkuwa_files/library.py kurokkuwa_media/library.py`, API and file (`library.db`) unchanged; the explorer imports it from there; the test moved with it (`tests/test_media_library.py`) and the module is on the pure list of the architecture test.
 - Back out: `git revert` of the commit; nothing else changed.
 
 ## 2026-11-30 — Removing pages from a comic: rewrite the zip, back up first, CBZ only
@@ -159,7 +165,7 @@
   its medium and none opening the explorer. Build order **Comics, Gallery, Player, Videos**; apps and explorer talk as **two
   processes** (the explorer gets a pick mode and a "show in explorer" mode, and lists the apps in "Open with"); media come from
   **chosen folders with a light shared index** (SQLite).
-- Why a new package: the media code lives in `kurokkuwa_explorer`, and apps never import other apps, so it moves to a shared
+- Why a new package: the media code lives in `kurokkuwa_files`, and apps never import other apps, so it moves to a shared
   `kurokkuwa_media` (core ← ui ← media ← apps) first, with no visible change.
 - This **supersedes** two earlier decisions below for the dedicated apps: "a built-in player as a viewer layer, not a separate
   app" and "a comic is read by the existing picture viewer, no new app". The explorer keeps its quick viewers for previewing.
@@ -282,9 +288,9 @@
 - Revert: disable "Use the trackball" in Settings; to remove the code, `git revert` the commit (the nav actions keep working with keys).
 
 ## 2026-11-28 — The repository is renamed kurokkuwa-deck
-- Choice: `kurokkuwa-explorer-pi` becomes `kurokkuwa-deck` (the uConsole is a "cyberdeck"); it holds the toolkit and all the apps. The explorer keeps its own app name `kurokkuwa-explorer` (command `kurokkuwa`, config folder `~/.config/kurokkuwa-explorer`, migrated automatically from `~/.config/kurokkuwa-explorer-pi`), the Python packages keep their names.
+- Choice: `kurokkuwa-files` becomes `kurokkuwa-deck` (the uConsole is a "cyberdeck"); it holds the toolkit and all the apps. The explorer keeps its own app name `kurokkuwa-files` (command `kurokkuwa`, config folder `~/.config/kurokkuwa-files`, migrated automatically from `~/.config/kurokkuwa-files`), the Python packages keep their names.
 - Why: the repository stopped being one app when the launcher moved onto the toolkit; more apps are planned.
-- Transition: `~/repos/kurokkuwa-explorer-pi` stays as a symbolic link to the new folder so older scripts and other sessions keep working; remove it once nothing refers to it.
+- Transition: `~/repos/kurokkuwa-files` stays as a symbolic link to the new folder so older scripts and other sessions keep working; remove it once nothing refers to it.
 - Revert: rename the folder back and restore the previous paths in `~/.local/bin/{kurokkuwa,launcher,blackbox-view}`.
 
 ## 2026-11-28 — Translation prepared: English text as the key, JSON catalogs per package
@@ -301,7 +307,7 @@
 - Revert: `LAUNCHER_LEGACY=1`, or restore `~/.local/bin/launcher` from `launcher-legacy` (same file as before the change).
 
 ## 2026-11-28 — Skins: swappable and extensible looks, three packages
-- Choice: screens build view models and the current *skin* (a class with palette variants, fonts, unit sizes and `paint_*` hooks) draws them; the repository is split into `kurokkuwa_core` (pure), `kurokkuwa_ui` (Pygame toolkit, skins, layers) and `kurokkuwa_explorer` (the app), dependencies only downward and tested. Appearance (skin, variant, scale) lives in one file shared by all apps. Built-in skins: Silkscreen (default), Phosphor, Swiss, chosen from the three design directions A, C and D of the design study; new looks by a Python class or a JSON file (palette variants of an existing skin).
+- Choice: screens build view models and the current *skin* (a class with palette variants, fonts, unit sizes and `paint_*` hooks) draws them; the repository is split into `kurokkuwa_core` (pure), `kurokkuwa_ui` (Pygame toolkit, skins, layers) and `kurokkuwa_files` (the app), dependencies only downward and tested. Appearance (skin, variant, scale) lives in one file shared by all apps. Built-in skins: Silkscreen (default), Phosphor, Swiss, chosen from the three design directions A, C and D of the design study; new looks by a Python class or a JSON file (palette variants of an existing skin).
 - Why: the developer wants to switch between several interface styles and add new ones later, with flexibility, modularity and solid, well-organised, tested code, for every future app (launcher included). A contract test suite runs on every registered skin and variant (contrast, visible focus and selection, no overflow, glyph coverage, rendering at five sizes), so a new skin is verified without writing tests; it already caught real bugs (weak focus, labels cut to nothing).
 - Fonts bundled (SIL OFL, `src/kurokkuwa_ui/fonts/`, licences included): IBM Plex Mono and Sans, Space Grotesk, Space Mono, static TTFs (variable fonts cannot pick a weight in SDL_ttf); the system fonts are the fallback.
 - Not done: the glow of the Phosphor text (Pygame has no cheap text blur), letter-spacing in uppercase labels. Revert: `git revert` the skins commit(s); the previous look was a single theme table.
@@ -313,7 +319,7 @@
 - Revert: the pure modules (`keymap`, `listing`, `ops`) do not depend on Pygame and can serve another front end.
 
 ## 2026-11-28 — Everything remappable, actions instead of keys
-- Choice: screens only receive action ids; a `Keymap` maps chords to actions per context, with user overrides in JSON (`~/.config/kurokkuwa-explorer/keymap.json`), conflict detection and reserved system chords.
+- Choice: screens only receive action ids; a `Keymap` maps chords to actions per context, with user overrides in JSON (`~/.config/kurokkuwa-files/keymap.json`), conflict detection and reserved system chords.
 - Why: requested by the developer ("remap everything"); keyboard shortcuts are welcome besides the gamepad; the help overlay and the remap screen are generated from the registry, so they never drift.
 - Detail: the physical gamepad buttons are remapped by the launcher's profiles (`launcher-pad.json`), not here; they reach this app as keys.
 
@@ -350,8 +356,8 @@
 - Loading indicator (2026-11-29): the gallery shows what is still loading, as text in the top bar ("searching…", then "loading 10 / 40") and a thin line under it (`Skin.paint_load_line`: filled to the fraction, a sweeping dash while the total is unknown). `ThumbWorker.progress()` gives (ready, wanted); `GalleryLayer.loading` is the state, also usable by tests to wait for the end. Next: the same line for the explorer's thumbnails and the media apps. Revert: `git revert`.
 - Media index (2026-11-29, steps B1a/B1b): `kurokkuwa_media.index.MediaIndex` (SQLite, WAL, numbered migrations, refuses a newer file) at `~/.local/share/kurokkuwa/media.db` (`$KUROKKUWA_DATA_ROOT` for trials); the places of comics (page, count) and of sounds/videos (second, length) are one `progress` table written through `ProgressStore` (memory first, at most one write every 10 s, flushed on close). The old `reading-progress.json` and `playback-progress.json` are imported once (flag in the `meta` table) and left untouched. `App.data_dir` is `<shared_dir>/data` when a test gives a `shared_dir`. The `PROGRESS_KEEP` cap of the JSON files is gone (a row is a few bytes; only files left midway are kept). Revert: `git revert` the commits; the JSON files are still there.
 - Redraw after loading (2026-11-29): the loop redraws only while a layer says `live` before drawing, so a picture, a thumbnail or a preview that arrived right after a frame showing "Loading…" stayed blank until a key press. The image viewer, the gallery wall and the explorer preview now ask for one more frame when the last frame drawn was incomplete (`_drew_blank`, `_drew_incomplete`, `_drew_loading_preview`); tests simulate the race. Revert: `git revert`.
-- Window classes (2026-11-29): the launcher follows each app by its window class; the Gallery and Comics entries, which start the explorer, shared `kurokkuwa-explorer`, so an explorer kept in the background was taken for the Gallery and brought to the front. They now have their own (`kurokkuwa-gallery`, `kurokkuwa-comics`; a picker `kurokkuwa-picker`) through `--wm-class` / `--title` and the `--gallery` / `--pick` defaults. Revert: `git revert`.
-- Folders to scan (2026-11-29): each medium has a list of chosen folders (the `roots` of the media index, `kurokkuwa_media.folders.LibraryFolders`), edited on a checklist (`folders_layer`: Enter checks or unchecks, the last row adds a folder through the explorer in pick mode, `PickWaitLayer`). A default (`~/Pictures`, `~/Comics`, `~/Music`, `~/Videos`) is added once; an emptied list stays empty; an unplugged card stays chosen and is shown "not found". The Gallery entry (`kurokkuwa-explorer --gallery`) shows the wall over those folders and the menu button (Y, Tab) opens the list; in the explorer Ctrl+G still shows the current folder and Tab keeps its old job (`own_menu`). The same layer will serve Comics, Player and Videos with their own kind. Revert: `git revert`.
+- Window classes (2026-11-29): the launcher follows each app by its window class; the Gallery and Comics entries, which start the explorer, shared `kurokkuwa-files`, so an explorer kept in the background was taken for the Gallery and brought to the front. They now have their own (`kurokkuwa-gallery`, `kurokkuwa-comics`; a picker `kurokkuwa-picker`) through `--wm-class` / `--title` and the `--gallery` / `--pick` defaults. Revert: `git revert`.
+- Folders to scan (2026-11-29): each medium has a list of chosen folders (the `roots` of the media index, `kurokkuwa_media.folders.LibraryFolders`), edited on a checklist (`folders_layer`: Enter checks or unchecks, the last row adds a folder through the explorer in pick mode, `PickWaitLayer`). A default (`~/Pictures`, `~/Comics`, `~/Music`, `~/Videos`) is added once; an emptied list stays empty; an unplugged card stays chosen and is shown "not found". The Gallery entry (`kurokkuwa-files --gallery`) shows the wall over those folders and the menu button (Y, Tab) opens the list; in the explorer Ctrl+G still shows the current folder and Tab keeps its old job (`own_menu`). The same layer will serve Comics, Player and Videos with their own kind. Revert: `git revert`.
 - Gamepad profile migration (2026-11-29): `~/.config/launcher-pad.json` saved before L, R, Select and Start had roles replaced the whole default profile, so Start did nothing. The file now carries a `version`; a file without one (or older) gets the default binding of the buttons it never had, once, and is saved; what the user set stays, and a button unbound after that stays unbound. Revert: `git revert`; the old file is only rewritten with the extra buttons.
 - Parallel page loading, retry and go to page (2026-11-29): `PageLoader` takes `workers` (a source that waits on a network asks for two or more; a page being loaded is never started twice; a source that raises gives an error page instead of ending the worker) and `forget(i)`; the viewers get `viewer.retry` (key T) and `ComicViewerLayer.go_to_page`. Needed by EH's reader, which becomes the comic reader over a network page source. Revert: `git revert`.
 - Flags (2026-11-29): `kurokkuwa_ui.flags` draws 23 small national flags itself (the bundled fonts have no flag characters), cached, plus a neutral label for what has no flag; `RowView.flag` (a country code, a label code, or `-` to keep the room) shows one at the end of a list row. `itemview.paint_row` lets the skin lay its row out in what is left and carries the row's background and hairline under the flag by reading them back from the row, so every skin (JSON ones included) works without knowing about flags. Revert: `git revert`.

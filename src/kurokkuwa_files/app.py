@@ -63,7 +63,7 @@ from .settings import load_settings
 from kurokkuwa_core.log import get as get_logger
 log = get_logger(__name__)
 
-APP_NAME = "kurokkuwa-explorer"
+APP_NAME = "kurokkuwa-files"
 
 
 class App(AppShell):
@@ -73,7 +73,7 @@ class App(AppShell):
                  pick: PickRequest | None = None, pick_result: Path | None = None):
         self.screen = screen
         if cfg_dir is None:
-            migrate_config("kurokkuwa-explorer-pi", APP_NAME)  # the app used to carry the name of the repository
+            migrate_config("kurokkuwa-explorer", APP_NAME)  # the former name of the app
         self.cfg_dir = cfg_dir or app_config_dir(APP_NAME)
         self.shared_dir = shared_dir or shared_config_dir()
         self.cache_dir = cache_dir or (shared_dir / "cache" if shared_dir else shared_cache_dir())
@@ -346,7 +346,7 @@ class App(AppShell):
             if self._is_dual():
                 self.active = 1 - self.active
             else:
-                self.toast(tr("Show two lists to use this (Settings → Explorer → Layout)"))
+                self.toast(tr("Show two lists to use this (Settings → Browsing → Layout)"))
         elif self.files.handle(action) or self.nav.handle(action) or self.org.handle(action) or self.arch.handle(action):
             pass
         elif action in HANDLED_ACTIONS:
@@ -529,7 +529,7 @@ class App(AppShell):
         self.dirty = True
 
     def open_path(self, path: str) -> None:
-        """Open a file in its viewer right away (`kurokkuwa-explorer FILE`); closing the viewer leaves the folder's list."""
+        """Open a file in its viewer right away (`kurokkuwa-files FILE`); closing the viewer leaves the folder's list."""
         try:
             st = os.stat(path)
         except OSError as exc:

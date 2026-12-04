@@ -37,7 +37,7 @@ class RequestTests(unittest.TestCase):
         self.assertEqual(command(PickRequest(), "/r.json", ["kurokkuwa"]), ["kurokkuwa", "--pick", "--result", "/r.json"])
         full = command(PickRequest("image", True, True, "/start"), "/r.json", ["kurokkuwa"])
         self.assertEqual(full, ["kurokkuwa", "--pick", "--result", "/r.json", "--kind", "image", "--multiple", "--dirs", "--start", "/start"])
-        self.assertIn("kurokkuwa_explorer", command(PickRequest(), "/r.json"))                  # by default: this interpreter, the explorer
+        self.assertIn("kurokkuwa_files", command(PickRequest(), "/r.json"))                  # by default: this interpreter, the explorer
 
 
 class ResultFileTests(unittest.TestCase):

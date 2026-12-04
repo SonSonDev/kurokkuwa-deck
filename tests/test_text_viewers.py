@@ -11,9 +11,9 @@ import pygame
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_layouts import LayoutCase
 from kurokkuwa_core.textbuffer import TextBuffer
-from kurokkuwa_explorer import reading
-from kurokkuwa_explorer.text_editor import TextEditorLayer, can_edit
-from kurokkuwa_explorer.text_viewer import TextViewerLayer
+from kurokkuwa_files import reading
+from kurokkuwa_files.text_editor import TextEditorLayer, can_edit
+from kurokkuwa_files.text_viewer import TextViewerLayer
 from kurokkuwa_ui.skin import skin_class, skin_keys
 
 

@@ -5,8 +5,8 @@ import time
 import unittest
 from pathlib import Path
 
-from kurokkuwa_explorer.browser import BrowserState
-from kurokkuwa_explorer.search import ScanSource, kind_predicate, matcher, name_predicate
+from kurokkuwa_files.browser import BrowserState
+from kurokkuwa_files.search import ScanSource, kind_predicate, matcher, name_predicate
 from kurokkuwa_ui.metrics import Viewport
 
 

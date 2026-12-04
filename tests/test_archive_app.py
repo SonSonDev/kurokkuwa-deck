@@ -12,7 +12,7 @@ from PIL import Image
 
 from test_layouts import LayoutCase
 from kurokkuwa_media.image_viewer import ImageViewerLayer
-from kurokkuwa_explorer.text_viewer import TextViewerLayer
+from kurokkuwa_files.text_viewer import TextViewerLayer
 
 
 class ArchiveCase(LayoutCase):
@@ -212,7 +212,7 @@ class ExtractTests(ArchiveCase):
         with zipfile.ZipFile(self.home / "big.zip", "w") as z:
             z.writestr("zeros", b"0" * 5000)
         self.app.settings_store.set("explorer.archive_limit", 2)
-        self.app.arch.limits = lambda: __import__("kurokkuwa_explorer.archives", fromlist=["Limits"]).Limits(max_total=1000)
+        self.app.arch.limits = lambda: __import__("kurokkuwa_files.archives", fromlist=["Limits"]).Limits(max_total=1000)
         self.app.browser.reload()
         self.app.browser.focus_name("big.zip")
         self.press("ctrl+e")

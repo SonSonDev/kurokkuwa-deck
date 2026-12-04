@@ -63,16 +63,16 @@ REGISTRY.add(S(_Trackball + "idle_reset", "number", N_("End of a roll"),
                N_("A pause this long ends a roll: the dead zone and the direction lock start again."), 250, minimum=100,
                maximum=1000, step=50, unit=N_("ms"), advanced=True, section=N_("Feel")))
 
-REGISTRY.group(Group("explorer", N_("Explorer"),
-                     N_("How the explorer lists, sorts, opens and previews files."), order=10, category="files"))
+REGISTRY.group(Group("explorer", N_("Browsing"),
+                     N_("How Files lists, sorts, opens and previews files."), order=10, category="files"))
 
 _Explorer = "explorer."
 REGISTRY.add(S(_Explorer + "view", "choice", N_("Show files as"),
-               N_("How the files of a folder are drawn; V switches in the explorer."), "list", (
+               N_("How the files of a folder are drawn; V switches in Files."), "list", (
                    C("list", N_("List"), N_("One row per item with its size and date.")),
                    C("grid", N_("Grid"), N_("Icons in rows, as many as the width allows."))), section=N_("Display")))
 REGISTRY.add(S(_Explorer + "layout", "choice", N_("Panes"),
-               N_("How many panes the explorer shows side by side; Auto chooses from the width of the window."), "auto", (
+               N_("How many panes Files shows side by side; Auto chooses from the width of the window."), "auto", (
                    C("auto", N_("Automatic"), N_("One pane when narrow, two when wide, three when very wide.")),
                    C("single", N_("Single list"), N_("Just the folder, as on a small screen.")),
                    C("preview", N_("List and preview"), N_("The folder on the left, the selected item's preview on the right.")),
@@ -84,7 +84,7 @@ REGISTRY.add(S(_Explorer + "proportions", "choice", N_("Pane widths"),
                    C("wide_list", N_("Wide list"), N_("More room for names, sizes and dates.")),
                    C("wide_preview", N_("Wide preview"), N_("More room for pictures and text."))), section=N_("Display")))
 REGISTRY.add(S(_Explorer + "show_hidden", "toggle", N_("Show hidden files"),
-               N_("Files whose name starts with a dot are listed; Ctrl+H switches in the explorer."), False, section=N_("Display")))
+               N_("Files whose name starts with a dot are listed; Ctrl+H switches in Files."), False, section=N_("Display")))
 REGISTRY.add(S(_Explorer + "sort_key", "choice", N_("Sort by"),
                N_("What the files of a folder are ordered by."), "name", (
                    C("name", N_("Name"), N_("Alphabetical, numbers in their natural order: img2 before img10.")),
@@ -110,11 +110,11 @@ REGISTRY.add(S(_Explorer + "preview_delay", "number", N_("Preview delay"),
                N_("The preview waits this long after the selection stops moving, so rolling through a list stays smooth."), 150,
                minimum=0, maximum=1000, step=50, unit=N_("ms"), advanced=True, section=N_("Preview")))
 REGISTRY.add(S(_Explorer + "preview_max_image", "number", N_("Largest picture previewed"),
-               N_("Picture files bigger than this are not decoded for the preview, to keep the explorer quick."), 30,
+               N_("Picture files bigger than this are not decoded for the preview, to keep Files quick."), 30,
                minimum=5, maximum=100, step=5, unit=N_("MB"), advanced=True, section=N_("Preview")))
 
 REGISTRY.group(Group("files", N_("File operations"),
-                     N_("How the explorer copies, moves and deletes, and what it asks first."), order=20, category="files"))
+                     N_("How Files copies, moves and deletes, and what it asks first."), order=20, category="files"))
 
 _Files = "files."
 REGISTRY.add(S(_Files + "on_conflict", "choice", N_("When a name is taken"),
@@ -210,11 +210,11 @@ REGISTRY.add(S(_Gallery + "cache_size", "number", N_("Cache size limit"),
 from . import settings_defs_comics  # noqa: E402,F401  (the comic reader and comic editing, in their own file)
 
 REGISTRY.group(Group("playback", N_("Playback"),
-                     N_("How sounds and videos play inside the explorer."), order=40, category="media"))
+                     N_("How sounds and videos play inside Files."), order=40, category="media"))
 
 _Playback = "playback."
 REGISTRY.add(S(_Playback + "enabled", "toggle", N_("Play audio and video here"),
-               N_("Sounds and videos play inside the explorer; turn off to hand them to the system's player."), True, section=N_("Playing")))
+               N_("Sounds and videos play inside Files; turn off to hand them to the system's player."), True, section=N_("Playing")))
 REGISTRY.add(S(_Playback + "seek_step", "choice", N_("Jump of the arrows"),
                N_("How far Left and Right move in a sound or video; Page Up and Down jump six times as far."), "10", (
                    C("5", N_("5 seconds"), N_("Fine steps.")),

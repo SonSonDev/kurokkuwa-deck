@@ -16,7 +16,7 @@ from test_settings_screen import enter
 from kurokkuwa_core.settings_schema import REGISTRY
 from kurokkuwa_core.settings_store import SettingsStore
 from kurokkuwa_core.trackball import BallStep
-from kurokkuwa_explorer.app import App
+from kurokkuwa_files.app import App
 from kurokkuwa_launcher.app import LauncherApp
 from kurokkuwa_launcher.paths import Paths
 from kurokkuwa_ui.input import held_modifiers, wheel_chord

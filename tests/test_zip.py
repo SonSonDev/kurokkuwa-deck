@@ -10,7 +10,7 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_layouts import LayoutCase
 from test_comics import png
-from kurokkuwa_explorer.archive_write import _pictures, default_cbz_name, default_zip_name, make_cbz, make_zip
+from kurokkuwa_files.archive_write import _pictures, default_cbz_name, default_zip_name, make_cbz, make_zip
 
 
 class MakeZipTests(unittest.TestCase):

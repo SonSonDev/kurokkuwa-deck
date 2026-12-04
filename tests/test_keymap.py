@@ -6,7 +6,7 @@ from pathlib import Path
 from kurokkuwa_core.actions import Action, Context
 from kurokkuwa_core.keymap import (RESERVED_CHORDS, ConflictError, Keymap, ReservedChordError, context_chain,
                                 format_chord, load_keymap, normalize_chord)
-from kurokkuwa_explorer.actions import ACTIONS, CONTEXTS
+from kurokkuwa_files.actions import ACTIONS, CONTEXTS
 
 C = {"global": Context(None, "App"), "list": Context("global", "Moving"), "browser": Context("list", "Files"),
      "viewer": Context("global", "Viewer")}

@@ -10,8 +10,8 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from kurokkuwa_explorer.app import App
-from kurokkuwa_explorer.trash import Trash
+from kurokkuwa_files.app import App
+from kurokkuwa_files.trash import Trash
 from kurokkuwa_ui.itemview import columns_for_width
 from kurokkuwa_ui.metrics import make_metrics
 from kurokkuwa_ui.painter import Painter

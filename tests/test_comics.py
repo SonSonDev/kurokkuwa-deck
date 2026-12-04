@@ -331,7 +331,7 @@ class LayerTests(Tmp):
 
 class PreviewTests(Tmp):
     def test_the_first_page_is_the_preview(self):
-        from kurokkuwa_explorer.preview import PreviewLimits, build_preview
+        from kurokkuwa_files.preview import PreviewLimits, build_preview
         path = self.cbz(extra=[("ComicInfo.xml", "<ComicInfo><Series>Zed</Series></ComicInfo>")])
         data = build_preview(path, PreviewLimits())
         self.assertEqual(data.kind, "image")
@@ -340,7 +340,7 @@ class PreviewTests(Tmp):
         self.assertEqual((facts["Pages"], facts["Series"]), ("3", "Zed"))
 
     def test_unreadable_book_and_previews_turned_off(self):
-        from kurokkuwa_explorer.preview import PreviewLimits, build_preview
+        from kurokkuwa_files.preview import PreviewLimits, build_preview
         (self.r / "bad.cbz").write_bytes(b"nope")
         self.assertEqual(build_preview(self.r / "bad.cbz", PreviewLimits()).kind, "info")
         self.assertEqual(build_preview(self.cbz(), PreviewLimits(images=False)).kind, "info")

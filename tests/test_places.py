@@ -6,7 +6,7 @@ from pathlib import Path
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_layouts import LayoutCase
-from kurokkuwa_explorer import places
+from kurokkuwa_files import places
 
 MOUNTS = r"""/dev/root / ext4 rw 0 0
 proc /proc proc rw 0 0

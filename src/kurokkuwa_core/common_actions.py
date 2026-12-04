@@ -1,4 +1,4 @@
-"""Actions and contexts every Kurokkuwa app has. An app extends them with its own (see kurokkuwa_explorer.actions)."""
+"""Actions and contexts every Kurokkuwa app has. An app extends them with its own (see kurokkuwa_files.actions)."""
 from __future__ import annotations
 
 from .actions import Action, Context, action as _a

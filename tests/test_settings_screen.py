@@ -41,7 +41,7 @@ class GroupListTests(unittest.TestCase):
         headers = [label for kind, label in rows if kind == "header"]
         self.assertEqual(headers, ["General", "Controls", "Files", "Media", "Apps"])
         files = rows.index(("header", "Files"))
-        self.assertEqual([label for kind, label in rows[files + 1:files + 4]], ["Explorer", "File operations", "Organisation"])
+        self.assertEqual([label for kind, label in rows[files + 1:files + 4]], ["Browsing", "File operations", "Organisation"])
 
     def test_headings_are_never_selectable_and_the_cursor_starts_on_a_group(self):
         sl = layer()
@@ -96,7 +96,7 @@ class GroupScreenTests(unittest.TestCase):
 
     def test_the_cursor_crosses_sections_and_the_advanced_block(self):
         sl = layer()
-        enter(sl, "Explorer")
+        enter(sl, "Browsing")
         seen = []
         for _ in range(len(sl._selectable())):
             seen.append(sl._entries()[sl._current()[0]][0].label)
@@ -144,7 +144,7 @@ class DrawingTests(unittest.TestCase):
     def test_the_heading_of_a_section_scrolls_into_view_with_its_first_setting(self):
         p = self.painter(800, 480)
         sl = layer()
-        enter(sl, "Explorer")
+        enter(sl, "Browsing")
         sl.draw(p)
         for _ in range(len(sl._selectable())):      # to the end...
             sl.handle("nav.down")
@@ -157,7 +157,7 @@ class DrawingTests(unittest.TestCase):
     def test_each_first_setting_of_a_section_shows_its_heading(self):
         p = self.painter(800, 480)
         sl = layer()
-        enter(sl, "Explorer")
+        enter(sl, "Browsing")
         visible = None
         for _ in range(len(sl._selectable())):
             sl.draw(p)

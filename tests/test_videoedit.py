@@ -5,8 +5,8 @@ import threading
 import unittest
 from pathlib import Path
 
-from kurokkuwa_explorer import videoedit as ve
-from kurokkuwa_explorer.videoedit import VideoError, VideoInfo, VideoPlan
+from kurokkuwa_files import videoedit as ve
+from kurokkuwa_files.videoedit import VideoError, VideoInfo, VideoPlan
 
 INFO = VideoInfo(duration=10.0, width=1280, height=720, has_audio=True, fps=25)
 NOAUDIO = VideoInfo(10.0, 1280, 720, False, 25)

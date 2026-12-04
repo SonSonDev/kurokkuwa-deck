@@ -1,6 +1,6 @@
 """Choosing media in the explorer from another app, as two processes.
 
-    app ──spawn──▶  kurokkuwa-explorer --pick [--kind K] [--multiple] [--dirs] [--start PATH] --result FILE
+    app ──spawn──▶  kurokkuwa-files --pick [--kind K] [--multiple] [--dirs] [--start PATH] --result FILE
     app ◀─ FILE ──  {"paths": ["…"]}   written atomically; exit code 0 = chosen, 1 = cancelled
 
 The app keeps its own window and polls the child (`PickProcess.poll()`), showing "Waiting for the explorer…". This module is
@@ -45,7 +45,7 @@ class PickRequest:
 
 def command(request: PickRequest, result: str | Path, executable: list[str] | None = None) -> list[str]:
     """The command line that starts the explorer in pick mode."""
-    cmd = list(executable or [sys.executable, "-m", "kurokkuwa_explorer"]) + ["--pick", "--result", str(result)]
+    cmd = list(executable or [sys.executable, "-m", "kurokkuwa_files"]) + ["--pick", "--result", str(result)]
     if request.kind:
         cmd += ["--kind", request.kind]
     if request.multiple:

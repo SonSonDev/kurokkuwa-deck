@@ -7,7 +7,7 @@ from pathlib import Path
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
-from kurokkuwa_explorer.app import App
+from kurokkuwa_files.app import App
 from kurokkuwa_ui.layers import HelpLayer, KeymapLayer, MenuLayer
 
 
@@ -77,7 +77,7 @@ class AppRoutingTests(unittest.TestCase):
         self.assertEqual(self.app.layers, [])
 
     def test_every_menu_action_has_a_section(self):
-        from kurokkuwa_explorer.action_groups import grouped
+        from kurokkuwa_files.action_groups import grouped
         sections = grouped(self.app._available_actions())
         self.assertNotIn("more", [key for key, _title, _ids in sections])
 

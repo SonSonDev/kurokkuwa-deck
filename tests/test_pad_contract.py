@@ -15,7 +15,7 @@ from pathlib import Path
 from kurokkuwa_core.keymap import RESERVED_CHORDS, Keymap, normalize_chord
 from kurokkuwa_launcher import actions as launcher_actions
 from kurokkuwa_launcher.pad import BINDING_RE, BUTTONS, DEFAULT_PAD, PAD_VERSION, PadStore
-from kurokkuwa_explorer import actions as explorer_actions
+from kurokkuwa_files import actions as explorer_actions
 from kurokkuwa_silentfill import actions as silentfill_actions
 
 HARDWARE = ("A", "B", "X", "Y", "L", "R", "SELECT", "START")            # what the uConsole has (measured, docs/ETAT-INTERFACES.md)

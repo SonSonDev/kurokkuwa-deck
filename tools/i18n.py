@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parent.parent / "src"
-PACKAGES = ("kurokkuwa_core", "kurokkuwa_ui", "kurokkuwa_media", "kurokkuwa_explorer", "kurokkuwa_launcher", "kurokkuwa_silentfill", "kurokkuwa_comics")
+PACKAGES = ("kurokkuwa_core", "kurokkuwa_ui", "kurokkuwa_media", "kurokkuwa_files", "kurokkuwa_launcher", "kurokkuwa_silentfill", "kurokkuwa_comics")
 LANGUAGES = ("fr",)  # languages that must have a catalog in every package
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")
 

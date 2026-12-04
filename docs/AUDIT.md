@@ -10,7 +10,7 @@ Nothing was changed by the audit. `silent-fill` (TypeScript) could not be checke
 | kurokkuwa_core | 19 | 2062 | 0 | 1 | 0 | 2 |
 | kurokkuwa_ui | 27 | 3365 | 1 | 1 | 1 | 8 |
 | kurokkuwa_media | 26 | 4437 | 1 | 1 | 16 | 18 |
-| kurokkuwa_explorer | 38 | 7448 | 5 | 4 | 10 | 21 |
+| kurokkuwa_files | 38 | 7448 | 5 | 4 | 10 | 21 |
 | kurokkuwa_launcher | 13 | 1614 | 1 | 0 | 0 | 8 |
 | kurokkuwa_silentfill | 14 | 1538 | 1 | 0 | 1 | 2 |
 | kurokkuwa_eh | 53 | 5547 | 1 | 1 | 8 | 14 |

@@ -7,7 +7,7 @@ Personal tool. The explorer is the companion of [zettai-explorer](https://github
 |---|---|
 | `kurokkuwa_core` | pure logic shared by every app: actions, remappable keymap, appearance, translation, formatting |
 | `kurokkuwa_ui` | Pygame toolkit: **swappable skins** (Silkscreen, Phosphor, Swiss; add your own), fonts, layers, list/grid/home views |
-| `kurokkuwa_explorer` | file manager and gallery (`kurokkuwa`) |
+| `kurokkuwa_files` | file manager and gallery (`kurokkuwa`) |
 | `kurokkuwa_comics` | the comics library: a shelf of covers, tags with two levels, collections with a manual order, a reader (`comics`) |
 | `kurokkuwa_silentfill` | native client of the [Silent Fill](https://github.com/SonSonDev) drive (`silentfill`) |
 | `kurokkuwa_launcher` | home screen of the labwc session (`launcher`) |
@@ -22,9 +22,9 @@ Personal tool. The explorer is the companion of [zettai-explorer](https://github
 ```
 PYTHONPATH=src python3 -m unittest discover -s tests   # unit tests (about 290 s on the Pi)
 python3 tools/runtests.py [-v] [filter…]               # same tests, one process per module, all cores (about 140 s)
-PYTHONPATH=src python3 -m kurokkuwa_explorer [folder]     # the explorer
-PYTHONPATH=src python3 -m kurokkuwa_explorer --select FILE        # open on its folder with the file under the cursor
-PYTHONPATH=src python3 -m kurokkuwa_explorer --pick --result R.json [--kind comic] [--multiple] [--dirs] [--start FOLDER]
+PYTHONPATH=src python3 -m kurokkuwa_files [folder]     # the explorer
+PYTHONPATH=src python3 -m kurokkuwa_files --select FILE        # open on its folder with the file under the cursor
+PYTHONPATH=src python3 -m kurokkuwa_files --pick --result R.json [--kind comic] [--multiple] [--dirs] [--start FOLDER]
                                                             # choose for another app: exit 0 + {"paths": [...]} in R.json, exit 1 = cancelled
 PYTHONPATH=src python3 -m kurokkuwa_launcher              # the launcher (in a labwc session)
 python3 tools/shots.py OUT  |  tools/shots_launcher.py OUT   # headless screenshots of every skin

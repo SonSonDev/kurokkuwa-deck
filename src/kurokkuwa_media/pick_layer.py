@@ -54,4 +54,4 @@ class PickWaitLayer:
         self.poll()
         pal = p.skin.palette
         p.fill(p.rect, pal.bg)
-        p.skin.paint_message(p, p.rect, tr("Waiting for the explorer…"), tr("Choose there, then come back  ·  Esc cancels"))
+        p.skin.paint_message(p, p.rect, tr("Waiting for Files…"), tr("Choose there, then come back  ·  Esc cancels"))

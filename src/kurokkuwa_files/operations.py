@@ -121,7 +121,7 @@ class FileController:
     def _to_other(self, kind: str) -> None:
         other = self._get_other()
         if other is None:
-            self.notify(tr("Show two lists to use this (Settings → Explorer → Layout)"))
+            self.notify(tr("Show two lists to use this (Settings → Browsing → Layout)"))
             return
         targets = self.browser.targets()
         if targets:

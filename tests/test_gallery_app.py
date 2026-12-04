@@ -62,7 +62,7 @@ class GalleryRedrawTests(GalleryCase):
 
 
 class StandaloneGalleryTests(GalleryCase):
-    """The launcher's Gallery entry: `kurokkuwa-explorer --gallery FOLDER` shows the wall and quits when it closes."""
+    """The launcher's Gallery entry: `kurokkuwa-files --gallery FOLDER` shows the wall and quits when it closes."""
     def test_the_wall_opens_at_once_and_closing_it_quits(self):
         self.app.library_home = str(self.root / "empty-library")        # never the real ~/Pictures
         self.app.library_folders("pictures").add(str(self.home))        # the folders the user chose: the fixture's

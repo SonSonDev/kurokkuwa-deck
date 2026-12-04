@@ -303,7 +303,7 @@
  "Show every file of a type": "Afficher tous les fichiers d’un type",
  "Show only the names containing…": "Afficher seulement les noms contenant…",
  "Show the favourites": "Afficher les favoris",
- "Show two lists to use this (Settings → Explorer → Layout)": "Affichez deux listes pour l’utiliser (Réglages → Explorateur → Disposition)",
+ "Show two lists to use this (Settings → Browsing → Layout)": "Affichez deux listes pour l’utiliser (Réglages → Navigation → Disposition)",
  "Showing the first {n} item": {
   "one": "Limité à {n} élément",
   "other": "Limité à {n} éléments"
@@ -376,7 +376,7 @@
  "This video cannot be edited": "Cette vidéo ne peut pas être modifiée",
  "This video cannot be read": "Cette vidéo ne peut pas être lue",
  "This would give a name that is not allowed": "Cela donnerait un nom non autorisé",
- "Too large to preview (see Settings → Explorer)": "Trop gros pour l’aperçu (voir Réglages → Explorateur)",
+ "Too large to preview (see Settings → Browsing)": "Trop gros pour l’aperçu (voir Réglages → Navigation)",
  "Top of the disk": "Haut du disque",
  "Trash": "Corbeille",
  "Two items would get the same name": "Deux éléments auraient le même nom",

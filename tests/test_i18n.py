@@ -14,7 +14,7 @@ import pygame
 
 from kurokkuwa_core import i18n
 from kurokkuwa_core.formatting import format_day, format_size
-from kurokkuwa_explorer.app import App
+from kurokkuwa_files.app import App
 from kurokkuwa_launcher.app import LauncherApp
 from kurokkuwa_ui.layers import HelpLayer, MenuLayer
 
@@ -125,7 +125,7 @@ class CatalogFilesTests(unittest.TestCase):
         self.assertIn("Move up", found)
         self.assertEqual(problems, [])
         self.assertEqual(tool.extract("kurokkuwa_core")[0]["{n} B"]["plural"], None)
-        self.assertEqual(tool.extract("kurokkuwa_explorer")[0]["{n} item"]["plural"], "{n} items")
+        self.assertEqual(tool.extract("kurokkuwa_files")[0]["{n} item"]["plural"], "{n} items")
 
 
 SINKS = {"toast", "_set_toast", "MenuItem", "MenuRow", "paint_message", "paint_banner", "FooterView", "HeaderView",

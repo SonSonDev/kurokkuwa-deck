@@ -21,7 +21,7 @@ The explorer keeps its own quick viewers for previewing: the apps are for living
 The media code is already modular but lives inside the explorer's package, so another app cannot use it without breaking the
 rule "apps never import other apps":
 
-| Needed by | Module(s) today (`kurokkuwa_explorer/`) | Nature |
+| Needed by | Module(s) today (`kurokkuwa_files/`) | Nature |
 |---|---|---|
 | all | `viewing.py` (page sources, loader, view state), `thumbs.py` (thumbnail cache + worker), `filekinds.py` | pure / worker |
 | Comics | `comics.py` (CbzSource, SpreadSource, ReadingProgress), `comic_strip.py`, `comic_viewer.py` | pure + layer |
@@ -78,9 +78,9 @@ focus visibility and overflow at the four sizes.
 
 ## 5. Explorer ⇄ apps (two processes)
 ```
-App ──spawn──▶ kurokkuwa-explorer --pick [--kind K] [--multiple] [--dirs] [--start PATH] --result FILE
+App ──spawn──▶ kurokkuwa-files --pick [--kind K] [--multiple] [--dirs] [--start PATH] --result FILE
 App ◀─ FILE ── {"paths": ["…"]}  written atomically; exit 0 = chosen, exit 1 = cancelled
-App ──spawn──▶ kurokkuwa-explorer --select PATH          "show this file in the explorer"
+App ──spawn──▶ kurokkuwa-files --select PATH          "show this file in the explorer"
 Explorer ──"Open with"──▶ comics PATH | gallery PATH | player PATH | videos PATH   (a file or a folder)
 ```
 - **Pick mode**: the explorer starts with a restricted action set (navigate, select, confirm, cancel), only the wanted kinds
@@ -178,7 +178,7 @@ Not taken from Android: gestures (double tap, pinch, brightness/volume drags), n
 Status is updated in the commit that finishes each step.
 | Step | Content | Status |
 |---|---|---|
-| 0 | Launcher entry **Gallery** (stopgap): `kurokkuwa-explorer --gallery`, `gallery` command, `.desktop` | done |
+| 0 | Launcher entry **Gallery** (stopgap): `kurokkuwa-files --gallery`, `gallery` command, `.desktop` | done |
 | A1 | Package `kurokkuwa_media` + architecture rule (core ← ui ← media ← apps) | done |
 | A2 | Move the pure helpers: `viewing`, `thumbs`, `filekinds`, `sources` | done |
 | A3 | Move the pure comics modules: `comics`, `comic_strip` (and `natural_key` to `kurokkuwa_core.sorting`) | done |

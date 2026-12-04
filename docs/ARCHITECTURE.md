@@ -59,7 +59,7 @@ src/
     scanner.py            background walk of the chosen folders: `describe()` (title, series, number, album, artist from names and folders), incremental, forgets what vanished, keeps an unplugged drive's items   (pure)
     index.py progress.py  the shared media index (SQLite, WAL, numbered migrations): roots, items, where each file was left; the store that buffers places (written at most every 10 s) and imports the old JSON files once   (pure)
     media_preview.py player_engine.py player_audio.py player_layer.py playback_progress.py   ffprobe facts and previews, decoding and pacing of one sound or video, the sound sink, the player layer, where long files were left (resume)
-  kurokkuwa_explorer/        the file explorer
+  kurokkuwa_files/        the file explorer
     actions.py            explorer actions and contexts, on top of the common ones
     listing.py browser.py settings.py picking.py        pure logic and state (`picking.py`: what the explorer does when another app asks it to choose, `--pick`)
     fileops.py trash.py jobs.py   copy/move/rename/create/delete (conflicts asked, temp-name writes, verified), freedesktop trash, worker-thread jobs (pure)
@@ -103,7 +103,7 @@ kurokkuwa-deck does two jobs and stays independent: it ships the **base apps** (
 ## Rules
 - Pure logic (`kurokkuwa_core`, listing, browser state, file operations) never imports Pygame; `kurokkuwa_ui` never imports an app; apps never call `pygame.draw` or load fonts.
 - Layout is computed from the window size at every resize; no pixel constant outside skins (in units) and metrics.
-- Configuration: `~/.config/kurokkuwa/` (appearance, `skins/*.json`), `~/.config/kurokkuwa-explorer/` (keymap, settings); thumbnails later in `~/.cache/kurokkuwa-deck/`. `KUROKKUWA_CONFIG_ROOT` moves everything (tests).
+- Configuration: `~/.config/kurokkuwa/` (appearance, `skins/*.json`), `~/.config/kurokkuwa-files/` (keymap, settings); thumbnails later in `~/.cache/kurokkuwa-deck/`. `KUROKKUWA_CONFIG_ROOT` moves everything (tests).
 - Text a skin draws must exist in its fonts: every skin lists `required_glyphs` and the contract tests check them (Font.metrics cannot: see `fonts.has_glyphs`).
 - Logging (`kurokkuwa_core/log.py`): each module does `log = get(__name__)`; an error that is survived is logged (`log.debug("what: %s", exc)`, `warning` with `exc_info` for a broad `except`), never swallowed silently. Each app calls `setup("name")` first thing in `main()`: `~/.cache/kurokkuwa/<name>.log` (rotating, 200 kB x 4, `KUROKKUWA_LOG=DEBUG` for detail); uncaught exceptions, in any thread, are written there. `tests/test_quality.py` keeps the number of silent handlers at the two `queue.Full` flow-control ones, and accepts a broad `except Exception` only when it cleans up and re-raises or says why (`# noqa: BLE001 - reason`, on a thread, decoder or driver boundary).
 - Shared infrastructure in `kurokkuwa_core`: `worker.Worker` (one background thread, results through `poll()` on the UI thread: network, disk) and `atomic.write_atomic` (temporary file, rename, permissions kept, `private=True` for secrets, `fsync=True` for user files); `jsonstore.write_json` is built on it. Apps do not write their own copies. `kurokkuwa-eh` keeps its own `store/atomic.py` because its pure layers may not import the toolkit.

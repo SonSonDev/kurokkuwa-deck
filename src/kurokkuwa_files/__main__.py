@@ -1,4 +1,4 @@
-"""Run with: PYTHONPATH=src python3 -m kurokkuwa_explorer [folder] [--default-keys] [--size WxH]"""
+"""Run with: PYTHONPATH=src python3 -m kurokkuwa_files [folder] [--default-keys] [--size WxH]"""
 import argparse
 import os
 import sys
@@ -22,12 +22,12 @@ def window_identity(args) -> tuple[str, str]:
     elif args.pick:
         default = ("kurokkuwa-picker", "Kurokkuwa · Choose")
     else:
-        default = (APP_NAME, "Kurokkuwa Explorer")
+        default = (APP_NAME, "Files")
     return args.wm_class or default[0], args.title or default[1]
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="kurokkuwa-explorer", description="File manager and gallery for the uConsole")
+    ap = argparse.ArgumentParser(prog="kurokkuwa-files", description="File manager and gallery for the uConsole")
     ap.add_argument("folder", nargs="?", default=os.path.expanduser("~"),
                     help="folder to open (default: home), or a file to open in its viewer over its folder")
     ap.add_argument("--default-keys", action="store_true",

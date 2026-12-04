@@ -5,7 +5,7 @@ from pathlib import Path
 
 from kurokkuwa_media.filekinds import kind_of
 from kurokkuwa_core.sorting import natural_key
-from kurokkuwa_explorer.listing import Listing, ListingError, SortKey, SortSpec, list_dir
+from kurokkuwa_files.listing import Listing, ListingError, SortKey, SortSpec, list_dir
 
 
 class KindTests(unittest.TestCase):

@@ -12,8 +12,8 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from kurokkuwa_explorer import archives as ar
-from kurokkuwa_explorer.archives import Archive, ArchiveError, Limits
+from kurokkuwa_files import archives as ar
+from kurokkuwa_files.archives import Archive, ArchiveError, Limits
 
 
 class Tmp(unittest.TestCase):

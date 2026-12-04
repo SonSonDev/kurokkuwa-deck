@@ -4,7 +4,7 @@ import time
 import unittest
 from pathlib import Path
 
-from kurokkuwa_explorer.preview import PreviewData, PreviewLimits, PreviewManager, build_preview
+from kurokkuwa_files.preview import PreviewData, PreviewLimits, PreviewManager, build_preview
 from kurokkuwa_ui.panes import PROPORTIONS, effective_layout, plan, split_widths
 
 
@@ -153,7 +153,7 @@ class ManagerTests(Tmp):
     def test_only_the_newest_request_is_worked_on(self):
         import threading
         gate = threading.Event()
-        import kurokkuwa_explorer.preview as module
+        import kurokkuwa_files.preview as module
         real = module.build_preview
         seen = []
         def slow(path, limits):
@@ -186,7 +186,7 @@ class ManagerTests(Tmp):
         self.assertLessEqual(len(m._cache), 3)
 
     def test_a_bug_in_building_is_contained(self):
-        import kurokkuwa_explorer.preview as module
+        import kurokkuwa_files.preview as module
         real = module.build_preview
         module.build_preview = lambda p, l: (_ for _ in ()).throw(RuntimeError("boom"))
         try:

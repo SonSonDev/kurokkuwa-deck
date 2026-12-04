@@ -85,7 +85,7 @@ counts; A opens the comics with that tag; several tags combine, AND by default, 
 ## 4. Tags, sort, organise, order
 - **Tags**: the same vocabulary as the explorer (`#word`, the `holiday -draft` edit syntax already written, one dialog).
   Tag one comic, a selection, or a whole series. Tag names complete as you type; a tag can be renamed or merged.
-  **Decision (done in L0)**: move `kurokkuwa_explorer/library.py` (favourites, tags, SQLite, migrations, export/import) to
+  **Decision (done in L0)**: move `kurokkuwa_files/library.py` (favourites, tags, SQLite, migrations, export/import) to
   `kurokkuwa_media` unchanged, so a tag means the same thing in the explorer, the gallery and Comics. The explorer keeps
   importing it from there; the tests move with it.
 - **Namespaced tags** (two levels): `artist:mimo`, `parody:granblue`, `character:djeeta`, `language:french`, or plain

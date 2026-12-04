@@ -9,7 +9,7 @@ import pygame
 from kurokkuwa_core.formatting import format_date, format_size
 from kurokkuwa_core.appearance import Appearance, load_appearance
 from kurokkuwa_core.paths import app_config_dir, migrate_config, shared_config_dir
-from kurokkuwa_explorer.settings import Settings, load_settings
+from kurokkuwa_files.settings import Settings, load_settings
 from kurokkuwa_ui.display import parse_wlr_randr
 from kurokkuwa_ui.input import chord_from_event
 from kurokkuwa_ui.metrics import make_metrics, scroll_to
@@ -159,7 +159,7 @@ class PathsTests(unittest.TestCase):
 
     def test_folders(self):
         self.assertEqual(shared_config_dir(), self.root / "kurokkuwa")
-        self.assertEqual(app_config_dir("kurokkuwa-explorer"), self.root / "kurokkuwa-explorer")
+        self.assertEqual(app_config_dir("kurokkuwa-files"), self.root / "kurokkuwa-files")
 
     def test_a_renamed_apps_config_is_moved_once(self):
         (self.root / "old-name").mkdir()

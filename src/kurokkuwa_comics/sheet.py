@@ -41,7 +41,7 @@ def reveal_in_explorer(path: str, popen: Callable) -> str:
     """Show the file in the explorer, a second window (the files are its business, not the library's). Returns the problem, if any."""
     env = {k: v for k, v in os.environ.items() if not k.endswith("_WMCLASS")}
     try:
-        popen([sys.executable, "-m", "kurokkuwa_explorer", "--select", path], env=env, start_new_session=True)
+        popen([sys.executable, "-m", "kurokkuwa_files", "--select", path], env=env, start_new_session=True)
     except OSError as exc:
         return exc.strerror or str(exc)
     return ""
@@ -58,7 +58,7 @@ def rows_for(e: Entry) -> list[tuple[str, str]]:
             ("collect", tr("Add to a collection…")), ("pages", tr("All the pages…"))]
     if can_convert(e.path):
         out.append(("convert", tr("Convert to CBZ…")))
-    out.append(("reveal", tr("Show in the explorer")))
+    out.append(("reveal", tr("Show in Files")))
     return out
 
 

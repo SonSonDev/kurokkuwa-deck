@@ -1,4 +1,4 @@
-"""Kurokkuwa Explorer: the file manager and gallery of Kurokkuwa Deck, for the ClockworkPi uConsole."""
+"""Files: the file manager and gallery of Kurokkuwa Deck, for the ClockworkPi uConsole."""
 
 __version__ = "0.1.0"
 

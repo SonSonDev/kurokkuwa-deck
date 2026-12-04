@@ -128,7 +128,7 @@ def _image(path: Path, st: os.stat_result, sub: str, limits: PreviewLimits) -> P
     if not limits.images:
         return PreviewData("info", path.name, sub, info, note=tr("Picture previews are turned off"))
     if st.st_size > limits.max_image_bytes:
-        return PreviewData("info", path.name, sub, info, note=tr("Too large to preview (see Settings → Explorer)"))
+        return PreviewData("info", path.name, sub, info, note=tr("Too large to preview (see Settings → Browsing)"))
     try:
         from PIL import Image, ImageOps
         with Image.open(path) as im:

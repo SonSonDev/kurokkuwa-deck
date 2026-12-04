@@ -11,8 +11,8 @@ import pygame
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_layouts import LayoutCase
-from kurokkuwa_explorer import videoedit as ve
-from kurokkuwa_explorer.video_editor import ROWS, VideoEditorLayer
+from kurokkuwa_files import videoedit as ve
+from kurokkuwa_files.video_editor import ROWS, VideoEditorLayer
 from kurokkuwa_ui.skin import skin_class, skin_keys
 
 

@@ -2,7 +2,7 @@ import unittest
 
 from kurokkuwa_core.keymap import Keymap
 from kurokkuwa_core.keymap_editor import KeymapEditor
-from kurokkuwa_explorer.actions import ACTIONS, CONTEXTS
+from kurokkuwa_files.actions import ACTIONS, CONTEXTS
 
 
 class EditorTests(unittest.TestCase):

@@ -126,7 +126,7 @@ class ShelfActions:
     def _reveal(self, path: str) -> None:
         problem = reveal_in_explorer(path, self._popen)
         if problem:
-            self.toast(tr("Could not open the explorer: {reason}", reason=problem))
+            self.toast(tr("Could not open Files: {reason}", reason=problem))
 
     def _back(self) -> None:
         """B or Escape, the only way out: clear a selection first, then go up a level (Tags, a collection), then back to the menu."""

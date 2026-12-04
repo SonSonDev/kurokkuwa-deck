@@ -8,10 +8,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from kurokkuwa_explorer import fileops
-from kurokkuwa_explorer.fileops import (Answer, Conflict, Decision, OpResult, Progress, Transfer, delete_permanently, is_inside,
+from kurokkuwa_files import fileops
+from kurokkuwa_files.fileops import (Answer, Conflict, Decision, OpResult, Progress, Transfer, delete_permanently, is_inside,
                                      make_dir, make_file, measure, rename, split_ext, unique_name, validate_name)
-from kurokkuwa_explorer.trash import Trash
+from kurokkuwa_files.trash import Trash
 
 ASK_KEEP = lambda c: Answer(Decision.KEEP_BOTH)
 FAIL_ASK = lambda c: (_ for _ in ()).throw(AssertionError(f"unexpected conflict on {c.dst.name}"))
@@ -463,7 +463,7 @@ class TrashTests(Tmp):
 
     def test_a_failure_leaves_no_orphan_info_file(self):
         f = self.write(self.src / "a")
-        with mock.patch("os.rename", side_effect=OSError(errno.EPERM, "nope")), mock.patch("kurokkuwa_explorer.trash.Transfer") as T:
+        with mock.patch("os.rename", side_effect=OSError(errno.EPERM, "nope")), mock.patch("kurokkuwa_files.trash.Transfer") as T:
             T.return_value.run.return_value = OpResult(failed=[(f, "nope")])
             with self.assertRaises(OSError):
                 self.trash.trash(f)

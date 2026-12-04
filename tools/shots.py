@@ -11,7 +11,7 @@ os.environ["SDL_VIDEODRIVER"] = "dummy"
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 import pygame
 
-from kurokkuwa_explorer.app import App
+from kurokkuwa_files.app import App
 from kurokkuwa_ui.skin import skin_class, skin_keys
 
 SIZES = {"uconsole": (1280, 720, 295), "portrait": (720, 1280, 295), "small": (800, 480, 160), "hdmi": (1920, 1080, 96)}
