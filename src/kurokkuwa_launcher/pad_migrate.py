@@ -4,7 +4,8 @@ Before version 2 there was no binding for L, R, Select and Start: each saved pro
 never had. Before version 3, L and R sent previous / next (Alt+arrows): those old defaults become Enter and Escape. Before
 version 4 one profile ("default") ruled every app: kurokkuwa apps take it over, and the others lose the old defaults of L, R,
 Select and Start, which acted on top of their own clicks and keys. Version 5 brought new defaults (X and Y free, long
-presses, no layer button) and apps keep only their changes. What the user set himself stays in every case.
+presses, no layer button) and apps keep only their changes. Version 6 only added a default: a long B in kurokkuwa
+apps. What the user set stays in every case.
 """
 from __future__ import annotations
 
@@ -17,6 +18,8 @@ _OLD = {"L": "KEY_ENTER", "R": "KEY_ESC", "SELECT": "KEY_F1", "START": "KEY_PAUS
 V4 = {"launcher": {**_PAD, **_OLD}, "kurokkuwa": {**_PAD, **_OLD}, "terminal": _PAD, "default": _PAD}   # version 4's base keys
 OLD_L, OLD_R = "KEY_LEFTALT+KEY_LEFT", "KEY_LEFTALT+KEY_RIGHT"
 NEW_IN_V2 = ("L", "R", "SELECT", "START")
+LAYOUT_VERSION = 5                                      # files older than this are in another format: see `upgrade`
+NEW_LONG = {6: (("kurokkuwa", "B"),)}                   # long presses given a default by a later version
 
 
 def _to_v4(bases: dict[str, dict], version: int, family: Callable[[str], str]) -> dict[str, dict]:
@@ -63,3 +66,12 @@ def upgrade(data: dict, version: int, defaults: dict, family: Callable[[str], st
                         prof["base"].pop(button, None)
             out[name] = prof
     return out
+
+
+def add_defaults(profiles: dict[str, dict], version: int, defaults: dict) -> None:
+    """Give a saved file the long presses newer than it, where the button still does its default and has no long one."""
+    for since, presses in NEW_LONG.items():
+        for name, button in presses if version < since else ():
+            prof, default = profiles[name], defaults[name]
+            if prof["base"].get(button) == default["base"].get(button) and button not in prof["long"]:
+                prof["long"][button] = default["long"][button]

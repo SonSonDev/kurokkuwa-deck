@@ -400,3 +400,4 @@
 - Choice: each home publishes its own console's state (`PadPublisher`, `$XDG_RUNTIME_DIR/kurokkuwa-pad/vt<N>.json`); `gamepad-keys` follows the active console. Windows fall into families (`pad.family_of`): kurokkuwa, terminal, other; only the launcher and kurokkuwa apps get L, R, Select, Start. The compositor says which window is in front. Pid and registry files are per console.
 - Transition: `write_map` / `legacy_pid` feed the previous service until the new one is installed; remove them afterwards.
 - Back out: `git revert` here and in pi-config, restore `launcher-pad.json.v3.bak`, reinstall the service.
+- 2026-12-04 — A long B is Ctrl+Esc in kurokkuwa apps by default (profile version 6; owner's choice over an unassigned action). Cost: a short B acts on release and no longer repeats there. A version 5 file only gains that press, where B is still Esc and has no long press (`pad_migrate.add_defaults`). Back out: `git revert`, restore `launcher-pad.json.v5.bak`.

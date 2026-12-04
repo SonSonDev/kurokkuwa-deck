@@ -28,6 +28,7 @@ SPARSE = ("app:", "program:")           # views that keep only their changes ove
 HOME_KEYS = "KEY_LEFTCTRL+KEY_LEFTALT+KEY_H"
 CLOSE_KEYS = "KEY_LEFTALT+KEY_F4"                                                        # the home's compositor closes the app
 SETTINGS_KEYS = "KEY_LEFTCTRL+KEY_COMMA"
+START_KEYS = "KEY_LEFTCTRL+KEY_ESC"                          # back to the start of the app's history (long B)
 _FACE = {"A": "KEY_ENTER", "B": "KEY_ESC"}                                               # confirm and cancel, everywhere
 _ONE_HAND = {"L": "KEY_ENTER", "R": "KEY_ESC"}                                           # L is A, R is B (one-hand use)
 # The families of windows. X and Y are free. L, R and Select are only given to the programs made for them: kurokkuwa apps
@@ -37,13 +38,14 @@ DEFAULT_PAD = {
     "launcher": {"base": {**_FACE, **_ONE_HAND, "SELECT": "KEY_F1"},
                  "long": {"SELECT": SETTINGS_KEYS, "START": CLOSE_KEYS}},
     "kurokkuwa": {"base": {**_FACE, **_ONE_HAND, "SELECT": "KEY_F1", "START": HOME_KEYS},
-               "long": {"SELECT": SETTINGS_KEYS, "START": CLOSE_KEYS}},
+               "long": {"B": START_KEYS, "SELECT": SETTINGS_KEYS, "START": CLOSE_KEYS}},
     "terminal": {"base": {**_FACE, "START": HOME_KEYS}, "long": {"B": "KEY_LEFTCTRL+KEY_C", "START": CLOSE_KEYS}},
     "default": {"base": {**_FACE, "START": HOME_KEYS}, "long": {"START": CLOSE_KEYS}},
 }
 MAPS = ("base", "long")                # a short press (held with the button) and a long one (sent once)
 LONG_MS, LONG_MIN, LONG_MAX, LONG_STEP = 500, 200, 2000, 100
-PAD_VERSION = 5   # 2: L, R, Select, Start; 3: L is A, R is B; 4: families; 5: long presses, no layer, apps keep only changes
+PAD_VERSION = 6   # 2: L, R, Select, Start; 3: L is A, R is B; 4: families; 5: long presses, no layer, apps keep only changes;
+#                   6: a long B goes back to the start in kurokkuwa apps
 STATE_VERSION = 2                                                                         # the protocol of gamepad-keys
 TERMINAL_APP_IDS = frozenset({"lxterminal", "foot", "xterm", "xfce4-terminal", "alacritty", "kitty", "qterminal"})
 KUROKKUWA_APP_IDS = frozenset({"launcher-ui", "blackbox-view", "silentfill"})              # plus every "kurokkuwa-*" window
@@ -71,7 +73,7 @@ PRESETS = [(N_("None"), ""), (N_("Capture a key…"), "@capture"), (N_("Enter"),
            (N_("Page ↓"), "KEY_PAGEDOWN"), (N_("Home"), "KEY_HOME"), (N_("End"), "KEY_END"), (N_("F5"), "KEY_F5"),
            (N_("Ctrl+O"), "KEY_LEFTCTRL+KEY_O"), (N_("Ctrl+Shift+C"), "KEY_LEFTCTRL+KEY_LEFTSHIFT+KEY_C"),
            (N_("Ctrl+Shift+V"), "KEY_LEFTCTRL+KEY_LEFTSHIFT+KEY_V"), (N_("Help (F1)"), "KEY_F1"),
-           (N_("Settings (Ctrl+,)"), SETTINGS_KEYS), (N_("Play or pause"), "KEY_PAUSE"), (N_("Close app (Alt+F4)"), CLOSE_KEYS),
+           (N_("Settings (Ctrl+,)"), SETTINGS_KEYS), (N_("Back to the start (Ctrl+Esc)"), START_KEYS), (N_("Play or pause"), "KEY_PAUSE"), (N_("Close app (Alt+F4)"), CLOSE_KEYS),
            (N_("Launcher home (Ctrl+Alt+H)"), HOME_KEYS),
            (N_("Turn the reading view (O)"), "KEY_O")]
 
@@ -156,7 +158,7 @@ class PadStore:
             return
         version = raw.get("version", 1) if raw is not None else PAD_VERSION     # no file (a new install): nothing to do
         version = version if isinstance(version, int) else 1
-        if version < PAD_VERSION:
+        if version < pad_migrate.LAYOUT_VERSION:
             self._migrate(data, version)
             return
         self.long_ms = clamp_long(raw.get("long_ms") if raw is not None else None)
@@ -164,15 +166,22 @@ class PadStore:
         for name, prof in data.items():
             if isinstance(prof, dict):
                 self.profiles[name] = {m: clean_map(prof.get(m), empty=name.startswith(SPARSE)) for m in MAPS}
+        if version < PAD_VERSION:                               # the same format, with newer defaults to add
+            pad_migrate.add_defaults(self.profiles, version, DEFAULT_PAD)
+            self._upgraded(version)
 
     def _migrate(self, data: dict, version: int) -> None:
-        """Bring a saved file up to date, once; the file as it was is kept beside it."""
+        """Bring a file of an older format up to date."""
+        self.profiles.update(pad_migrate.upgrade(data, version, DEFAULT_PAD, self.family))
+        self._upgraded(version)
+
+    def _upgraded(self, version: int) -> None:
+        """Save an upgraded file, once; the file as it was is kept beside it."""
         try:
             backup = self.path.with_name(f"{self.path.name}.v{version}.bak")
             backup.write_bytes(self.path.read_bytes())
         except OSError as exc:
-            log.debug("_migrate: no backup: %s", exc)
-        self.profiles.update(pad_migrate.upgrade(data, version, DEFAULT_PAD, self.family))
+            log.debug("_upgraded: no backup: %s", exc)
         try:
             self.save()                                         # written with the new version: done once
         except OSError as exc:

@@ -188,6 +188,22 @@ class OldFilesStillWork(unittest.TestCase):
             for name in ("launcher", "kurokkuwa"):
                 self.assertEqual(store.profiles[name], DEFAULT_PAD[name], (name, version))
 
+    def test_a_version_5_file_gains_the_long_b_and_keeps_everything_else(self):
+        saved = {"kurokkuwa": {"base": {"A": "KEY_ENTER", "B": "KEY_ESC", "X": "KEY_TAB"}, "long": {"A": "KEY_F5"}},
+                 "app:Some": {"base": {"Y": ""}, "long": {}}}
+        store, path = self.load(saved, version=5, long_ms=800)
+        self.assertEqual(store.profiles["kurokkuwa"]["long"], {"A": "KEY_F5", "B": "KEY_LEFTCTRL+KEY_ESC"})
+        self.assertEqual(store.profiles["kurokkuwa"]["base"], saved["kurokkuwa"]["base"])
+        self.assertEqual((store.profiles["app:Some"]["base"], store.long_ms), ({"Y": ""}, 800))
+        self.assertEqual(json.loads(path.read_text())["version"], PAD_VERSION)
+        self.assertTrue(path.with_name("pad.json.v5.bak").exists())
+
+    def test_a_long_b_or_another_b_chosen_by_the_user_stays(self):
+        for prof, wanted in (({"base": {"B": "KEY_ESC"}, "long": {"B": "KEY_F5"}}, {"B": "KEY_F5"}),
+                             ({"base": {"B": "KEY_TAB"}, "long": {}}, {})):
+            store, _ = self.load({"kurokkuwa": prof}, version=5)
+            self.assertEqual(store.profiles["kurokkuwa"]["long"], wanted)
+
     def test_a_current_file_is_never_rewritten_just_by_being_read(self):
         store, path = self.load({"default": {"base": {"A": "KEY_ENTER"}, "long": {}}}, version=PAD_VERSION)
         before = path.read_text()
