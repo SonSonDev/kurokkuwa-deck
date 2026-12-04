@@ -15,6 +15,7 @@ import pygame
 from test_launcher_logic import FakeProc, FakeWindows
 from zettai_launcher.actions import ACTIONS, CONTEXTS, INTENDED_SHADOWS
 from zettai_launcher.app import LauncherApp
+from zettai_launcher.pad import PadStore
 from zettai_launcher.paths import Paths
 from zettai_core.keymap import Keymap
 from zettai_ui.layers import HelpLayer, MenuLayer
@@ -29,7 +30,7 @@ class LauncherAppTests(unittest.TestCase):
         for name, exe in (("Alpha", "sh"), ("Beta", "sh"), ("Gamma", "sh"), ("Delta", "sh"), ("Ghost", "no-such-binary-xyz"), ("Quiet", "sh")):
             (r / "apps" / f"{name}.desktop").write_text(f"[Desktop Entry]\nType=Application\nName={name}\nExec={exe}\n")
         (r / "launcher.conf").write_text("hide = Quiet\nraw = Delta\n")
-        self.paths = Paths(conf=r / "launcher.conf", state=r / "state.json", pad=r / "pad.json", pad_map=r / "map.json",
+        self.paths = Paths(conf=r / "launcher.conf", state=r / "state.json", pad=r / "pad.json", pad_state=r / "zettai-pad", vt=1, legacy_pid=r / "legacy-pid", pad_map=r / "map.json",
                            pad_mode=r / "mode", registry=r / "reg.json", mainpid=r / "pid", keymap=r / "keymap.json",
                            shared=r / "shared", app_dirs=(str(r / "apps"),))
         self.screen = pygame.display.set_mode((1280, 720))
@@ -206,10 +207,10 @@ class LauncherAppTests(unittest.TestCase):
         self.assertEqual(layer.cursor, 2)           # on the current binding (Enter)
         layer.cursor = 4                            # Tab
         self.press("enter")
-        self.assertEqual(self.app.pad_store.profiles["default"]["base"]["A"], "KEY_TAB")
+        self.assertEqual(self.app.pad.store.profiles["default"]["base"]["A"], "KEY_TAB")
         self.assertEqual(layer.cursor, 2)           # back on the row we edited
         self.press("delete")
-        self.assertNotIn("A", self.app.pad_store.profiles["default"]["base"])
+        self.assertNotIn("A", self.app.pad.store.profiles["default"]["base"])
         self.press("up", "up", "left")             # profile: default -> launcher
         self.assertEqual(self.app.layers[-1]._rows()[0].hint, "Launcher")
         self.press("escape")
@@ -225,13 +226,17 @@ class LauncherAppTests(unittest.TestCase):
         self.app.handle_event(ev(pygame.KEYDOWN, pygame.K_LCTRL, pygame.KMOD_LCTRL))
         self.app.handle_event(ev(pygame.KEYDOWN, pygame.K_c, pygame.KMOD_LCTRL))   # Ctrl+C, not Ctrl alone
         self.app.handle_event(ev(pygame.KEYUP, pygame.K_LCTRL))
-        self.assertEqual(self.app.pad_store.profiles["default"]["base"]["A"], "KEY_LEFTCTRL+KEY_C")
+        self.assertEqual(self.app.pad.store.profiles["default"]["base"]["A"], "KEY_LEFTCTRL+KEY_C")
         self.press("enter")
         layer.cursor = 1
         self.press("enter")
         self.app.handle_event(ev(pygame.KEYDOWN, pygame.K_LSHIFT, pygame.KMOD_LSHIFT))
         self.app.handle_event(ev(pygame.KEYUP, pygame.K_LSHIFT))
-        self.assertEqual(self.app.pad_store.profiles["default"]["base"]["A"], "KEY_LEFTSHIFT")
+        self.assertEqual(self.app.pad.store.profiles["default"]["base"]["A"], "KEY_LEFTSHIFT")
+
+    def state(self):
+        """What the gamepad service is told for this home's console."""
+        return json.loads((self.paths.pad_state / "vt1.json").read_text())
 
     def test_gamepad_mapping_follows_the_window_in_front(self):
         self.app.focused = False
@@ -242,23 +247,65 @@ class LauncherAppTests(unittest.TestCase):
         self.win.wins.append(("delta", "Delta"))
         self.app.running.refresh()
         self.app.poll()
-        self.assertEqual(self.app.pad_ctx, "default")   # no window in front: the default profile
+        self.assertEqual(self.app.pad.context, "default")   # no window in front: the other apps' profile
         self.win.active = "delta"
         self.app.poll()
-        self.assertEqual((self.app.pad_ctx, self.paths.pad_mode.read_text()), ("app:Delta", "raw"))
-        self.app.focused = True
+        self.assertEqual((self.state()["context"], self.state()["raw"]), ("app:Delta", True))
+        self.app.focused, self.win.active = True, None     # back home: the compositor has no other window in front
         self.app.poll()
-        self.assertEqual((self.app.pad_ctx, self.paths.pad_mode.read_text()), ("launcher", "keys"))
-        self.assertEqual(json.loads(self.paths.pad_map.read_text()), self.app.pad_store.profiles["launcher"])
+        self.assertEqual((self.state()["context"], self.state()["raw"]), ("launcher", False))
+        self.assertEqual(self.state()["profile"], self.app.pad.store.profiles["launcher"])
+        self.assertEqual((self.state()["vt"], self.state()["pid"]), (1, os.getpid()))
+
+    def test_a_window_the_launcher_did_not_start_gets_the_profile_of_its_family(self):
+        self.app.focused = False
+        for app_id, family in (("firefox", "default"), ("lxterminal", "terminal"), ("zettai-comics", "zettai")):
+            self.win.wins.append((app_id, app_id))
+            self.win.active = app_id
+            self.app.poll()
+            self.assertEqual((self.app.pad.context, self.state()["profile"]), (family, self.app.pad.store.profiles[family]), app_id)
+
+    def test_a_window_in_front_counts_even_if_the_launcher_was_not_told_it_lost_the_focus(self):
+        self.win.wins += [("lxterminal", "shell"), ("launcher-ui", "Launcher")]
+        self.win.active = "lxterminal"
+        self.app.poll()
+        self.assertEqual(self.app.pad.context, "terminal")
+        self.win.active = "launcher-ui"
+        self.app.poll()
+        self.assertEqual(self.app.pad.context, "launcher")
+
+    def test_a_browser_gets_no_keys_on_its_clicks(self):
+        self.app.focused = False
+        self.win.wins.append(("firefox", "Mozilla Firefox"))
+        self.win.active = "firefox"
+        self.app.poll()
+        self.assertFalse({"L", "R"} & set(self.state()["profile"]["base"]))
 
     def test_the_launchers_buttons_stop_at_once_when_it_loses_the_focus(self):
         self.app.poll()
-        self.assertEqual(self.app.pad_ctx, "launcher")
+        self.assertEqual(self.app.pad.context, "launcher")
         self.app.handle_event(pygame.event.Event(pygame.WINDOWFOCUSLOST))
-        self.assertEqual(self.app.pad_ctx, "default")                  # no waiting for the next poll
-        self.assertEqual(json.loads(self.paths.pad_map.read_text()), self.app.pad_store.profiles["default"])
+        self.assertEqual(self.state()["profile"], self.app.pad.store.profiles["default"])      # no waiting for the next poll
         self.app.handle_event(pygame.event.Event(pygame.WINDOWFOCUSGAINED))
-        self.assertEqual(json.loads(self.paths.pad_map.read_text()), self.app.pad_store.profiles["launcher"])
+        self.assertEqual(self.state()["profile"], self.app.pad.store.profiles["launcher"])
+
+    def test_a_profile_saved_by_another_home_is_applied_here_too(self):
+        self.app.poll()
+        other = PadStore(self.paths.pad)
+        other.set_binding("launcher", "Y", False, "KEY_F9")
+        self.app.poll()
+        self.assertEqual(self.state()["profile"]["base"]["Y"], "KEY_F9")
+
+    def test_leaving_removes_this_console_s_files_and_no_other(self):
+        from zettai_launcher.session import leave, write_pids
+        self.app.poll()
+        other = self.paths.pad_state / "vt2.json"
+        other.write_text("{}")
+        write_pids(self.paths)
+        leave(self.paths)
+        self.assertFalse((self.paths.pad_state / "vt1.json").exists())
+        self.assertFalse(self.paths.mainpid.exists())
+        self.assertTrue(other.exists())
 
     def test_go_home_closes_everything(self):
         self.press("tab", "m")

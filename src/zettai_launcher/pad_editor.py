@@ -36,9 +36,11 @@ class PadEditor:
         scope = scope or self.scope
         if scope == "launcher":
             return tr("Launcher")
-        if scope == "default":
-            return tr("All apps")
-        return scope[4:] + " " + (tr("(own profile)") if scope in self.store.profiles else tr("(as All apps)"))
+        names = {"zettai": tr("Zettai apps"), "terminal": tr("Terminal"), "default": tr("Other apps")}
+        if scope in names:
+            return names[scope]
+        family = names[self.store.family(scope[4:])]
+        return scope[4:] + " " + (tr("(own profile)") if scope in self.store.profiles else tr("(as {profile})", profile=family))
 
     def rows(self) -> list[PadRow]:
         prof, _ = self.store.view(self.scope)

@@ -19,6 +19,7 @@ class AppEntry:
     icon: str = ""
     terminal: bool = False
     special: str = ""  # "" for a real app; "quit" and "hidden" are entries the launcher adds itself
+    wm_class: str = ""  # StartupWMClass: the window class the app opens, when the file says it
 
 
 QUIT_ENTRY = AppEntry("Quit", "", special="quit")
@@ -46,7 +47,7 @@ def read_desktop(path: str) -> AppEntry | None:
     if d.get("OnlyShowIn") and not re.search(r"LXDE|X-Generic|wlroots", d["OnlyShowIn"]):
         return None
     cmd = re.sub(r"%[a-zA-Z]", "", d["Exec"]).replace("%%", "%").strip()
-    return AppEntry(d["Name"], cmd, d.get("Icon", ""), d.get("Terminal") == "true")
+    return AppEntry(d["Name"], cmd, d.get("Icon", ""), d.get("Terminal") == "true", wm_class=d.get("StartupWMClass", ""))
 
 
 def command_missing(cmd: str, path_dirs: list[str] | None = None) -> bool:

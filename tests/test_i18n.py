@@ -195,7 +195,7 @@ class WholeAppTranslationTests(unittest.TestCase):
             (r / "apps" / "A.desktop").write_text("[Desktop Entry]\nType=Application\nName=A\nExec=sh\n")
             (r / "sh").mkdir()
             (r / "sh" / "appearance.json").write_text('{"language": "xx"}')
-            paths = Paths(conf=r / "c", state=r / "s.json", pad=r / "p.json", pad_map=r / "m", pad_mode=r / "mode", registry=r / "reg",
+            paths = Paths(conf=r / "c", state=r / "s.json", pad=r / "p.json", pad_state=r / "zettai-pad", vt=1, legacy_pid=r / "legacy-pid", pad_map=r / "m", pad_mode=r / "mode", registry=r / "reg",
                           mainpid=r / "pid", keymap=r / "k.json", shared=r / "sh", app_dirs=(str(r / "apps"),))
             app = LauncherApp(pygame.display.set_mode((1280, 720)), paths, windows=FakeWindows(), popen=FakeProc, ppi=295)
             app.draw()

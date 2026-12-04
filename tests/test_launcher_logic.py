@@ -7,7 +7,8 @@ import unittest.mock
 from pathlib import Path
 
 from zettai_launcher.desktop import AppEntry, command_missing, load_apps, load_conf, read_desktop
-from zettai_launcher.pad import DEFAULT_PAD, PadStore, binding_label, chord_to_binding, write_map
+from zettai_launcher.pad import (DEFAULT_PAD, PadPublisher, PadStore, binding_label, chord_to_binding, current_vt, family_of,
+                                 write_map)
 from zettai_launcher.pad_editor import PadEditor
 from zettai_launcher.running import Running
 from zettai_launcher.state import LauncherState, load_state
@@ -143,14 +144,14 @@ class PadTests(TmpCase):
         self.assertIn("Home", binding_label("KEY_LEFTCTRL+KEY_LEFTALT+KEY_H"))
         self.assertEqual(binding_label(""), "—")
 
-    def test_every_button_has_a_valid_default_binding(self):
-        from zettai_launcher.pad import BINDING_RE, BUTTONS
+    def test_every_default_profile_binds_the_face_buttons_and_only_our_own_screens_get_l_and_r(self):
+        from zettai_launcher.pad import BINDING_RE
         for name, prof in DEFAULT_PAD.items():
-            for button in ("L", "R", "SELECT", "START"):
-                self.assertIn(button, BUTTONS)
-                self.assertRegex(prof["base"][button], BINDING_RE, (name, button))
-            self.assertEqual(prof["base"]["SELECT"], "KEY_F1")           # the shortcut help
-            self.assertEqual(prof["base"]["START"], "KEY_PAUSE")         # play or pause
+            for button, binding in {**prof["base"], **prof["layer_map"]}.items():
+                self.assertRegex(binding, BINDING_RE, (name, button))
+            self.assertTrue({"A", "B", "X", "Y"} <= set(prof["base"]), name)
+            self.assertEqual({"L", "R", "SELECT", "START"} & set(prof["base"]),
+                             {"L", "R", "SELECT", "START"} if name in ("launcher", "zettai") else set(), name)
 
     def test_a_file_saved_before_select_start_l_r_existed_gets_them_once_and_keeps_the_user_s_choices(self):
         from zettai_launcher.pad import PAD_VERSION
@@ -162,44 +163,45 @@ class PadTests(TmpCase):
         path = self.root / "pad.json"
         path.write_text(json.dumps(old))                                         # no "version": the old format
         store = PadStore(path)
-        launcher, default, player = (store.profiles[k]["base"] for k in ("launcher", "default", "app:Player"))
+        launcher, zettai, default, player = (store.profiles[k]["base"] for k in ("launcher", "zettai", "default", "app:Player"))
         self.assertEqual((launcher["START"], launcher["SELECT"]), ("KEY_PAUSE", "KEY_F1"))
         self.assertEqual(launcher["L"], "KEY_PAGEUP")                           # the user's own choice stays
         self.assertEqual(launcher["Y"], "KEY_F9")
-        self.assertEqual((launcher["R"], default["L"], default["R"], default["START"]),
+        self.assertEqual((launcher["R"], zettai["L"], zettai["R"], zettai["START"]),
                          ("KEY_ESC", "KEY_ENTER", "KEY_ESC", "KEY_PAUSE"))               # one-hand use: L is A, R is B
+        self.assertFalse({"L", "R", "SELECT", "START"} & set(default))                   # other apps keep plain clicks
         self.assertEqual(player["A"], "KEY_SPACE")                              # an app profile keeps what it had...
-        self.assertEqual(player["START"], "KEY_PAUSE")                          # ...and gains the new buttons
+        self.assertNotIn("START", player)                                       # not a zettai app: nothing added on top
         self.assertEqual(json.loads(path.read_text())["version"], PAD_VERSION)  # saved: it is done once
 
-    def test_l_and_r_become_a_and_b_for_one_hand_use_unless_the_user_chose_otherwise(self):
+    def test_a_version_2_file_is_split_into_families_and_keeps_the_user_s_choices(self):
         from zettai_launcher.pad import OLD_L, OLD_R, PAD_VERSION
-        for name in ("launcher", "default"):
-            self.assertEqual((DEFAULT_PAD[name]["base"]["L"], DEFAULT_PAD[name]["base"]["R"]), ("KEY_ENTER", "KEY_ESC"))
-            self.assertEqual((DEFAULT_PAD[name]["base"]["L"], DEFAULT_PAD[name]["base"]["R"]),
-                             (DEFAULT_PAD[name]["base"]["A"], DEFAULT_PAD[name]["base"]["B"]))
         path = self.root / "pad.json"
         path.write_text(json.dumps({"version": 2, "profiles": {
             "launcher": {"layer": None, "base": {"A": "KEY_ENTER", "B": "KEY_ESC", "L": OLD_L, "R": OLD_R}, "layer_map": {}},
-            "default": {"layer": "X", "base": {"A": "KEY_ENTER", "L": "KEY_PAGEUP", "R": OLD_R}, "layer_map": {}},
-            "app:Reader": {"layer": None, "base": {"L": OLD_L, "R": "KEY_SPACE"}, "layer_map": {}}}}))
-        store = PadStore(path)
+            "default": {"layer": "X", "base": {"A": "KEY_ENTER", "L": "KEY_PAGEUP", "R": OLD_R, "START": "KEY_F9"}, "layer_map": {}},
+            "app:Reader": {"layer": None, "base": {"L": OLD_L, "R": "KEY_SPACE"}, "layer_map": {}},
+            "app:Comics": {"layer": None, "base": {"L": OLD_L}, "layer_map": {}}}}))
+        before = path.read_text()
+        store = PadStore(path, family=lambda name: "zettai" if name == "Comics" else "default")
         base = lambda n: store.profiles[n]["base"]
         self.assertEqual((base("launcher")["L"], base("launcher")["R"]), ("KEY_ENTER", "KEY_ESC"))          # the old defaults move
-        self.assertEqual((base("default")["L"], base("default")["R"]), ("KEY_PAGEUP", "KEY_ESC"))           # the user's PageUp stays
-        self.assertEqual((base("app:Reader")["L"], base("app:Reader")["R"]), ("KEY_ENTER", "KEY_SPACE"))    # an app profile too
+        self.assertEqual((base("zettai")["L"], base("zettai")["R"]), ("KEY_PAGEUP", "KEY_ESC"))             # zettai apps take over
+        self.assertEqual(base("default"), {"A": "KEY_ENTER", "L": "KEY_PAGEUP", "START": "KEY_F9"})         # only the user's own stay
+        self.assertEqual(base("app:Reader"), {"R": "KEY_SPACE"})
+        self.assertEqual(base("app:Comics"), {"L": "KEY_ENTER"})                                            # a zettai app keeps L
         self.assertEqual(json.loads(path.read_text())["version"], PAD_VERSION)
-        again = PadStore(path)                                                                              # done once
-        self.assertEqual(again.profiles, store.profiles)
+        self.assertEqual((self.root / "pad.json.v2.bak").read_text(), before)
+        self.assertEqual(PadStore(path).profiles, store.profiles)                                           # done once
 
     def test_a_button_the_user_cleared_after_the_migration_stays_cleared(self):
         path = self.root / "pad.json"
         path.write_text(json.dumps({"profiles": {"default": {"layer": None, "base": {"A": "KEY_ENTER"}, "layer_map": {}}}}))
         store = PadStore(path)
-        self.assertEqual(store.profiles["default"]["base"]["START"], "KEY_PAUSE")
-        store.set_binding("default", "START", False, "")                        # the user unbinds Start on purpose
+        self.assertEqual(store.profiles["zettai"]["base"]["START"], "KEY_PAUSE")
+        store.set_binding("zettai", "START", False, "")                        # the user unbinds Start on purpose
         again = PadStore(path)
-        self.assertNotIn("START", again.profiles["default"]["base"])             # not put back: the file is up to date now
+        self.assertNotIn("START", again.profiles["zettai"]["base"])             # not put back: the file is up to date now
 
     def test_a_fresh_install_and_a_current_file_are_not_touched(self):
         path = self.root / "pad.json"
@@ -213,8 +215,7 @@ class PadTests(TmpCase):
         self.assertFalse(store.problems)
         (self.root / "pad.json").write_text(json.dumps({"profiles": {"app:X": {"layer": "Z", "base": {"A": "KEY_A", "B": "bad", "Q": "KEY_Q"}}}}))
         store = PadStore(self.root / "pad.json")
-        new = {b: DEFAULT_PAD["default"]["base"][b] for b in ("L", "R", "SELECT", "START")}      # a file with no version gets these
-        self.assertEqual(store.profiles["app:X"], {"layer": None, "base": {"A": "KEY_A", **new}, "layer_map": {}})
+        self.assertEqual(store.profiles["app:X"], {"layer": None, "base": {"A": "KEY_A"}, "layer_map": {}})
         (self.root / "pad.json").write_text("{")
         self.assertEqual(len(PadStore(self.root / "pad.json").problems), 1)
 
@@ -240,6 +241,7 @@ class PadTests(TmpCase):
         self.assertNotIn("A", store.profiles["launcher"]["base"])
 
     def test_write_map(self):
+        (self.root / "map.json").write_text("{}")            # the previous service had created it
         write_map(self.root / "map.json", {"layer": "Y"})
         self.assertEqual(json.loads((self.root / "map.json").read_text()), {"layer": "Y"})
         write_map(self.root / "map.json", None)
@@ -351,6 +353,8 @@ class FakeWindows(Windows):
         self.calls.append(args)
         if args[0] == "list" and self.wins is None:
             return 1, ""
+        if args == ("list", "state:active"):
+            return 0, "".join(f"{a}: {t}\n" for a, t in self.wins if a == self.active)
         if args[0] == "find":
             return (0, "") if self.active and "app_id:" + self.active in args else (1, "")
         return 0, ""
@@ -359,20 +363,40 @@ class FakeWindows(Windows):
         return None if self.wins is None else list(self.wins)
 
 
-class PadMapFileTests(TmpCase):
-    def test_the_map_is_written_in_place_when_the_folder_is_read_only(self):
-        """/run is not writable by the user: only the world-writable file the service created can be changed."""
-        folder = self.root / "run"
-        folder.mkdir()
-        target = folder / "map.json"
+class PadPublisherTests(TmpCase):
+    def test_each_console_has_its_own_file_and_a_home_only_removes_its_own(self):
+        one, two = PadPublisher(self.root, 1), PadPublisher(self.root, 2)
+        one.publish("launcher", DEFAULT_PAD["launcher"])
+        two.publish("app:Emu", DEFAULT_PAD["default"], raw=True)
+        data = json.loads((self.root / "vt2.json").read_text())
+        self.assertEqual((data["vt"], data["context"], data["raw"], data["pid"]), (2, "app:Emu", True, os.getpid()))
+        two.clear()
+        self.assertEqual(sorted(p.name for p in self.root.iterdir()), ["vt1.json"])
+        PadPublisher(self.root, 1, pid=1).clear()                       # not its file
+        self.assertTrue((self.root / "vt1.json").exists())
+
+    def test_the_console_comes_from_the_session_else_from_the_screen(self):
+        active = self.root / "active"
+        active.write_text("tty4\n")
+        self.assertEqual(current_vt({"XDG_VTNR": "2"}, str(active)), 2)
+        self.assertEqual(current_vt({}, str(active)), 4)
+        self.assertEqual(current_vt({}, "/nonexistent"), 0)
+
+    def test_the_previous_service_s_file_is_only_written_when_it_exists(self):
+        target = self.root / "map.json"
+        write_map(target, DEFAULT_PAD["launcher"])
+        self.assertFalse(target.exists())
         target.write_text("{}")
-        target.chmod(0o666)
-        folder.chmod(0o555)
-        self.addCleanup(folder.chmod, 0o755)
         write_map(target, DEFAULT_PAD["launcher"])
         self.assertEqual(json.loads(target.read_text()), DEFAULT_PAD["launcher"])
-        write_map(target, None)
-        self.assertEqual(json.loads(target.read_text()), {})
+
+
+class FamilyTests(TmpCase):
+    def test_windows_fall_into_families_by_their_class(self):
+        for app_id, terminal, family in (("zettai-comics", False, "zettai"), ("blackbox-view", False, "zettai"),
+                                         ("lxterminal", False, "terminal"), ("", True, "terminal"), ("firefox", False, "default"),
+                                         ("", False, "default")):
+            self.assertEqual(family_of(app_id, terminal), family, (app_id, terminal))
 
 
 class RunningTests(TmpCase):

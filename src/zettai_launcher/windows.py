@@ -26,6 +26,13 @@ class Windows:
             return None
         return [tuple(line.split(": ", 1)) for line in out.splitlines() if ": " in line]
 
+    def front(self) -> tuple[str, str] | None:
+        """(app_id, title) of the window that has the focus, whoever started it."""
+        rc, out = self.run("list", "state:active")
+        if rc != 0:
+            return None
+        return next((tuple(line.split(": ", 1)) for line in out.splitlines() if ": " in line), None)
+
     def focus(self, matchers: list[str]) -> None:
         self.run("focus", *matchers)
 

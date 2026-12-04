@@ -60,7 +60,8 @@ class RunningApp:
 class Running:
     def __init__(self, windows: Windows, registry: Path, own_app_id: str = "launcher-ui", *,
                  popen: Callable = subprocess.Popen, clock: Callable[[], float] = time.time,
-                 killpg: Callable[[int, int], None] = os.killpg):
+                 killpg: Callable[[int, int], None] = os.killpg, vt: int = 0):
+        self.vt = vt                      # the console: terminal apps of two homes must not join each other
         self.windows, self.registry, self.own_app_id = windows, Path(registry), own_app_id
         self.popen, self.clock, self.killpg = popen, clock, killpg
         self.entries: list[RunningApp] = []
@@ -95,8 +96,8 @@ class Running:
         try:
             argv = ["lxterminal", "-t", "launcher:" + app.name, "-e", app.command] if app.terminal else shlex.split(app.command)
             env = {k: v for k, v in os.environ.items() if k not in OWN_WINDOW_CLASS}   # an app names its own window
-            if app.terminal:  # lxterminal is single-instance (socket named after $DISPLAY): a fake one per app
-                env["DISPLAY"] = ":%d" % (100 + zlib.crc32(app.name.encode()) % 800)
+            if app.terminal:  # lxterminal is single-instance (socket named after $DISPLAY): a fake one per app and console
+                env["DISPLAY"] = ":%d" % (100 + zlib.crc32(f"{self.vt}:{app.name}".encode()) % 800)
             snap = set(self.windows.list() or [])
             p = self.popen(argv, cwd=HOME, stdin=subprocess.DEVNULL, start_new_session=True, env=env)
         except (OSError, ValueError):

@@ -515,7 +515,7 @@ class LauncherBallTests(unittest.TestCase):
         (r / "apps").mkdir()
         for i in range(30):
             (r / "apps" / f"App{i:02d}.desktop").write_text(f"[Desktop Entry]\nType=Application\nName=App{i:02d}\nExec=sh\n")
-        paths = Paths(conf=r / "c", state=r / "st.json", pad=r / "p.json", pad_map=r / "m", pad_mode=r / "mode", registry=r / "reg",
+        paths = Paths(conf=r / "c", state=r / "st.json", pad=r / "p.json", pad_state=r / "zettai-pad", vt=1, legacy_pid=r / "legacy-pid", pad_map=r / "m", pad_mode=r / "mode", registry=r / "reg",
                       mainpid=r / "pid", keymap=r / "k.json", shared=r / "sh", app_dirs=(str(r / "apps"),))
         self.app = LauncherApp(pygame.display.set_mode((1280, 720)), paths, windows=FakeWindows(), popen=FakeProc, ppi=295)
         for k, v in (("dead_zone", 0), ("typing_guard", 0), ("acceleration", "off"), ("axis_lock", False)):

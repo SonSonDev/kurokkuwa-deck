@@ -6,7 +6,6 @@ running). Apps started from here keep running in the background; the gamepad map
 """
 from __future__ import annotations
 
-import os
 import signal
 import subprocess
 import sys
@@ -38,8 +37,10 @@ from zettai_ui.views import AppView, FooterView, HomeHeaderView
 from .actions import ACTIONS, CONTEXTS
 from .desktop import AppEntry, load_apps, load_conf
 from .home import HomeState
-from .pad import PadStore, write_map
+from .pad import FAMILIES
 from .pad_editor import PadEditor
+from .session import leave, write_pids
+from .padfollow import PadFollower
 from .paths import Paths
 from .running import Running
 from .screens import hidden_layer, pad_layer, recents_layer
@@ -78,10 +79,8 @@ class LauncherApp(AppShell):
         self.settings_store.subscribe(self._on_setting)
         self.ball = TrackballInput(self.settings_store)  # the device is opened by run(), never by tests
         self.windows = windows or Windows()
-        self.running = Running(self.windows, self.paths.registry, APP_ID, popen=popen)
-        self.pad_ctx: str | None = None
-        self.pad_raw = False
-        self.pad_store = PadStore(self.paths.pad, on_change=self._pad_apply)
+        self.running = Running(self.windows, self.paths.registry, APP_ID, popen=popen, vt=self.paths.vt)
+        self.pad = PadFollower(self.paths, {a.name: a for a in all_apps}, self.conf.raw, self.windows, self.running)
         self.layers = LayerStack()
         self.running_flag, self.dirty, self.focused = True, True, True
         self.asking_quit = False
@@ -89,7 +88,7 @@ class LauncherApp(AppShell):
         self._pending_mod: str | None = None
         self._last_poll, self._last_minute = 0.0, ""
         for problem in (*self.state.problems, *self.appearance.problems, *self.keymap.problems,
-                        *self.pad_store.problems, *self.settings_store.problems, *skins.CUSTOM_PROBLEMS):
+                        *self.pad.store.problems, *self.settings_store.problems, *skins.CUSTOM_PROBLEMS):
             self._set_toast(problem)
         progress(0.9, "Icons…")
 
@@ -122,16 +121,6 @@ class LauncherApp(AppShell):
     def _set_toast(self, text: str, app: str = "") -> None:
         self._toast_app = app                 # the app the notice is about: H hides it
         self.toast(text)
-
-    # --- gamepad
-    def _set_pad_mode(self, mode: str) -> None:
-        try:
-            self.paths.pad_mode.write_text(mode)
-        except OSError as exc:
-            _log.debug("_set_pad_mode: ignored %s", exc)
-
-    def _pad_apply(self) -> None:
-        write_map(self.paths.pad_map, self.pad_store.profile_for(self.pad_ctx) if self.pad_ctx else None)
 
     # --- helpers
     @property
@@ -185,14 +174,12 @@ class LauncherApp(AppShell):
     def handle_event(self, ev: pygame.event.Event) -> None:
         if ev.type == pygame.WINDOWFOCUSLOST:
             self.focused = False
-            if self.pad_ctx == "launcher":   # at once, not at the next poll: the launcher's L/R keys must not reach the app in front
-                self.pad_ctx = "default"
-                self._pad_apply()
+            if self.pad.context == "launcher":   # at once, not at the next poll: the launcher's L/R keys must not reach the app in front
+                self.pad.follow("default", "default")
+            self._last_poll = 0.0            # then find out which window it is
         elif ev.type == pygame.WINDOWFOCUSGAINED:
             self.focused, self.dirty = True, True
-            if self.pad_ctx != "launcher":
-                self.pad_ctx = "launcher"
-                self._pad_apply()
+            self.pad.follow("launcher", "zettai")
         else:
             super().handle_event(ev)
 
@@ -328,10 +315,10 @@ class LauncherApp(AppShell):
         self._save_state()
 
     def _pad_screen(self):
-        scopes = ["launcher", "default"]
+        scopes = ["launcher", *FAMILIES]
         if not self.home.current.special:
             scopes.append("app:" + self.home.current.name)
-        return pad_layer(PadEditor(self.pad_store, scopes, "default"))
+        return pad_layer(PadEditor(self.pad.store, scopes, "default"))
 
     # --- background work (every half second)
     def poll(self) -> None:
@@ -339,17 +326,7 @@ class LauncherApp(AppShell):
         while self.running.failed:
             name = self.running.failed.pop()
             self._set_toast(tr("“{name}” did not open     H  hides it", name=name), app=name)
-        active = None  # the background app whose window is in front (if the launcher is not)
-        if not self.focused:
-            active = next((e for e in self.running.entries if e.visible and self.windows.is_active(self.running.match_args(e))), None)
-        raw_now = bool(active and active.name in self.conf.raw)  # emulators: free the gamepad buttons
-        if raw_now != self.pad_raw:
-            self.pad_raw = raw_now
-            self._set_pad_mode("raw" if raw_now else "keys")
-        ctx = "launcher" if self.focused else ("app:" + active.name if active else "default")
-        if ctx != self.pad_ctx:  # the buttons follow the window in front
-            self.pad_ctx = ctx
-            self._pad_apply()
+        self.pad.poll(self.focused)
 
     def go_home(self) -> None:
         """Signal from launcher-home: back to the grid."""
@@ -433,10 +410,7 @@ def main(argv: list[str] | None = None) -> int:
     paths, ppi = Paths(), detect_ppi()
     signals = {"home": False}
     signal.signal(signal.SIGUSR1, lambda *_: signals.update(home=True))  # sent by launcher-home
-    try:
-        paths.mainpid.write_text(str(os.getpid()))
-    except OSError as exc:
-        _log.debug("main: ignored %s", exc)
+    write_pids(paths)
     look = load_appearance(paths.shared / "appearance.json")
 
     def splash(fraction: float, label: str) -> None:
@@ -452,15 +426,6 @@ def main(argv: list[str] | None = None) -> int:
         splash(0.1, "Starting…")
         LauncherApp(screen, paths, ppi=ppi, use_default_keys=args.default_keys, on_progress=splash).run(signals)
     finally:
-        try:
-            paths.pad_mode.write_text("keys")
-        except OSError as exc:
-            _log.debug("main: ignored %s", exc)
-        write_map(paths.pad_map, None)  # gamepad-keys falls back to /etc/gamepad-keys.conf
-        for f in (paths.mainpid, paths.registry):
-            try:
-                os.remove(f)
-            except OSError as exc:
-                _log.debug("main: ignored %s", exc)
+        leave(paths)
         pygame.quit()
     return 0

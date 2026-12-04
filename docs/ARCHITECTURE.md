@@ -37,6 +37,7 @@ src/
     desktop.py state.py home.py   .desktop files and launcher.conf; remembered state (order, usage, hidden); grid selection    (pure)
     running.py windows.py         apps kept in the background, followed through `wlrctl` (injectable runner)       (pure)
     pad.py pad_editor.py          gamepad profiles and the state machine of their editor                           (pure)
+    padfollow.py session.py           mapping following the window in front, published per console; pid files of a home
     screens.py actions.py paths.py   recents / hidden / gamepad lists as toolkit layers; actions; every file path
     app.py                        window, loop, signals (USR1), polling every 0.5 s, routing chord -> action -> layer or grid
   zettai_media/           what the media apps share (modules move in step by step, docs/MEDIA-APPS.md section 8)
