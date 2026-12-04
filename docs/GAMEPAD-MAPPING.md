@@ -224,3 +224,5 @@ presses mostly on `select` / `start`; program views never redefine `x`; no `↑`
 - `start`: short = home, long = close the app. `select`: short = help, long = settings.
 - Open: with `y` unmapped no button sends `Tab` (the actions menu); `start` no longer sends Pause (play / pause, and
   confirming in the explorer's picker); what `start` and `select` do in the console, shell and claude views.
+- Decided: no button needs to send `Tab`; the keyboard's key is easy to reach and to find. `x` and `y` stay free. This is
+  an exception, on purpose, to « everything reachable with the buttons » for the actions menu.
