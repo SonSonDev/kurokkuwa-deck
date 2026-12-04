@@ -1,6 +1,6 @@
 """Drawing hooks of the media screens, shared by every skin: the picture wall (gallery) and the shelf of covers (comics).
 
-A mixin of `Skin` (kept apart so `skin.py` stays short). Every hook has a working default built from the skin's palette,
+A mixin of `Skin` (kept apart so `skin.py` stays short); the bar of sections (`skin_tabs`) comes with it. Every hook has a working default built from the skin's palette,
 type and units, so a new skin gets them for free; a skin may override any of them. Plain view data in, pixels out."""
 from __future__ import annotations
 
@@ -9,6 +9,8 @@ import math
 from typing import TYPE_CHECKING
 
 import pygame
+
+from .skin_tabs import TabHooks
 
 if TYPE_CHECKING:
     from .painter import Painter  # noqa: F401  (used in string annotations)
@@ -26,7 +28,7 @@ def _ratio(a, b) -> float:
     return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
 
 
-class MediaHooks:
+class MediaHooks(TabHooks):
     # --- gallery: the picture wall
     gallery_tile_u = {"small": 38, "medium": 54, "large": 80}
 

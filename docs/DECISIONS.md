@@ -401,3 +401,4 @@
 - Transition: `write_map` / `legacy_pid` feed the previous service until the new one is installed; remove them afterwards.
 - Back out: `git revert` here and in pi-config, restore `launcher-pad.json.v3.bak`, reinstall the service.
 - 2026-12-04 — A long B is Ctrl+Esc in kurokkuwa apps by default (profile version 6; owner's choice over an unassigned action). Cost: a short B acts on release and no longer repeats there. A version 5 file only gains that press, where B is still Esc and has no long press (`pad_migrate.add_defaults`). Back out: `git revert`, restore `launcher-pad.json.v5.bak`.
+- 2026-12-04 — A bar of sections is part of every skin (`kurokkuwa_ui/skin_tabs.py`: `tabs_h`, `paint_tabs`), first used by EH; it shares the width equally when the names do not fit. Back out: `git revert`.
