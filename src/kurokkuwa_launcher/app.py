@@ -28,7 +28,7 @@ from kurokkuwa_ui.dialogs import choice_layer
 from kurokkuwa_ui.layerstack import LayerStack
 from kurokkuwa_ui.shell import AppShell
 from kurokkuwa_ui.layers import MenuItem, MenuLayer
-from kurokkuwa_ui.trackball_input import TrackballInput, trackball_test_layer
+from kurokkuwa_ui.trackball_input import TrackballInput
 from kurokkuwa_ui.metrics import Viewport, make_metrics, scroll_to
 from kurokkuwa_ui.painter import Painter
 from kurokkuwa_ui.skin import make_skin
@@ -45,7 +45,7 @@ from .padfollow import PadFollower
 from .paths import Paths
 from .running import Running
 from .screens import hidden_layer, pad_layer, recents_layer
-from .state import BG_OPTIONS, SORTS, load_state
+from .state import SORTS, load_state
 from .windows import Windows
 from kurokkuwa_core.log import get as get_logger, setup as setup_log
 _log = get_logger(__name__)
@@ -238,9 +238,14 @@ class LauncherApp(AppShell):
         elif action == "home.settings":
             self.layers.append(self._home_menu())
 
-    def _settings_action(self, action: str) -> None:
-        if action == "trackball.test":
-            self.layers.append(trackball_test_layer(self.ball))
+    settings_title = N_("Launcher")
+    settings_groups = ("launcher",)
+
+    def settings_actions(self):
+        own = {"home.pad": lambda: self.layers.append(self._pad_screen())}
+        if self.state.order or self.state.usage or self.state.sort != "az":       # only when there is something to reset
+            own["home.reset_order"] = self._reset_order
+        return {**super().settings_actions(), **own}
 
     def activate(self, app: AppEntry) -> None:
         if app.special == "quit":
@@ -285,15 +290,10 @@ class LauncherApp(AppShell):
         keys = self.keymap.keys_for("home.recents")
         real, st = not self.home.current.special, self.state
         items = [does(tr("Recent apps…"), "home.recents", format_chord(keys[0]) if keys else "")] if self.running.entries else []
-        items += [MenuItem(tr("Sort…"), tr_var(SORT_LABELS[st.sort]), run=lambda: self.layers.append(self._sort_menu())),
-                  does(tr("Settings…"), "app.settings"), does(tr("Appearance…"), "app.look"),
-                  MenuItem(tr("Background apps…"), tr("max {n}", n=st.bg_max), run=lambda: self.layers.append(self._bg_menu())),
-                  does(tr("Gamepad…"), "home.pad")]
+        items.append(MenuItem(tr("Sort…"), tr_var(SORT_LABELS[st.sort]), run=lambda: self.layers.append(self._sort_menu())))
         if real:
             items += [does(tr("Move the selected icon"), "home.move"), does(tr("Hide the selected icon"), "home.hide")]
-        if st.order or st.usage or st.sort != "az":
-            items.append(MenuItem(tr("Reset the order"), run=self._reset_order))
-        items.append(does(tr("Customize shortcuts…"), "app.keymap"))
+        items += self.menu_tail()
         return MenuLayer(tr("Actions"), items, key="actions")
 
     def _sort_menu(self) -> MenuLayer:
@@ -303,13 +303,6 @@ class LauncherApp(AppShell):
     def _set_sort(self, sort: str) -> None:
         self.home.set_sort(sort)
         self._save_state()
-
-    def _bg_menu(self) -> MenuLayer:
-        items = [MenuItem(trn("{n} app", "{n} apps", n), checked=self.state.bg_max == n, run=lambda n=n: self._set_bg(n)) for n in BG_OPTIONS]
-        return MenuLayer(tr("Background apps"), items, cursor=BG_OPTIONS.index(self.state.bg_max))
-
-    def _set_bg(self, n: int) -> None:
-        self.settings_store.set("launcher.background", str(n))  # the listener updates and saves the state
 
     def _reset_order(self) -> None:
         self.home.reset_order()

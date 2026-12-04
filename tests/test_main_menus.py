@@ -3,21 +3,20 @@ import unittest
 
 from kurokkuwa_silentfill.actions import ACTIONS
 from kurokkuwa_silentfill.client import Item
-from kurokkuwa_silentfill.menu import GROUPS, available
+from kurokkuwa_silentfill.menu import IN_SETTINGS, GROUPS, available
 from kurokkuwa_silentfill.state import ListState
 
 
 class SilentFill(unittest.TestCase):
     def test_every_item_action_has_a_section(self):
         placed = {a for _, _, ids in GROUPS for a in ids}
-        self.assertEqual({a.id for a in ACTIONS if a.context == "items"}, placed)
+        self.assertEqual({a.id for a in ACTIONS if a.context == "items"}, placed | set(IN_SETTINGS))
 
     def test_without_an_item_or_a_server_nothing_acts_on_them(self):
         empty = ListState()
-        for action in ("items.open", "items.delete", "items.download", "items.upload", "items.logout"):
-            self.assertFalse(available(action, empty, connected=False, signed_in=False), action)
-        self.assertTrue(available("items.server", empty, connected=False, signed_in=False))
-        self.assertTrue(available("items.upload", empty, connected=True, signed_in=True))
+        for action in ("items.open", "items.delete", "items.download", "items.upload"):
+            self.assertFalse(available(action, empty, connected=False), action)
+        self.assertTrue(available("items.upload", empty, connected=True))
 
 
 if __name__ == "__main__":

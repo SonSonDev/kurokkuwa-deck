@@ -13,7 +13,7 @@ import pygame
 
 from kurokkuwa_core.appearance import Appearance, load_appearance
 from kurokkuwa_core.formatting import format_size
-from kurokkuwa_core.i18n import tr, tr_var, use_language
+from kurokkuwa_core.i18n import N_, tr, tr_var, use_language
 from kurokkuwa_core.keymap import Keymap, format_chord, load_keymap
 from kurokkuwa_core.paths import app_config_dir, shared_config_dir
 from kurokkuwa_core.settings_store import SettingsStore
@@ -26,7 +26,7 @@ from kurokkuwa_ui.layerstack import LayerStack
 from kurokkuwa_ui.shell import AppShell
 from kurokkuwa_ui.layers import MenuItem, MenuLayer
 from kurokkuwa_ui.painter import Painter
-from kurokkuwa_ui.trackball_input import TrackballInput, trackball_test_layer
+from kurokkuwa_ui.trackball_input import TrackballInput
 
 from .actions import ACTIONS, CONTEXTS
 from .menu import sections
@@ -252,9 +252,14 @@ class App(AppShell):
         elif action.startswith("items."):
             self._items_action(action)
 
-    def _settings_action(self, action: str) -> None:
-        if action == "trackball.test":
-            self.layers.append(trackball_test_layer(self.ball))
+    settings_title = N_("Silent Fill")
+    settings_groups = ("silentfill",)
+
+    def settings_actions(self):
+        own = {"items.server": self._ask_origin}
+        if self.connection.session:
+            own["items.logout"] = self._logout
+        return {**super().settings_actions(), **own}
 
     # --- the item actions
     def _items_action(self, action: str) -> None:
@@ -470,10 +475,8 @@ class App(AppShell):
     # --- menus
     def _toggle_actions_menu(self) -> None:
         ids = [a.id for a in self.keymap.actions.values() if a.context == "items"]
-        now = sections(ids, self.state, connected=self.client is not None, signed_in=bool(self.connection.session))
-        extras = [MenuItem(tr("Settings…"), run=lambda: self.run_action("app.settings")),
-                  MenuItem(tr("Appearance…"), run=lambda: self.run_action("app.look")),
-                  MenuItem(tr("Customize shortcuts…"), run=lambda: self.run_action("app.keymap"))]
+        now = sections(ids, self.state, connected=self.client is not None)
+        extras = self.menu_tail()
         self.layers.append(actions_menu(now, self.keymap, self.run_action, self.layers.append, extras))
 
     # --- drawing

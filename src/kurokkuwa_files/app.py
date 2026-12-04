@@ -14,7 +14,7 @@ from pathlib import Path
 import pygame
 
 from kurokkuwa_core.appearance import Appearance, load_appearance
-from kurokkuwa_core.i18n import tr, tr_var, trn, use_language
+from kurokkuwa_core.i18n import N_, tr, tr_var, trn, use_language
 from kurokkuwa_core.keymap import Keymap, format_chord, load_keymap
 from kurokkuwa_core.formatting import format_date, format_size
 from kurokkuwa_core.paths import app_config_dir, migrate_config, shared_cache_dir, shared_config_dir, shared_data_dir
@@ -24,7 +24,7 @@ from kurokkuwa_ui.input import held_modifiers
 from kurokkuwa_ui.layerstack import LayerStack
 from kurokkuwa_ui.shell import AppShell
 from kurokkuwa_ui.layers import MenuItem, MenuLayer
-from kurokkuwa_ui.trackball_input import TrackballInput, trackball_test_layer
+from kurokkuwa_ui.trackball_input import TrackballInput
 from kurokkuwa_ui.actionmenu import actions_menu
 from kurokkuwa_ui.framerate import frame_rate
 from kurokkuwa_ui.metrics import Viewport
@@ -32,7 +32,7 @@ from kurokkuwa_ui.painter import Painter
 from kurokkuwa_ui.views import PreviewView
 from kurokkuwa_ui import skins
 
-from .action_groups import group_title, grouped
+from .action_groups import IN_SETTINGS, group_title, grouped
 from .actions import ACTIONS, CONTEXTS
 from . import operations
 from .browser import HANDLED_ACTIONS, BrowserState, OpenFile
@@ -404,11 +404,13 @@ class App(AppShell):
             self._bg_label = label
             self.dirty = True
 
-    def _settings_action(self, action: str) -> None:
-        if action == "gallery.clear_cache":
-            self.toast(trn("{n} thumbnail deleted", "{n} thumbnails deleted", self.thumbs_cache().clear()))
-        elif action == "trackball.test":
-            self.layers.append(trackball_test_layer(self.ball))
+    settings_title = N_("Files")
+    settings_groups = ("explorer", "search", "files", "organisation", "pictures", "gallery", "playback", "text", "videoedit")
+
+    def settings_actions(self):
+        own = {"gallery.clear_cache": lambda: self.toast(trn("{n} thumbnail deleted", "{n} thumbnails deleted", self.thumbs_cache().clear()))}
+        own.update({a: lambda a=a: self.org.handle(a) for a in IN_SETTINGS})
+        return {**super().settings_actions(), **own}
 
     # --- LayerHost (what the file controller needs to show dialogs)
     def push(self, layer) -> None:
@@ -435,11 +437,9 @@ class App(AppShell):
         """Sections first (a short list), then the actions of the chosen section; Esc in a section goes back to the sections."""
         facts = facts_of(self.browser, clipboard=bool(self.files.clipboard.paths), undo=len(self.files.journal) > 0,
                          two_lists=self._is_dual(), music=self.background is not None)
-        now = [a for a in self._available_actions() if available(a, facts)]                       # only what can be done now
+        now = [a for a in self._available_actions() if a not in IN_SETTINGS and available(a, facts)]                       # only what can be done now
         sections = [(group_title(key, english), ids) for key, english, ids in grouped(now)]
-        extras = [MenuItem(tr("Settings…"), run=lambda: self.run_action("app.settings")),
-                  MenuItem(tr("Appearance…"), run=lambda: self.run_action("app.look")),
-                  MenuItem(tr("Customize shortcuts…"), run=lambda: self.run_action("app.keymap"))]
+        extras = self.menu_tail()
         return actions_menu(sections, self.keymap, self.run_action, self.layers.append, extras, cursor=cursor)
 
     def _sort_menu(self) -> MenuLayer:

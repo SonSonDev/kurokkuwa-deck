@@ -155,12 +155,18 @@ class LauncherAppTests(unittest.TestCase):
         self.assertEqual(self.app.state.sort, "usage")
         self.assertEqual(json.loads(self.paths.state.read_text())["sort"], "usage")
         self.press("tab")
-        menu = self.app.layers[-1]
-        menu.cursor = [i.label for i in menu.items].index("Background apps…")
-        self.press("enter")
-        self.app.layers[-1].cursor = 0
-        self.press("enter")
-        self.assertEqual(self.app.state.bg_max, 2)
+        labels = [i.label for i in self.app.layers[-1].items]
+        self.assertEqual(labels[-1], "Settings…")                       # the one way to everything that persists
+        for moved in ("Appearance…", "Gamepad…", "Reset the order", "Customize shortcuts…"):
+            self.assertNotIn(moved, labels)
+
+    def test_what_left_the_menu_runs_from_the_settings(self):
+        self.assertNotIn("home.reset_order", self.app.settings_actions())       # nothing to reset yet
+        self.app._set_sort("usage")
+        self.app.settings_actions()["home.reset_order"]()
+        self.assertEqual(self.app.state.sort, "az")
+        self.app.settings_actions()["home.pad"]()
+        self.assertEqual(len(self.app.layers), 1)
 
     def test_the_old_state_value_is_taken_over(self):
         self.app.state.bg_max = 6
@@ -176,8 +182,8 @@ class LauncherAppTests(unittest.TestCase):
         self.assertEqual(self.make().state.bg_max, 8)
 
     def test_the_menu_writes_the_setting(self):
-        self.app._set_bg(3)
-        self.assertEqual(self.app.settings_store.get("launcher.background"), "3")
+        self.app.settings_store.set("launcher.background", "3")
+        self.assertEqual(self.app.state.bg_max, 3)
         self.app.settings_store.set("launcher.background", "4")  # back to the default: still 4 at the next start
         self.assertEqual(self.make().state.bg_max, 4)
 

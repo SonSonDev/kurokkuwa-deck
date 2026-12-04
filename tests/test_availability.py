@@ -26,7 +26,8 @@ class Menu(unittest.TestCase):
         s.set_data(comics())
         got = what(s)
         self.assertTrue({"shelf.open", "shelf.read_now", "shelf.mark", "shelf.select", "shelf.tag", "shelf.favourite", "shelf.collect",
-                         "shelf.filter_tags", "shelf.bigger", "shelf.sort", "shelf.view_next", "shelf.folders"} <= got)
+                         "shelf.filter_tags", "shelf.bigger", "shelf.sort", "shelf.view_next"} <= got)
+        self.assertNotIn("shelf.folders", got)                 # a setting, offered here only while the shelf is empty
         self.assertFalse({"shelf.reorder", "manage.rename", "manage.delete", "tags.merge", "tags.colour"} & got)
 
     def test_an_empty_library_offers_no_action_on_comics(self):

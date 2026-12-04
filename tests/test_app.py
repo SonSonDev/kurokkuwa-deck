@@ -77,8 +77,9 @@ class AppRoutingTests(unittest.TestCase):
         self.assertEqual(self.app.layers, [])
 
     def test_every_menu_action_has_a_section(self):
-        from kurokkuwa_files.action_groups import grouped
-        sections = grouped(self.app._available_actions())
+        from kurokkuwa_files.action_groups import IN_SETTINGS, grouped
+        sections = grouped([a for a in self.app._available_actions() if a not in IN_SETTINGS])
+        self.assertTrue(set(IN_SETTINGS) <= set(self.app.settings_actions()))     # what is not in the menu runs from the settings
         self.assertNotIn("more", [key for key, _title, _ids in sections])
 
     def test_view_and_hidden_choices_are_saved(self):

@@ -12,7 +12,7 @@ from pathlib import Path
 import pygame
 
 from kurokkuwa_core.appearance import Appearance, load_appearance
-from kurokkuwa_core.i18n import tr, tr_var, trn, use_language
+from kurokkuwa_core.i18n import N_, tr, tr_var, trn, use_language
 from kurokkuwa_core.keymap import Keymap, format_chord, load_keymap
 from kurokkuwa_core.paths import app_config_dir, shared_cache_dir, shared_config_dir
 from kurokkuwa_core.settings_store import SettingsStore
@@ -33,11 +33,10 @@ from kurokkuwa_ui.actionmenu import actions_menu, place_in_groups
 from kurokkuwa_ui.display import detect_ppi
 from kurokkuwa_ui.framerate import frame_rate
 from kurokkuwa_ui.input import held_modifiers
-from kurokkuwa_ui.layers import MenuItem
 from kurokkuwa_ui.layerstack import LayerStack
 from kurokkuwa_ui.painter import Painter
 from kurokkuwa_ui.shell import AppShell
-from kurokkuwa_ui.trackball_input import TrackballInput, trackball_test_layer
+from kurokkuwa_ui.trackball_input import TrackballInput
 from kurokkuwa_ui.views import FooterView
 
 from .actions import ACTIONS, CONTEXTS, MENU_GROUPS
@@ -115,9 +114,11 @@ class App(ConvertActions, CollectionActions, TagActions, ShelfActions, AppShell)
         self.layers.append(layer)
         self.dirty = True
 
-    def _settings_action(self, action: str) -> None:
-        if action == "trackball.test":
-            self.layers.append(trackball_test_layer(self.ball))
+    settings_title = N_("Comics")
+    settings_groups = ("comics_library", "comics")
+
+    def settings_actions(self):
+        return {**super().settings_actions(), "shelf.folders": self._choose_folders}
 
     # --- the library
     def refresh(self) -> None:
@@ -207,9 +208,7 @@ class App(ConvertActions, CollectionActions, TagActions, ShelfActions, AppShell)
     def _toggle_actions_menu(self) -> None:
         now = [a.id for a in ACTIONS if a.context == "shelf" and available(self.state, a.id, self.catalogue.has_tags)]
         sections = [(tr_var(title), ids) for _, title, ids in place_in_groups(MENU_GROUPS, now)]      # only what means something now
-        extras = [MenuItem(tr("Settings…"), run=lambda: self.run_action("app.settings")),
-                  MenuItem(tr("Appearance…"), run=lambda: self.run_action("app.look")),
-                  MenuItem(tr("Customize shortcuts…"), run=lambda: self.run_action("app.keymap"))]
+        extras = self.menu_tail()
         self.layers.append(actions_menu(sections, self.keymap, self.run_action, self.push, extras))
 
     # --- drawing

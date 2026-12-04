@@ -77,6 +77,8 @@ REGISTRY.add(S(_Library + "sort", "choice", N_("Order of the shelf"),
                    C("title", N_("Title"), N_("Alphabetical, numbers compared as numbers.")),
                    C("added", N_("Recently added"), N_("The newest in the library first.")),
                    C("read", N_("Recently read"), N_("What you read last first; unopened ones come after."))), section=N_("Shelf")))
+REGISTRY.add(S(_Library + "folders", "action", N_("Comics folders…"),
+               N_("The folders whose comics make up the shelf."), action="shelf.folders", section=N_("Shelf")))
 REGISTRY.add(S(_Library + "confirm", "toggle", N_("Confirm before removing pages"),
                N_("Asks first when pages are removed from a comic; off removes them at once."), True, section=N_("Removing pages")))
 REGISTRY.add(S(_Library + "backup", "toggle", N_("Keep a copy before removing"),

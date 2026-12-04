@@ -23,6 +23,13 @@ REGISTRY.add(S("general.menu_side", "choice", N_("Side of the menus"),
                    C("right", N_("Right"), N_("The menus are on the right.")),
                    C("left", N_("Left"), N_("The menus are on the left.")))))
 
+REGISTRY.add(S("general.look", "action", N_("Appearance…"),
+               N_("The theme and its colours, shared by every Kurokkuwa app."), action="app.look"))
+REGISTRY.add(S("general.size", "action", N_("Interface size…"),
+               N_("How big text and controls are drawn; Ctrl with + and - changes it too."), action="app.size"))
+REGISTRY.add(S("general.shortcuts", "action", N_("Customize shortcuts…"),
+               N_("Which keys do what in this app."), action="app.keymap"))
+
 REGISTRY.group(Group("trackball", N_("Trackball"),
                      N_("The ball can move the focus, scroll or turn pages in lists and grids of the Kurokkuwa apps."), order=10, category="controls"))
 
@@ -305,6 +312,15 @@ REGISTRY.add(S(_Videoedit + "encoder", "choice", N_("Video encoder"),
                    C("software", N_("Software"), N_("Works everywhere, looks best, but is slow on the Pi.")),
                    C("hardware", N_("Pi hardware"), N_("Much faster, a little coarser; needs the Pi's encoder.")))))
 
+REGISTRY.add(S("organisation.excluded", "action", N_("Folders left out…"),
+               N_("The folders that searches and the search for duplicates skip."), action="browser.excluded"))
+REGISTRY.add(S("organisation.export", "action", N_("Export favourites and tags"),
+               N_("Writes them to a file, to keep or to move to another device."), action="library.export"))
+REGISTRY.add(S("organisation.import", "action", N_("Import favourites and tags"),
+               N_("Reads back the file written by the export."), action="library.import"))
+REGISTRY.add(S("organisation.tidy", "action", N_("Forget missing items"),
+               N_("Drops the favourites and tags of files that are gone."), action="library.tidy"))
+
 REGISTRY.group(Group("launcher", N_("Launcher"),
                      N_("The home screen that starts the other apps."), order=10, category="apps"))
 
@@ -319,6 +335,11 @@ REGISTRY.add(S(_Launcher + "background", "choice", N_("Apps kept in the backgrou
 
 REGISTRY.add(S(_Launcher + "confirm_quit", "toggle", N_("Ask before quitting"),
                N_("Leaving the home screen ends the whole session, so a question comes first (Ctrl+Q, Alt+F4 or the Quit entry)."), True))
+
+REGISTRY.add(S("launcher.gamepad", "action", N_("Gamepad…"),
+               N_("What the buttons of the gamepad do, on the home screen and in each app."), action="home.pad"))
+REGISTRY.add(S("launcher.reset_order", "action", N_("Reset the order"),
+               N_("Puts the icons back in alphabetical order and forgets which were used most."), action="home.reset_order"))
 
 REGISTRY.group(Group("silentfill", N_("Silent Fill"),
                      N_("The client of your Silent Fill drive: how it lays out the list and keeps it fresh."), order=20, category="apps"))
@@ -339,6 +360,11 @@ REGISTRY.add(S(_Silentfill + "confirm_delete", "toggle", N_("Ask before deleting
                N_("Deleting removes the item and its file from the server for good, so a question comes first."), True))
 REGISTRY.add(S(_Silentfill + "preview_images", "toggle", N_("Preview pictures"),
                N_("Downloads the thumbnail of the selected picture to show it; turn it off to save data."), True))
+
+REGISTRY.add(S("silentfill.server", "action", N_("Server…"),
+               N_("The address of your Silent Fill."), action="items.server"))
+REGISTRY.add(S("silentfill.logout", "action", N_("Sign out"),
+               N_("Forgets the session; the passphrase is asked again."), action="items.logout"))
 
 # Keys of earlier versions: the store carries a stored value over to the new key (``viewer.preload`` was shared by
 # pictures and comics and is now one setting in each).

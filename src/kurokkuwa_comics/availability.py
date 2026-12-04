@@ -15,8 +15,10 @@ def _acts_on_comics(s: ShelfState) -> bool:
 
 def available(s: ShelfState, action: str, collections_ok: bool = True) -> bool:
     """`collections_ok` is false when the library of tags and collections could not be opened."""
-    if action in ("shelf.view_next", "shelf.sort", "shelf.folders", "shelf.rescan"):
+    if action in ("shelf.view_next", "shelf.sort", "shelf.rescan"):
         return True
+    if action == "shelf.folders":                                     # in the settings; also here while the shelf is empty
+        return not s.is_list and not s.entries
     if action in ("shelf.bigger", "shelf.smaller"):
         return not s.is_list
     if action in ("shelf.filter_next", "shelf.filter_prev"):

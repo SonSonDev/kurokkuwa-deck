@@ -8,7 +8,9 @@ An app subclasses `AppShell` and provides:
   keymap_path                                 where this app saves its shortcuts
   context                                     property: the shortcut context of the screen below the layers
   run_action(action)                          what an action does in this app: start with `run_shell_action`
-  settings_store, _settings_action            optional: the Settings screen (`app.settings`)
+  settings_store                              optional: the Settings screen (`app.settings`), with
+  settings_groups, settings_title             the app's own groups, listed first under its name
+  settings_actions()                          what its action rows run (extend the shell's)
   _toggle_actions_menu()                      what the menu button opens
 and gets `_apply_appearance`, `_set_look`, `_look_menu`, `scale_ui`, `toast`, `_save_keymap`, and `handle_event` with
 `on_chord`, `on_text`, `on_ball`, `on_wheel`, `on_quit_request`. It keeps `skin`, `metrics` and `dirty` up to date; the draw
@@ -17,10 +19,11 @@ loop reads `skin`/`metrics` and calls `current_toast()`. An app that needs more 
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 
 import pygame
 
-from kurokkuwa_core.i18n import tr
+from kurokkuwa_core.i18n import tr, tr_var
 from kurokkuwa_core.keymap import Keymap
 from kurokkuwa_core.keymap_editor import KeymapEditor
 
@@ -30,7 +33,7 @@ from .layers import HelpLayer, KeymapLayer, MenuItem, MenuLayer
 from .metrics import make_metrics
 from .settings_layer import SettingsLayer
 from .skin import make_skin, next_variant, skin_class, skin_keys
-from .trackball_input import route_ball_steps
+from .trackball_input import route_ball_steps, trackball_test_layer
 from .turn import ANGLES, turned_chord
 
 SCALE_STEP = 0.1
@@ -45,6 +48,8 @@ class AppShell:
     running = True
     ball = None                  # the trackball reader, when the app has one
     settings_store = None        # the app's settings, when it has a Settings screen
+    settings_groups: tuple[str, ...] = ()    # the setting groups that are this app's own
+    settings_title = ""                      # its name, the heading above them
     _pending_mod = None          # a modifier pressed alone while a layer captures keys
     _turned = ""                 # the side the view is composed for (see `turn`); "" is the normal view
     _canvas = None               # what a turned view is drawn on before it is turned onto the screen
@@ -86,11 +91,45 @@ class AppShell:
 
     def scale_ui(self, action: str) -> None:
         """`app.scale_up` / `app.scale_down`: a step of the interface size, kept between 60 % and 200 % and saved."""
-        step = SCALE_STEP if action == "app.scale_up" else -SCALE_STEP
-        self.appearance.ui_scale = round(min(SCALE_MAX, max(SCALE_MIN, self.appearance.ui_scale + step)), 2)
+        self._set_scale(self.appearance.ui_scale + (SCALE_STEP if action == "app.scale_up" else -SCALE_STEP))
+
+    def _size_menu(self) -> MenuLayer:
+        """The interface sizes, the current one checked and under the cursor."""
+        sizes = [round(SCALE_MIN + i * SCALE_STEP, 2) for i in range(round((SCALE_MAX - SCALE_MIN) / SCALE_STEP) + 1)]
+        now = min(sizes, key=lambda s: abs(s - self.appearance.ui_scale))
+        items = [MenuItem(f"{round(s * 100)} %", checked=s == now, run=lambda s=s: self._set_scale(s)) for s in sizes]
+        return MenuLayer(tr("Interface size"), items, cursor=sizes.index(now), key="size")
+
+    def _set_scale(self, value: float) -> None:
+        self.appearance.ui_scale = round(min(SCALE_MAX, max(SCALE_MIN, value)), 2)
         self._apply_appearance()
         self._save_appearance()
         self.toast(tr("Interface size: {percent} %", percent=round(self.appearance.ui_scale * 100)))
+
+    # --- the settings screen
+    def settings_actions(self) -> dict[str, Callable[[], None]]:
+        """What the action rows of the settings run, those possible now; an app adds its own. They run with the settings on
+        screen, so they call methods and not `run_action`, which would hand the id to that layer."""
+        return {"app.look": lambda: self.layers.append(self._look_menu()),
+                "app.size": lambda: self.layers.append(self._size_menu()),
+                "app.keymap": lambda: self.run_shell_action("app.keymap"),
+                "trackball.test": lambda: self.layers.append(trackball_test_layer(self.ball))}
+
+    def _settings_action(self, action: str) -> None:
+        run = self.settings_actions().get(action)
+        if run:
+            run()
+
+    def _settings_layer(self) -> SettingsLayer:
+        return SettingsLayer(self.settings_store, self._settings_action, can_run=lambda a: a in self.settings_actions(),
+                             own=self.settings_groups, own_title=tr_var(self.settings_title) if self.settings_title else "")
+
+    def menu_tail(self) -> list[MenuItem]:
+        """The entry every Actions menu ends with: the settings, which hold the look and the shortcuts too."""
+        if self.settings_store is None:
+            return [MenuItem(tr("Appearance…"), run=lambda: self.run_action("app.look")),
+                    MenuItem(tr("Customize shortcuts…"), run=lambda: self.run_action("app.keymap"))]
+        return [MenuItem(tr("Settings…"), run=lambda: self.run_action("app.settings"))]
 
     # --- the turned view
     def view_turn(self) -> str:
@@ -223,12 +262,7 @@ class AppShell:
 
     def _layer_menu(self, sections: list[tuple[str, list[str]]]) -> MenuLayer:
         """The Actions menu of a layer that lists its own (title, action ids), with the entries every menu ends with."""
-        extras = [MenuItem(tr("Settings…"), run=lambda: self.run_action("app.settings")),
-                  MenuItem(tr("Appearance…"), run=lambda: self.run_action("app.look")),
-                  MenuItem(tr("Customize shortcuts…"), run=lambda: self.run_action("app.keymap"))]
-        if self.settings_store is None:
-            del extras[0]
-        return actions_menu(sections, self.keymap, self.run_action, self.layers.append, extras)
+        return actions_menu(sections, self.keymap, self.run_action, self.layers.append, self.menu_tail())
 
     # --- the actions every app has
     def run_shell_action(self, action: str) -> bool:
@@ -250,7 +284,7 @@ class AppShell:
             if isinstance(top, SettingsLayer):
                 self.layers.pop()
             else:
-                self.layers.append(SettingsLayer(self.settings_store, self._settings_action))
+                self.layers.append(self._settings_layer())
         elif action == "app.keymap":
             if not isinstance(top, KeymapLayer):
                 self.layers.append(KeymapLayer(KeymapEditor(self.keymap, self._save_keymap)))

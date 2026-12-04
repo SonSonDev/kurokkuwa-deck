@@ -10,6 +10,9 @@ from kurokkuwa_core.i18n import tr
 from kurokkuwa_ui.actionmenu import place_in_groups
 
 # (key, English title, action ids in display order). Titles go through tr() where they are shown.
+# Rows of the settings (Organisation) rather than of the menu; their shortcuts still work.
+IN_SETTINGS = ("browser.excluded", "library.export", "library.import", "library.tidy")
+
 GROUPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("open", "Open and create", ("browser.open", "browser.open_with", "browser.edit", "browser.new_folder", "browser.new_file",
                                  "file.properties")),
@@ -20,8 +23,8 @@ GROUPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
                        "browser.favourites", "browser.tags", "browser.show_kind", "browser.gallery", "browser.trash_view")),
     ("view", "View", ("browser.sort", "browser.view", "browser.layout", "browser.hidden", "browser.filter", "browser.refresh",
                       "pane.switch")),
-    ("organise", "Favourites and tags", ("file.favourite", "file.tag", "browser.duplicates", "browser.exclude", "browser.excluded",
-                                         "library.export", "library.import", "library.tidy")),
+    ("organise", "Favourites and tags", ("file.favourite", "file.tag", "browser.exclude")),
+    ("tools", "Tools", ("browser.duplicates",)),
     ("archives", "Archives", ("file.extract", "file.zip", "file.cbz")),
     ("music", "Background music", ("media.toggle", "media.next", "media.prev", "media.stop")),
 )
