@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 import math
+import time
 
 import pygame
 
@@ -21,6 +22,7 @@ from .image_viewer import ZOOM_STEP, ImageViewerLayer
 from .viewing import Loaded, PageLoader
 
 LAYOUTS = ("single", "double", "scroll", "strip")
+NOTICE_SECONDS = 2.5
 STRIP_CAPACITY = 8              # pages kept decoded in a strip
 SLIVER = 3                      # pixels: less of a page than this on screen is rounding, not a page
 STRIP_MAX_SIDE = 2048           # a strip page is never shown larger than the window
@@ -30,6 +32,8 @@ SPEEDS = {"quick": 0.18, "normal": 0.3, "slow": 0.5}      # seconds a smooth scr
 
 class ComicViewerLayer(ImageViewerLayer):
     context = "comic"
+    turned = False                # the reading view turned for a device held sideways: one page at a time, never remembered
+    _notice, _notice_until = "", 0.0
     loader_workers = 1            # a book read over a network (EH) sets 2 or more: pages are fetched in parallel
 
     def __init__(self, book: CbzSource, settings: Callable[[str], object], progress: ReadingProgress | None,
@@ -64,6 +68,32 @@ class ComicViewerLayer(ImageViewerLayer):
             return self.book, page, PageLoader(self.book, max_side=STRIP_MAX_SIDE, capacity=STRIP_CAPACITY, workers=self.loader_workers)
         self.strip = None
         return self.book, page, PageLoader(self.book, capacity=2 * int(get("comics.preload")) + 1, workers=self.loader_workers)
+
+    # --- the turned view
+    @property
+    def turn(self) -> str:
+        """Where the top of the page lies on the device while the view is turned (read by the application's shell)."""
+        return (self.get("general.turn_side") or "left") if self.turned else ""
+
+    def _toggle_turn(self) -> None:
+        page = self._current_page()                       # before the layout changes: it depends on it
+        self.turned = not self.turned
+        if self.turned:
+            self._upright_layout, self.layout = self.layout, "single"
+        else:
+            self.layout = self._upright_layout
+        self._rebuild(page)
+
+    def _say(self, text: str) -> None:
+        self._notice, self._notice_until = text, time.monotonic() + NOTICE_SECONDS
+
+    def draw(self, p: Painter) -> None:
+        super().draw(p)
+        if self._notice and time.monotonic() < self._notice_until:
+            h = p.skin.viewer_bar_h(p.m)
+            p.skin.paint_viewer_bar(p, pygame.Rect(0, p.rect.h - 2 * h, p.rect.w, h), self._notice, "", top=False)
+        else:
+            self._notice = ""
 
     @property
     def in_strip(self) -> bool:
@@ -180,6 +210,8 @@ class ComicViewerLayer(ImageViewerLayer):
 
     @property
     def live(self) -> bool:
+        if self._notice:                                   # drawn again until it is gone
+            return True
         if self.strip is not None:
             return self._lag.active or self._rough or self.loader.busy() or any(self.loader.get(i) is None for i, *_ in self._visible())
         return super().live
@@ -303,6 +335,10 @@ class ComicViewerLayer(ImageViewerLayer):
         if action == "comic.pages":
             if self.on_pages is not None:
                 self.on_pages(self)
+        elif action == "comic.turn":
+            self._toggle_turn()
+        elif action in ("comic.layout", "comic.pairing") and self.turned:
+            self._say(tr("The turned view shows one page at a time"))
         elif action == "comic.layout":
             self.layout = LAYOUTS[(LAYOUTS.index(self.layout) + 1) % len(LAYOUTS)]
             self._remember("comics.layout", self.layout)

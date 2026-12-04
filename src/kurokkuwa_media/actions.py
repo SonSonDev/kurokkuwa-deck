@@ -30,6 +30,7 @@ MEDIA_ACTIONS: tuple[Action, ...] = (
     _a("comic.layout", "Next page layout", "comic", "l"),
     _a("comic.direction", "Switch the reading direction", "comic", "d"),
     _a("comic.pairing", "Pair the pages differently", "comic", "c"),
+    _a("comic.turn", "Turn the reading view", "comic", "o"),
     _a("comic.pages", "All the pages…", "comic", "p"),
     # --- the grid of a comic's pages: look, select, remove
     _a("pages.open", "Read from this page", "pages", "enter"),

@@ -288,7 +288,7 @@ class App(ConvertActions, CollectionActions, TagActions, ShelfActions, AppShell)
         if self._toast and time.monotonic() > self._toast_until:
             self.dirty = True
         if self.dirty:
-            self.draw()
+            self.render()
             pygame.display.flip()
 
     def focus_menu(self) -> None:

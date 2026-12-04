@@ -13,6 +13,11 @@ REGISTRY.add(S("general.language", "choice", N_("Language"),
                    C("en", N_("English"), N_("Shown in English.")),
                    C("fr", N_("Français"), N_("Affiché en français.")))))
 
+REGISTRY.add(S("general.turn_side", "choice", N_("Top of a turned view"),
+               N_("Where the top goes when a view is turned for the device held sideways (O in the comic reader)."), "left", (
+                   C("left", N_("On the left"), N_("The left edge of the device is held upward.")),
+                   C("right", N_("On the right"), N_("The right edge of the device is held upward.")))))
+
 REGISTRY.group(Group("trackball", N_("Trackball"),
                      N_("The ball can move the focus, scroll or turn pages in lists and grids of the Kurokkuwa apps."), order=10, category="controls"))
 

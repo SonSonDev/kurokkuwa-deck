@@ -1,5 +1,12 @@
 # Decisions (newest first)
 
+## 2026-12-04 — Turned reading view
+- Owner: one page only, a choosable side, arrows adapted, a shortcut that can go on a gamepad button (none by default), nothing remembered, menus turned too, in every app with the reader.
+- Done in `AppShell` (`render`: compose on a swapped canvas, rotate once) and `ui/turn.py` (chords and ball motion converted on the way in, so the ball settings apply to what is seen); a layer asks for it with `turn`. The screen itself is never rotated, so other programs are unaffected.
+- The side is a general setting: it is how the device is held, and the Media category is full.
+- Cost: one 90 degree rotation per redrawn frame, about 10 to 15 ms measured off screen. Back out: `git revert`.
+- Not done: the actions menu opened from the reader in Comics lists the shelf's actions (as before), not the reader's.
+
 ## 2026-12-04 — Search in Files: words, accents, scope, settings
 - Owner: the proposal (« ok »).
 - Every word must be found, in any order; accents of Latin and Greek letters ignored by default (marks that make another letter, as in Japanese, are kept); brackets are ordinary characters unless the word has `*` or `?` (names often carry them).

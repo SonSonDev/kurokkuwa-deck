@@ -72,7 +72,8 @@ PRESETS = [(N_("None"), ""), (N_("Capture a key…"), "@capture"), (N_("Enter"),
            (N_("Ctrl+O"), "KEY_LEFTCTRL+KEY_O"), (N_("Ctrl+Shift+C"), "KEY_LEFTCTRL+KEY_LEFTSHIFT+KEY_C"),
            (N_("Ctrl+Shift+V"), "KEY_LEFTCTRL+KEY_LEFTSHIFT+KEY_V"), (N_("Help (F1)"), "KEY_F1"),
            (N_("Settings (Ctrl+,)"), SETTINGS_KEYS), (N_("Play or pause"), "KEY_PAUSE"), (N_("Close app (Alt+F4)"), CLOSE_KEYS),
-           (N_("Launcher home (Ctrl+Alt+H)"), HOME_KEYS)]
+           (N_("Launcher home (Ctrl+Alt+H)"), HOME_KEYS),
+           (N_("Turn the reading view (O)"), "KEY_O")]
 
 PROGRAM_PRESETS = ("TYPE:claude", "TYPE:home", "KEY_ESC,KEY_ESC", "KEY_LEFTCTRL+KEY_B,KEY_LEFTCTRL+KEY_B",
                    "KEY_LEFTCTRL+KEY_R", "KEY_LEFTSHIFT+KEY_TAB", "KEY_LEFTCTRL+KEY_L")      # offered in program views only

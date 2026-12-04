@@ -30,6 +30,7 @@ from .metrics import make_metrics
 from .settings_layer import SettingsLayer
 from .skin import make_skin, next_variant, skin_class, skin_keys
 from .trackball_input import route_ball_steps
+from .turn import ANGLES, turned_chord
 
 SCALE_STEP = 0.1
 SCALE_MIN, SCALE_MAX = 0.6, 2.0
@@ -44,6 +45,8 @@ class AppShell:
     ball = None                  # the trackball reader, when the app has one
     settings_store = None        # the app's settings, when it has a Settings screen
     _pending_mod = None          # a modifier pressed alone while a layer captures keys
+    _turned = ""                 # the side the view is composed for (see `turn`); "" is the normal view
+    _canvas = None               # what a turned view is drawn on before it is turned onto the screen
 
     # --- look
     def _apply_appearance(self) -> None:
@@ -51,6 +54,8 @@ class AppShell:
         a = self.appearance
         self.skin = make_skin(a.skin, a.variant)
         w, h = self.screen.get_size()
+        if self._turned:
+            w, h = h, w
         self.metrics = make_metrics(w, h, self.ppi, a.ui_scale)
         self.dirty = True
 
@@ -85,6 +90,34 @@ class AppShell:
         self._apply_appearance()
         self._save_appearance()
         self.toast(tr("Interface size: {percent} %", percent=round(self.appearance.ui_scale * 100)))
+
+    # --- the turned view
+    def view_turn(self) -> str:
+        """The side a layer asks the whole window to be turned to (its `turn`), menus above it included."""
+        return next((side for layer in reversed(self.layers) if (side := getattr(layer, "turn", ""))), "")
+
+    def render(self) -> None:
+        """Draw a frame, turned if a layer asks for it. What the loop calls; `draw` composes on whatever `screen` is."""
+        side = self.view_turn()
+        if side != self._turned:
+            self._turned = side
+            self._apply_appearance()
+        if self.ball is not None:
+            self.ball.turn = side
+        if not side:
+            self._canvas = None
+            self.draw()
+            return
+        screen = self.screen
+        size = screen.get_size()[::-1]
+        if self._canvas is None or self._canvas.get_size() != size:
+            self._canvas = pygame.Surface(size, 0, screen)
+        self.screen = self._canvas
+        try:
+            self.draw()
+        finally:
+            self.screen = screen
+        screen.blit(pygame.transform.rotate(self._canvas, ANGLES[side]), (0, 0))
 
     # --- notice line
     def toast(self, text: str) -> None:
@@ -143,6 +176,7 @@ class AppShell:
 
     def on_chord(self, chord: str) -> None:
         self.dirty = True
+        chord = turned_chord(chord, self.view_turn())
         if self.layers.wants_raw_keys():
             self.layers.raw_chord(chord)
             self._reap_layers()

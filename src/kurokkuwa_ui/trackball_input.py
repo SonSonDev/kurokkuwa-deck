@@ -9,6 +9,7 @@ from kurokkuwa_core.settings_store import SettingsStore
 from kurokkuwa_core.trackball import BallStep, TrackballConfig, TrackballEngine
 
 from .layers import CLOSE, ActionListLayer
+from .turn import turned_motion
 from .views import MenuRow
 
 _STATES = {"idle": N_("waiting"), "dead zone": N_("inside the dead zone"), "rolling": N_("rolling"),
@@ -17,6 +18,8 @@ _STATES = {"idle": N_("waiting"), "dead zone": N_("inside the dead zone"), "roll
 
 
 class TrackballInput:
+    turn = ""                    # the side of a turned view (set by the application's shell)
+
     def __init__(self, store: SettingsStore, reader=None, clock: Callable[[], float] = time.monotonic):
         self.store, self.reader, self.clock = store, reader, clock
         self.engine = TrackballEngine(TrackballConfig.from_store(store))
@@ -54,7 +57,7 @@ class TrackballInput:
         steps: list[BallStep] = []
         for t, dx, dy in self.reader.drain():
             if active:
-                steps += self.engine.feed(dx, dy, t, held)
+                steps += self.engine.feed(*turned_motion(dx, dy, self.turn), t, held)
         return steps
 
 
