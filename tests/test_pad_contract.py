@@ -19,13 +19,14 @@ from zettai_explorer import actions as explorer_actions
 from zettai_silentfill import actions as silentfill_actions
 
 HARDWARE = ("A", "B", "X", "Y", "L", "R", "SELECT", "START")            # what the uConsole has (measured, docs/ETAT-INTERFACES.md)
-LABWC_BUTTON = "X"                                                      # Ctrl+Alt+H is taken by the compositor: the launcher's home
+FREE = ("X", "Y")                                                       # left to the user
+COMPOSITOR = {"START"}                                                  # home, and close (long): taken by labwc
 APPS = {"explorer": (explorer_actions.ACTIONS, explorer_actions.CONTEXTS),
         "launcher": (launcher_actions.ACTIONS, launcher_actions.CONTEXTS),
         "silentfill": (silentfill_actions.ACTIONS, silentfill_actions.CONTEXTS)}
 SERVICE = Path(__file__).resolve().parents[2] / "pi-config" / "bin" / "gamepad-keys"       # the sibling repository
 
-NAMES = {"leftctrl": "ctrl", "leftalt": "alt", "leftshift": "shift", "esc": "escape"}
+NAMES = {"leftctrl": "ctrl", "leftalt": "alt", "leftshift": "shift", "esc": "escape", "comma": ","}
 
 
 def chord_of(binding: str) -> str:
@@ -35,10 +36,10 @@ def chord_of(binding: str) -> str:
 
 # What a button does where (app, context) -> {button: action}. Only the roles worth pinning; the rest is covered by the rules below.
 ROLES = {
-    ("explorer", "browser"): {"A": "browser.open", "Y": "app.menu", "SELECT": "app.help", "START": "pick.confirm"},
+    ("explorer", "browser"): {"A": "browser.open", "SELECT": "app.help"},
     ("explorer", "viewer"): {"A": "viewer.next", "B": "viewer.close"},
     ("explorer", "comic"): {"A": "viewer.next", "B": "viewer.close"},
-    ("explorer", "player"): {"A": "player.toggle", "START": "player.toggle", "B": "player.close"},
+    ("explorer", "player"): {"A": "player.toggle", "B": "player.close"},
     ("explorer", "gallery"): {"A": "gallery.open"},
     ("explorer", "folders"): {"A": "folders.toggle"},
     ("launcher", "home"): {"A": "home.launch", "SELECT": "app.help"},
@@ -46,24 +47,25 @@ ROLES = {
 }
 # (app, button) pairs that have no action anywhere in that app today. Strict both ways: adding an action for one of them, or
 # losing one of the others, fails the test, so the docs are updated on purpose.
-UNUSED = {("launcher", "START"), ("silentfill", "START")}
+UNUSED: set = set()
 
 
 class EveryLinkKnowsEveryButton(unittest.TestCase):
     def test_the_launcher_profiles_list_exactly_the_buttons_of_the_device(self):
         self.assertEqual(tuple(BUTTONS), HARDWARE)
 
-    def test_the_launcher_and_zettai_profiles_bind_every_button_with_a_valid_key(self):
-        for name in ("launcher", "zettai"):
-            self.assertEqual(set(DEFAULT_PAD[name]["base"]), set(HARDWARE), name)
+    def test_every_default_binding_is_a_valid_key_and_x_and_y_are_free(self):
         for name, prof in DEFAULT_PAD.items():
-            for button, binding in prof["base"].items():
+            for button, binding in [*prof["base"].items(), *prof["long"].items()]:
                 self.assertRegex(binding, BINDING_RE, (name, button))
+                self.assertNotIn(button, FREE, name)
+        for name in ("launcher", "zettai"):
+            self.assertEqual(set(DEFAULT_PAD[name]["base"]) | set(DEFAULT_PAD[name]["long"]), set(HARDWARE) - set(FREE), name)
 
     def test_other_programs_get_nothing_on_their_clicks(self):
         """A key on L or R acts on top of the click: only programs that ignore clicks may have one."""
         for name in ("terminal", "default"):
-            self.assertFalse({"L", "R"} & (set(DEFAULT_PAD[name]["base"]) | set(DEFAULT_PAD[name]["layer_map"])), name)
+            self.assertFalse({"L", "R"} & (set(DEFAULT_PAD[name]["base"]) | set(DEFAULT_PAD[name]["long"])), name)
 
     def test_the_service_in_the_repository_knows_the_same_buttons(self):
         if not SERVICE.exists():
@@ -139,21 +141,24 @@ class EveryKeyDoesSomething(unittest.TestCase):
                     continue
                 self.assertIsNotNone(keymap.resolve(context, back), f"{app}/{context}: B does nothing")
 
-    def test_every_button_is_used_somewhere_in_each_app_except_the_ones_listed(self):
+    def test_every_button_that_talks_to_the_app_is_used_somewhere(self):
         for app, (keymap, contexts) in self.keymaps().items():
-            for button in HARDWARE:
-                if button == LABWC_BUTTON:
+            for button, binding in DEFAULT_PAD["zettai"]["base"].items():
+                if button in COMPOSITOR:
                     continue
-                chord = chord_of(DEFAULT_PAD["zettai"]["base"][button])
-                used = any(keymap.resolve(c, chord) for c in contexts)
+                used = any(keymap.resolve(c, chord_of(binding)) for c in contexts)
                 self.assertEqual(used, (app, button) not in UNUSED,
                                  f"{app}: {button} is {'used' if used else 'unused'}; update UNUSED and the docs on purpose")
 
-    def test_no_button_sends_a_key_the_compositor_would_swallow_except_home(self):
-        for button, binding in DEFAULT_PAD["zettai"]["base"].items():
-            if button != LABWC_BUTTON:
-                self.assertNotIn(chord_of(binding), RESERVED_CHORDS, button)
-        self.assertIn(chord_of(DEFAULT_PAD["zettai"]["base"][LABWC_BUTTON]), RESERVED_CHORDS)
+    def test_a_long_select_opens_the_settings(self):
+        chord = chord_of(DEFAULT_PAD["zettai"]["long"]["SELECT"])
+        for app, (keymap, contexts) in self.keymaps().items():
+            self.assertEqual(keymap.resolve(next(iter(contexts)), chord), "app.settings", app)
+
+    def test_only_start_sends_keys_the_compositor_takes(self):
+        for name, prof in DEFAULT_PAD.items():
+            for button, binding in [*prof["base"].items(), *prof["long"].items()]:
+                self.assertEqual(chord_of(binding) in RESERVED_CHORDS, button in COMPOSITOR, (name, button))
 
 
 class TheDiagnosisToolFollows(unittest.TestCase):
@@ -175,18 +180,16 @@ class OldFilesStillWork(unittest.TestCase):
         path.write_text(json.dumps({"profiles": profiles, **extra}))
         return PadStore(path), path
 
-    def test_a_file_with_only_the_first_four_buttons_still_gives_every_button_a_key(self):
+    def test_a_file_with_only_the_first_four_buttons_still_gives_the_newer_ones_their_keys(self):
         four = {"A": "KEY_ENTER", "B": "KEY_ESC", "X": "KEY_LEFTCTRL+KEY_LEFTALT+KEY_H", "Y": "KEY_TAB"}
         for version in ({}, {"version": 1}):
             store, _ = self.load({"launcher": {"layer": None, "base": dict(four), "layer_map": {}},
-                                  "default": {"layer": "X", "base": dict(four), "layer_map": {}},
-                                  "app:Player": {"layer": None, "base": {"A": "KEY_SPACE"}, "layer_map": {}}}, **version)
+                                  "default": {"layer": "X", "base": dict(four), "layer_map": {}}}, **version)
             for name in ("launcher", "zettai"):
-                self.assertEqual(set(store.profiles[name]["base"]), set(HARDWARE), (name, version))
-            self.assertEqual(store.profiles["app:Player"]["base"], {"A": "KEY_SPACE"}, version)     # another app: nothing added
+                self.assertEqual(store.profiles[name], DEFAULT_PAD[name], (name, version))
 
     def test_a_current_file_is_never_rewritten_just_by_being_read(self):
-        store, path = self.load({"default": {"layer": None, "base": {"A": "KEY_ENTER"}, "layer_map": {}}}, version=PAD_VERSION)
+        store, path = self.load({"default": {"base": {"A": "KEY_ENTER"}, "long": {}}}, version=PAD_VERSION)
         before = path.read_text()
         PadStore(path)
         self.assertEqual(path.read_text(), before)

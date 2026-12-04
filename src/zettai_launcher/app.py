@@ -80,6 +80,7 @@ class LauncherApp(AppShell):
         self.ball = TrackballInput(self.settings_store)  # the device is opened by run(), never by tests
         self.windows = windows or Windows()
         self.running = Running(self.windows, self.paths.registry, APP_ID, popen=popen, vt=self.paths.vt)
+        self._buttons_screen = None
         self.pad = PadFollower(self.paths, {a.name: a for a in all_apps}, self.conf.raw, self.windows, self.running)
         self.layers = LayerStack()
         self.running_flag, self.dirty, self.focused = True, True, True
@@ -315,10 +316,12 @@ class LauncherApp(AppShell):
         self._save_state()
 
     def _pad_screen(self):
-        scopes = ["launcher", *FAMILIES]
-        if not self.home.current.special:
-            scopes.append("app:" + self.home.current.name)
-        return pad_layer(PadEditor(self.pad.store, scopes, "default"))
+        apps = sorted(self.pad.apps, key=lambda n: (self.pad.family_of_app(n) != "zettai", n.casefold()))
+        scopes = ["launcher", *FAMILIES, *("app:" + n for n in apps)]
+        here = None if self.home.current.special else "app:" + self.home.current.name
+        self._buttons_screen = pad_layer(PadEditor(self.pad.store, scopes, here))
+        self.pad.set_factory(True)
+        return self._buttons_screen
 
     # --- background work (every half second)
     def poll(self) -> None:
@@ -326,6 +329,7 @@ class LauncherApp(AppShell):
         while self.running.failed:
             name = self.running.failed.pop()
             self._set_toast(tr("“{name}” did not open     H  hides it", name=name), app=name)
+        self.pad.set_factory(any(layer is self._buttons_screen for layer in self.layers))
         self.pad.poll(self.focused)
 
     def go_home(self) -> None:

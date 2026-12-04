@@ -30,8 +30,8 @@ class LauncherAppTests(unittest.TestCase):
         for name, exe in (("Alpha", "sh"), ("Beta", "sh"), ("Gamma", "sh"), ("Delta", "sh"), ("Ghost", "no-such-binary-xyz"), ("Quiet", "sh")):
             (r / "apps" / f"{name}.desktop").write_text(f"[Desktop Entry]\nType=Application\nName={name}\nExec={exe}\n")
         (r / "launcher.conf").write_text("hide = Quiet\nraw = Delta\n")
-        self.paths = Paths(conf=r / "launcher.conf", state=r / "state.json", pad=r / "pad.json", pad_state=r / "zettai-pad", vt=1, legacy_pid=r / "legacy-pid", pad_map=r / "map.json",
-                           pad_mode=r / "mode", registry=r / "reg.json", mainpid=r / "pid", keymap=r / "keymap.json",
+        self.paths = Paths(conf=r / "launcher.conf", state=r / "state.json", pad=r / "pad.json", pad_state=r / "zettai-pad", vt=1,
+                           registry=r / "reg.json", mainpid=r / "pid", keymap=r / "keymap.json",
                            shared=r / "shared", app_dirs=(str(r / "apps"),))
         self.screen = pygame.display.set_mode((1280, 720))
         self.win = FakeWindows()
@@ -199,9 +199,17 @@ class LauncherAppTests(unittest.TestCase):
         self.assertEqual((self.app.skin.key, self.app.skin.variant), ("swiss", "dark"))
         self.press("down", "enter")   # still fully usable after the swap
 
-    def test_pad_screen_edits_the_profile_and_applies_it(self):
+    def open_the_other_apps_view(self):
         self.press("g")
         layer = self.app.layers[-1]
+        self.press("enter")                         # the list of views, on the selected app
+        layer.cursor = 1
+        self.press("enter")                         # "Other apps"
+        self.assertEqual(layer._rows()[0].hint, "Other apps")
+        return layer
+
+    def test_pad_screen_edits_the_profile_and_applies_it(self):
+        layer = self.open_the_other_apps_view()
         self.assertEqual(layer.context, "pad")
         self.press("down", "down", "enter")        # row "A" of the default profile: opens the preset list
         self.assertEqual(layer.cursor, 2)           # on the current binding (Enter)
@@ -217,8 +225,8 @@ class LauncherAppTests(unittest.TestCase):
         self.assertEqual(self.app.layers, [])
 
     def test_pad_capture_reads_keys_raw_and_a_lone_modifier_on_release(self):
-        self.press("g", "down", "down", "enter")
-        layer = self.app.layers[-1]
+        layer = self.open_the_other_apps_view()
+        self.press("down", "down", "enter")
         layer.cursor = 1
         self.press("enter")                         # "Capture a key…"
         self.assertTrue(layer.wants_raw_keys)
@@ -254,7 +262,7 @@ class LauncherAppTests(unittest.TestCase):
         self.app.focused, self.win.active = True, None     # back home: the compositor has no other window in front
         self.app.poll()
         self.assertEqual((self.state()["context"], self.state()["raw"]), ("launcher", False))
-        self.assertEqual(self.state()["profile"], self.app.pad.store.profiles["launcher"])
+        self.assertEqual(self.state()["profile"], self.app.pad.store.profile_for("launcher"))
         self.assertEqual((self.state()["vt"], self.state()["pid"]), (1, os.getpid()))
 
     def test_a_window_the_launcher_did_not_start_gets_the_profile_of_its_family(self):
@@ -263,7 +271,7 @@ class LauncherAppTests(unittest.TestCase):
             self.win.wins.append((app_id, app_id))
             self.win.active = app_id
             self.app.poll()
-            self.assertEqual((self.app.pad.context, self.state()["profile"]), (family, self.app.pad.store.profiles[family]), app_id)
+            self.assertEqual((self.app.pad.context, self.state()["profile"]), (family, self.app.pad.store.profile_for(family)), app_id)
 
     def test_a_window_in_front_counts_even_if_the_launcher_was_not_told_it_lost_the_focus(self):
         self.win.wins += [("lxterminal", "shell"), ("launcher-ui", "Launcher")]
@@ -285,14 +293,14 @@ class LauncherAppTests(unittest.TestCase):
         self.app.poll()
         self.assertEqual(self.app.pad.context, "launcher")
         self.app.handle_event(pygame.event.Event(pygame.WINDOWFOCUSLOST))
-        self.assertEqual(self.state()["profile"], self.app.pad.store.profiles["default"])      # no waiting for the next poll
+        self.assertEqual(self.state()["profile"], self.app.pad.store.profile_for("default"))      # no waiting for the next poll
         self.app.handle_event(pygame.event.Event(pygame.WINDOWFOCUSGAINED))
-        self.assertEqual(self.state()["profile"], self.app.pad.store.profiles["launcher"])
+        self.assertEqual(self.state()["profile"], self.app.pad.store.profile_for("launcher"))
 
     def test_a_profile_saved_by_another_home_is_applied_here_too(self):
         self.app.poll()
         other = PadStore(self.paths.pad)
-        other.set_binding("launcher", "Y", False, "KEY_F9")
+        other.set_binding("launcher", "Y", "base", "KEY_F9")
         self.app.poll()
         self.assertEqual(self.state()["profile"]["base"]["Y"], "KEY_F9")
 
@@ -306,6 +314,15 @@ class LauncherAppTests(unittest.TestCase):
         self.assertFalse((self.paths.pad_state / "vt1.json").exists())
         self.assertFalse(self.paths.mainpid.exists())
         self.assertTrue(other.exists())
+
+    def test_the_buttons_screen_works_with_the_factory_buttons(self):
+        self.app.pad.store.set_binding("launcher", "A", "base", "")             # the user unbound "confirm"
+        self.app.run_action("home.pad")
+        self.app.poll()
+        self.assertEqual(self.state()["profile"]["base"]["A"], "KEY_ENTER")
+        self.press("escape")
+        self.app.poll()
+        self.assertNotIn("A", self.state()["profile"]["base"])
 
     def test_go_home_closes_everything(self):
         self.press("tab", "m")

@@ -1,25 +1,28 @@
 """State machine of the gamepad configuration screen. Pure: the UI draws `rows()` and forwards chords and actions.
 
-Rows: the profile (scope), the layer button, then each button alone and (when a layer button is set) "layer + button".
-Enter on a button row opens the list of presets (or captures a key); Delete clears; the last row resets the profile.
-Modes: "browse", "pick" (preset list), "capture" (next key press, read raw; Esc cancels).
+Rows: the view (launcher, a family of windows, one app), the long press duration, then a short and a long press per button;
+the last row resets the view. Enter on a row opens a list: the views, or the keys a press can send (or captures a key);
+Delete clears. In an app's view a press follows its family until changed there.
+Modes: "browse", "pick" (a list), "capture" (next key press, read raw; Esc cancels).
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from zettai_core.i18n import tr
+from zettai_core.i18n import N_, tr, tr_var
 
-from .pad import BUTTONS, PRESETS, PadStore, binding_label, chord_to_binding
+from .pad import BUTTONS, LONG_STEP, PRESETS, PadStore, binding_label, chord_to_binding
+
+INHERIT = "@inherit"
 
 
 @dataclass(frozen=True)
 class PadRow:
-    kind: str            # "scope", "layer", "bind", "reset"
+    kind: str            # "scope", "duration", "bind", "reset"
     label: str
     value: str = ""
     button: str = ""
-    layer_col: bool = False
+    press: str = ""      # "base" (short) or "long"
 
 
 class PadEditor:
@@ -40,19 +43,37 @@ class PadEditor:
         if scope in names:
             return names[scope]
         family = names[self.store.family(scope[4:])]
-        return scope[4:] + " " + (tr("(own profile)") if scope in self.store.profiles else tr("(as {profile})", profile=family))
+        return scope[4:] + " " + (tr("(own buttons)") if self.store.has_own(scope) else tr("(as {profile})", profile=family))
+
+    def value_of(self, button: str, press: str) -> str:
+        label = binding_label(self.store.effective(self.scope)[press].get(button, ""))
+        if self.scope.startswith("app:") and self.store.changed(self.scope, button, press):
+            return label + "  •"
+        return label
 
     def rows(self) -> list[PadRow]:
-        prof, _ = self.store.view(self.scope)
-        layer = prof["layer"]
-        rows = [PadRow("scope", tr("Profile"), self.scope_label()), PadRow("layer", tr("Layer button"), layer or tr("None"))]
+        rows = [PadRow("scope", tr("Buttons of"), self.scope_label()),
+                PadRow("duration", tr("Long press"), tr("{ms} ms", ms=self.store.long_ms))]
         for b in BUTTONS:
             note = "  " + tr("(in addition to the click)") if b in ("L", "R") else ""
-            rows.append(PadRow("bind", b + note, binding_label(prof["base"].get(b, "")), b, False))
-            if layer:
-                rows.append(PadRow("bind", f"{layer} + {b}", binding_label(prof["layer_map"].get(b, "")), b, True))
-        rows.append(PadRow("reset", tr("Delete this app's profile") if self.scope.startswith("app:") else tr("Restore the defaults")))
+            rows.append(PadRow("bind", b + note, self.value_of(b, "base"), b, "base"))
+            rows.append(PadRow("bind", tr("{button}, long press", button=b), self.value_of(b, "long"), b, "long"))
+        rows.append(PadRow("reset", tr("Forget this app's changes") if self.scope.startswith("app:") else tr("Restore the defaults")))
         return rows
+
+    def choices(self) -> list[tuple[str, str, bool]]:
+        """(text, value, current) of the list being picked from."""
+        row = self.current
+        if row.kind == "scope":
+            return [(self.scope_label(s), s, s == self.scope) for s in self.scopes]
+        presets = [(tr_var(name), value) for name, value in PRESETS]
+        if self.scope.startswith("app:"):
+            presets.insert(0, (tr_var(N_("As its family")), INHERIT))
+        if self.scope.startswith("app:") and not self.store.changed(self.scope, row.button, row.press):
+            current = INHERIT
+        else:
+            current = self.store.effective(self.scope)[row.press].get(row.button, "")
+        return [(text, value, value == current) for text, value in presets]
 
     @property
     def wants_raw_keys(self) -> bool:
@@ -65,44 +86,38 @@ class PadEditor:
     # --- moving
     def move(self, delta: int) -> None:
         if self.mode == "pick":
-            self.pick = min(max(self.pick + delta, 0), len(PRESETS) - 1)
+            self.pick = min(max(self.pick + delta, 0), len(self.choices()) - 1)
         elif self.mode == "browse":
             self.cursor = min(max(self.cursor + delta, 0), len(self.rows()) - 1)
             self.message = ""
 
     def change(self, delta: int) -> None:
-        """Left/right on the profile and layer rows."""
-        row = self.current
+        """Left/right on the view and duration rows."""
         if self.mode != "browse":
             return
-        if row.kind == "scope":
-            i = self.scopes.index(self.scope)
-            self.scope = self.scopes[(i + delta) % len(self.scopes)]
-            self.cursor = min(self.cursor, len(self.rows()) - 1)
-        elif row.kind == "layer":
-            opts = [None, *BUTTONS]
-            prof, _ = self.store.view(self.scope)
-            self.store.set_layer(self.scope, opts[(opts.index(prof["layer"]) + delta) % len(opts)])
-            self.cursor = min(self.cursor, len(self.rows()) - 1)
+        if self.current.kind == "scope":
+            self.scope = self.scopes[(self.scopes.index(self.scope) + delta) % len(self.scopes)]
+        elif self.current.kind == "duration":
+            self.store.set_long_ms(self.store.long_ms + delta * LONG_STEP)
 
     # --- editing
     def activate(self) -> None:
         """Enter."""
         row = self.current
         if self.mode == "pick":
-            binding = PRESETS[self.pick][1]
-            if binding == "@capture":
+            value = self.choices()[self.pick][1]
+            if row.kind == "scope":
+                self.scope, self.mode = value, "browse"
+            elif value == "@capture":
                 self.mode = "capture"
             else:
-                self.store.set_binding(self.scope, row.button, row.layer_col, binding)
+                self.store.set_binding(self.scope, row.button, row.press, None if value == INHERIT else value)
                 self.mode = "browse"
-        elif row.kind in ("scope", "layer"):
-            self.change(1)
-        elif row.kind == "bind":
-            prof, _ = self.store.view(self.scope)
-            cur = (prof["layer_map"] if row.layer_col else prof["base"]).get(row.button, "")
-            self.pick = next((i for i, p in enumerate(PRESETS) if p[1] == cur), 0)
+        elif row.kind in ("scope", "bind"):
+            self.pick = next((i for i, c in enumerate(self.choices()) if c[2]), 0)
             self.mode = "pick"
+        elif row.kind == "duration":
+            self.change(1)
         elif row.kind == "reset":
             self.store.reset(self.scope)
             self.cursor = 0
@@ -110,7 +125,7 @@ class PadEditor:
     def clear(self) -> None:
         row = self.current
         if self.mode == "browse" and row.kind == "bind":
-            self.store.set_binding(self.scope, row.button, row.layer_col, "")
+            self.store.set_binding(self.scope, row.button, row.press, "")
 
     def cancel(self) -> bool:
         """Esc: leaves capture/pick, else asks the screen to close. Returns True when the screen should close."""
@@ -129,5 +144,5 @@ class PadEditor:
             self.message = tr("That key cannot be used for a button")
             return
         row = self.current
-        self.store.set_binding(self.scope, row.button, row.layer_col, binding)
+        self.store.set_binding(self.scope, row.button, row.press, binding)
         self.mode, self.message = "browse", ""

@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Collection, Mapping
 
 from .desktop import AppEntry
-from .pad import PadPublisher, PadStore, family_of, write_map, write_map_mode
+from .pad import DEFAULT_PAD, PadPublisher, PadStore, family_of
 from .paths import Paths
 from .running import Running
 from .windows import Windows
@@ -23,6 +23,7 @@ class PadFollower:
         self.windows, self.running = windows, running
         self.context: str | None = None
         self.family, self.raw = "default", False
+        self.factory = False                       # the buttons screen is open: it works with the factory buttons
         self.store = PadStore(paths.pad, on_change=self.apply, family=self.family_of_app)
         self.publisher = PadPublisher(paths.pad_state, paths.vt)
 
@@ -35,9 +36,14 @@ class PadFollower:
         if not self.context:
             return
         profile = self.store.profile_for(self.context, self.family)
+        if self.factory and self.context == "launcher":
+            profile = DEFAULT_PAD["launcher"]      # whatever was just bound, the screen stays usable
         self.publisher.publish(self.context, profile, self.raw)
-        write_map(self.paths.pad_map, profile)                              # previous service
-        write_map_mode(self.paths.pad_mode, self.raw)
+
+    def set_factory(self, on: bool) -> None:
+        if on != self.factory:
+            self.factory = on
+            self.apply()
 
     def follow(self, context: str, family: str, raw: bool = False) -> None:
         if (context, family, raw) != (self.context, self.family, self.raw):

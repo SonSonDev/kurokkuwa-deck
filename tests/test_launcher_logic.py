@@ -7,8 +7,7 @@ import unittest.mock
 from pathlib import Path
 
 from zettai_launcher.desktop import AppEntry, command_missing, load_apps, load_conf, read_desktop
-from zettai_launcher.pad import (DEFAULT_PAD, PadPublisher, PadStore, binding_label, chord_to_binding, current_vt, family_of,
-                                 write_map)
+from zettai_launcher.pad import (DEFAULT_PAD, PAD_VERSION, PadPublisher, PadStore, binding_label, chord_to_binding, current_vt, family_of)
 from zettai_launcher.pad_editor import PadEditor
 from zettai_launcher.running import Running
 from zettai_launcher.state import LauncherState, load_state
@@ -144,64 +143,60 @@ class PadTests(TmpCase):
         self.assertIn("Home", binding_label("KEY_LEFTCTRL+KEY_LEFTALT+KEY_H"))
         self.assertEqual(binding_label(""), "—")
 
-    def test_every_default_profile_binds_the_face_buttons_and_only_our_own_screens_get_l_and_r(self):
+    def test_every_default_profile_confirms_and_cancels_and_leaves_x_and_y_free(self):
         from zettai_launcher.pad import BINDING_RE
         for name, prof in DEFAULT_PAD.items():
-            for button, binding in {**prof["base"], **prof["layer_map"]}.items():
+            for button, binding in [*prof["base"].items(), *prof["long"].items()]:
                 self.assertRegex(binding, BINDING_RE, (name, button))
-            self.assertTrue({"A", "B", "X", "Y"} <= set(prof["base"]), name)
-            self.assertEqual({"L", "R", "SELECT", "START"} & set(prof["base"]),
-                             {"L", "R", "SELECT", "START"} if name in ("launcher", "zettai") else set(), name)
+            self.assertEqual((prof["base"]["A"], prof["base"]["B"]), ("KEY_ENTER", "KEY_ESC"), name)
+            self.assertFalse({"X", "Y"} & (set(prof["base"]) | set(prof["long"])), name)
+            self.assertEqual({"L", "R", "SELECT"} <= set(prof["base"]), name in ("launcher", "zettai"), name)
+            self.assertEqual(prof["long"]["START"], "KEY_LEFTALT+KEY_F4", name)
 
-    def test_a_file_saved_before_select_start_l_r_existed_gets_them_once_and_keeps_the_user_s_choices(self):
-        from zettai_launcher.pad import PAD_VERSION
-        old = {"profiles": {"launcher": {"layer": None, "base": {"A": "KEY_ENTER", "B": "KEY_ESC", "Y": "KEY_F9", "L": "KEY_PAGEUP"},
-                                         "layer_map": {}},
-                            "default": {"layer": "X", "base": {"A": "KEY_ENTER", "B": "KEY_ESC", "X": "KEY_LEFTCTRL+KEY_LEFTALT+KEY_H",
-                                                               "Y": "KEY_TAB"}, "layer_map": {"A": "KEY_LEFTCTRL+KEY_C"}},
-                            "app:Player": {"layer": None, "base": {"A": "KEY_SPACE"}, "layer_map": {}}}}
+    def write(self, data):
         path = self.root / "pad.json"
-        path.write_text(json.dumps(old))                                         # no "version": the old format
+        path.write_text(json.dumps(data))
+        return path
+
+    def test_a_file_saved_before_select_start_l_r_existed_is_upgraded_and_keeps_the_user_s_choices(self):
+        path = self.write({"profiles": {
+            "launcher": {"layer": None, "base": {"A": "KEY_ENTER", "B": "KEY_ESC", "Y": "KEY_F9", "L": "KEY_PAGEUP"}, "layer_map": {}},
+            "app:Player": {"layer": None, "base": {"A": "KEY_SPACE"}, "layer_map": {}}}})          # no "version": the old format
         store = PadStore(path)
-        launcher, zettai, default, player = (store.profiles[k]["base"] for k in ("launcher", "zettai", "default", "app:Player"))
-        self.assertEqual((launcher["START"], launcher["SELECT"]), ("KEY_PAUSE", "KEY_F1"))
-        self.assertEqual(launcher["L"], "KEY_PAGEUP")                           # the user's own choice stays
-        self.assertEqual(launcher["Y"], "KEY_F9")
-        self.assertEqual((launcher["R"], zettai["L"], zettai["R"], zettai["START"]),
-                         ("KEY_ESC", "KEY_ENTER", "KEY_ESC", "KEY_PAUSE"))               # one-hand use: L is A, R is B
-        self.assertFalse({"L", "R", "SELECT", "START"} & set(default))                   # other apps keep plain clicks
-        self.assertEqual(player["A"], "KEY_SPACE")                              # an app profile keeps what it had...
-        self.assertNotIn("START", player)                                       # not a zettai app: nothing added on top
+        launcher = store.profiles["launcher"]["base"]
+        self.assertEqual((launcher["L"], launcher["Y"], launcher["R"]), ("KEY_PAGEUP", "KEY_F9", "KEY_ESC"))
+        self.assertNotIn("X", launcher)                                         # an old default: gone with it
+        player = store.effective("app:Player")["base"]
+        self.assertEqual((player["A"], player.get("B")), ("KEY_SPACE", None))           # what it left empty stays empty
         self.assertEqual(json.loads(path.read_text())["version"], PAD_VERSION)  # saved: it is done once
 
     def test_a_version_2_file_is_split_into_families_and_keeps_the_user_s_choices(self):
-        from zettai_launcher.pad import OLD_L, OLD_R, PAD_VERSION
-        path = self.root / "pad.json"
-        path.write_text(json.dumps({"version": 2, "profiles": {
+        from zettai_launcher.pad_migrate import OLD_L, OLD_R
+        path = self.write({"version": 2, "profiles": {
             "launcher": {"layer": None, "base": {"A": "KEY_ENTER", "B": "KEY_ESC", "L": OLD_L, "R": OLD_R}, "layer_map": {}},
             "default": {"layer": "X", "base": {"A": "KEY_ENTER", "L": "KEY_PAGEUP", "R": OLD_R, "START": "KEY_F9"}, "layer_map": {}},
-            "app:Reader": {"layer": None, "base": {"L": OLD_L, "R": "KEY_SPACE"}, "layer_map": {}},
-            "app:Comics": {"layer": None, "base": {"L": OLD_L}, "layer_map": {}}}}))
+            "app:Reader": {"layer": None, "base": {"L": OLD_L, "R": "KEY_SPACE"}, "layer_map": {}}}})
         before = path.read_text()
-        store = PadStore(path, family=lambda name: "zettai" if name == "Comics" else "default")
+        family = lambda name: "default"
+        store = PadStore(path, family=family)
         base = lambda n: store.profiles[n]["base"]
         self.assertEqual((base("launcher")["L"], base("launcher")["R"]), ("KEY_ENTER", "KEY_ESC"))          # the old defaults move
         self.assertEqual((base("zettai")["L"], base("zettai")["R"]), ("KEY_PAGEUP", "KEY_ESC"))             # zettai apps take over
-        self.assertEqual(base("default"), {"A": "KEY_ENTER", "L": "KEY_PAGEUP", "START": "KEY_F9"})         # only the user's own stay
-        self.assertEqual(base("app:Reader"), {"R": "KEY_SPACE"})
-        self.assertEqual(base("app:Comics"), {"L": "KEY_ENTER"})                                            # a zettai app keeps L
-        self.assertEqual(json.loads(path.read_text())["version"], PAD_VERSION)
+        self.assertEqual((base("default")["L"], base("default")["START"]), ("KEY_PAGEUP", "KEY_F9"))
+        self.assertNotIn("START", store.profiles["default"]["long"])         # the user's Start stays immediate
+        self.assertEqual(store.effective("app:Reader")["base"]["R"], "KEY_SPACE")
         self.assertEqual((self.root / "pad.json.v2.bak").read_text(), before)
-        self.assertEqual(PadStore(path).profiles, store.profiles)                                           # done once
+        self.assertEqual(PadStore(path, family=family).profiles, store.profiles)                           # done once
 
-    def test_a_button_the_user_cleared_after_the_migration_stays_cleared(self):
-        path = self.root / "pad.json"
-        path.write_text(json.dumps({"profiles": {"default": {"layer": None, "base": {"A": "KEY_ENTER"}, "layer_map": {}}}}))
-        store = PadStore(path)
-        self.assertEqual(store.profiles["zettai"]["base"]["START"], "KEY_PAUSE")
-        store.set_binding("zettai", "START", False, "")                        # the user unbinds Start on purpose
-        again = PadStore(path)
-        self.assertNotIn("START", again.profiles["zettai"]["base"])             # not put back: the file is up to date now
+    def test_a_version_4_file_with_only_the_old_defaults_becomes_the_new_defaults(self):
+        from zettai_launcher.pad_migrate import V4
+        old = {name: {"layer": None if name == "launcher" else "X", "base": dict(base),
+                      "layer_map": {} if name == "launcher" else {"A": "KEY_LEFTCTRL+KEY_C"}} for name, base in V4.items()}
+        old["app:Foo"] = {"layer": "X", "base": {**V4["default"], "Y": "KEY_F9"}, "layer_map": {}}
+        store = PadStore(self.write({"version": 4, "profiles": old}))
+        for name in DEFAULT_PAD:
+            self.assertEqual(store.profiles[name], DEFAULT_PAD[name], name)
+        self.assertEqual(store.profiles["app:Foo"], {"base": {"Y": "KEY_F9"}, "long": {}})       # only the change is kept
 
     def test_a_fresh_install_and_a_current_file_are_not_touched(self):
         path = self.root / "pad.json"
@@ -210,43 +205,44 @@ class PadTests(TmpCase):
         self.assertFalse(path.exists())                                          # nothing written until something is edited
 
     def test_defaults_and_files(self):
-        store = PadStore(self.root / "pad.json")
-        self.assertEqual(store.profiles, DEFAULT_PAD)
-        self.assertFalse(store.problems)
-        (self.root / "pad.json").write_text(json.dumps({"profiles": {"app:X": {"layer": "Z", "base": {"A": "KEY_A", "B": "bad", "Q": "KEY_Q"}}}}))
-        store = PadStore(self.root / "pad.json")
-        self.assertEqual(store.profiles["app:X"], {"layer": None, "base": {"A": "KEY_A"}, "layer_map": {}})
+        store = PadStore(self.write({"version": PAD_VERSION, "long_ms": 9, "profiles": {
+            "app:X": {"base": {"A": "KEY_A", "B": "bad", "Q": "KEY_Q", "START": ""}}, "default": {"base": {"A": ""}}}}))
+        self.assertEqual(store.profiles["app:X"], {"base": {"A": "KEY_A", "START": ""}, "long": {}})
+        self.assertEqual((store.profiles["default"]["base"], store.long_ms), ({}, 200))
         (self.root / "pad.json").write_text("{")
         self.assertEqual(len(PadStore(self.root / "pad.json").problems), 1)
 
-    def test_app_profile_is_created_on_first_edit_and_deleted_by_reset(self):
+    def test_an_app_keeps_only_its_changes_and_follows_its_family_for_the_rest(self):
         changes = []
         store = PadStore(self.root / "pad.json", lambda: changes.append(1))
-        self.assertEqual(store.view("app:Foo"), (store.profiles["default"], True))
-        self.assertEqual(store.profile_for("app:Foo"), store.profiles["default"])
-        store.set_binding("app:Foo", "A", False, "KEY_SPACE")
-        self.assertEqual(store.profile_for("app:Foo")["base"]["A"], "KEY_SPACE")
-        self.assertEqual(store.profiles["default"]["base"]["A"], "KEY_ENTER")  # the default is untouched
-        self.assertEqual(json.loads((self.root / "pad.json").read_text())["profiles"]["app:Foo"]["base"]["A"], "KEY_SPACE")
-        store.reset("app:Foo")
+        self.assertEqual(store.effective("app:Foo"), store.profiles["default"])
+        store.set_binding("app:Foo", "A", "base", "KEY_SPACE")
+        store.set_binding("default", "Y", "base", "KEY_F9")                      # a later change of the family
+        got = store.profile_for("app:Foo")
+        self.assertEqual((got["base"]["A"], got["base"]["Y"], got["long_ms"]), ("KEY_SPACE", "KEY_F9", 500))
+        self.assertEqual(store.profiles["app:Foo"], {"base": {"A": "KEY_SPACE"}, "long": {}})
+        store.set_binding("app:Foo", "START", "base", "")                        # nothing, although the family has Home
+        self.assertNotIn("START", store.effective("app:Foo")["base"])
+        self.assertNotIn("START", store.effective("app:Foo")["long"])
+        store.set_binding("app:Foo", "START", "base", None)                      # as the family again
+        store.set_binding("app:Foo", "A", "base", None)
         self.assertNotIn("app:Foo", store.profiles)
-        store.set_binding("launcher", "A", False, "KEY_SPACE")
+        self.assertEqual(len(changes), 5)
+
+    def test_a_long_press_set_on_an_app_keeps_the_short_one(self):
+        store = PadStore(self.root / "pad.json")
+        store.set_binding("app:Foo", "A", "long", "KEY_F5")
+        got = store.effective("app:Foo")
+        self.assertEqual((got["base"]["A"], got["long"]["A"]), ("KEY_ENTER", "KEY_F5"))
+
+    def test_clearing_resetting_and_the_long_press_duration(self):
+        store = PadStore(self.root / "pad.json")
+        store.set_binding("launcher", "A", "base", "")
+        self.assertNotIn("A", store.profiles["launcher"]["base"])
         store.reset("launcher")
         self.assertEqual(store.profiles["launcher"], DEFAULT_PAD["launcher"])
-        self.assertEqual(len(changes), 4)
-
-    def test_clearing_a_binding(self):
-        store = PadStore(self.root / "pad.json")
-        store.set_binding("launcher", "A", False, "")
-        self.assertNotIn("A", store.profiles["launcher"]["base"])
-
-    def test_write_map(self):
-        (self.root / "map.json").write_text("{}")            # the previous service had created it
-        write_map(self.root / "map.json", {"layer": "Y"})
-        self.assertEqual(json.loads((self.root / "map.json").read_text()), {"layer": "Y"})
-        write_map(self.root / "map.json", None)
-        self.assertEqual(json.loads((self.root / "map.json").read_text()), {})
-        write_map("/proc/definitely/not/writable", {"a": 1})  # never raises
+        store.set_long_ms(5000)
+        self.assertEqual(PadStore(self.root / "pad.json").long_ms, 2000)
 
 
 class PadEditorTests(TmpCase):
@@ -258,73 +254,69 @@ class PadEditorTests(TmpCase):
     def goto(self, label):
         self.ed.cursor = [r.label for r in self.ed.rows()].index(label)
 
-    def test_rows_follow_the_layer(self):
+    def choose(self, value):
+        self.ed.activate()
+        self.ed.pick = [c[1] for c in self.ed.choices()].index(value)
+        self.ed.activate()
+
+    def test_a_short_and_a_long_row_per_button(self):
         labels = [r.label for r in self.ed.rows()]
-        self.assertEqual(labels[:3], ["Profile", "Layer button", "A"])
-        self.assertIn("X + A", labels)
-        self.ed.scope = "launcher"
-        self.assertNotIn("X + A", [r.label for r in self.ed.rows()])  # the launcher profile has no layer
+        self.assertEqual(labels[:4], ["Buttons of", "Long press", "A", "A, long press"])
         self.assertEqual(self.ed.rows()[-1].label, "Restore the defaults")
         self.ed.scope = "app:Foo"
-        self.assertEqual(self.ed.rows()[-1].label, "Delete this app's profile")
+        self.assertEqual(self.ed.rows()[-1].label, "Forget this app's changes")
 
-    def test_change_scope_and_layer(self):
+    def test_the_view_is_picked_in_a_list_or_with_left_and_right(self):
         self.ed.cursor = 0
         self.ed.change(1)
         self.assertEqual(self.ed.scope, "app:Foo")
-        self.ed.change(1)
-        self.assertEqual(self.ed.scope, "launcher")
+        self.choose("launcher")
+        self.assertEqual((self.ed.scope, self.ed.mode), ("launcher", "browse"))
         self.ed.cursor = 1
-        self.ed.change(1)  # launcher: None -> A
-        self.assertEqual(self.store.profiles["launcher"]["layer"], "A")
-        self.assertIn("A + B", [r.label for r in self.ed.rows()])
+        self.ed.change(-1)
+        self.assertEqual(self.store.long_ms, 400)
 
-    def test_pick_a_preset(self):
+    def test_pick_a_key_for_a_short_and_a_long_press(self):
         self.goto("B")
         self.ed.activate()
-        self.assertEqual((self.ed.mode, self.ed.pick), ("pick", 3))  # starts on the current binding (Esc)
-        self.ed.move(-1)
-        self.assertEqual(self.ed.pick, 2)                             # Enter
-        self.ed.activate()
-        self.assertEqual((self.ed.mode, self.store.profiles["default"]["base"]["B"]), ("browse", "KEY_ENTER"))
+        self.assertEqual(self.ed.choices()[self.ed.pick][1], "KEY_ESC")       # starts on the current binding
+        self.ed.cancel()
+        self.choose("KEY_ENTER")
+        self.goto("B, long press")
+        self.choose("KEY_LEFTCTRL+KEY_C")
+        prof = self.store.profiles["default"]
+        self.assertEqual((prof["base"]["B"], prof["long"]["B"]), ("KEY_ENTER", "KEY_LEFTCTRL+KEY_C"))
+
+    def test_an_app_can_go_back_to_its_family(self):
+        self.ed.scope = "app:Foo"
+        self.goto("A")
+        self.choose("KEY_SPACE")
+        self.assertTrue(self.ed.rows()[2].value.endswith("•"))
+        self.choose("@inherit")
+        self.assertNotIn("app:Foo", self.store.profiles)
 
     def test_capture_a_key_and_cancel(self):
         self.goto("X")
-        self.ed.activate()
-        self.ed.pick = 1   # "Capture a key…"
-        self.ed.activate()
+        self.choose("@capture")
         self.assertTrue(self.ed.wants_raw_keys)
         self.ed.raw_chord("ctrl+f")
         self.assertEqual(self.store.profiles["default"]["base"]["X"], "KEY_LEFTCTRL+KEY_F")
-        self.ed.activate()
-        self.ed.pick = 1
-        self.ed.activate()
+        self.choose("@capture")
         self.ed.raw_chord("escape")
         self.assertEqual(self.ed.mode, "browse")
-        self.ed.activate()
-        self.ed.pick = 1
-        self.ed.activate()
+        self.choose("@capture")
         self.ed.raw_chord("ctrl+,")
         self.assertIn("cannot", self.ed.message)
-        self.assertTrue(self.ed.wants_raw_keys)
-
-    def test_lone_modifier_is_accepted(self):
-        self.goto("X + A")
-        self.ed.activate()
-        self.ed.pick = 1
-        self.ed.activate()
         self.ed.raw_chord("shift")
-        self.assertEqual(self.store.profiles["default"]["layer_map"]["A"], "KEY_LEFTSHIFT")
+        self.assertEqual(self.store.profiles["default"]["base"]["X"], "KEY_LEFTSHIFT")
 
-    def test_clear_and_reset_rows(self):
+    def test_clear_reset_and_cancel(self):
         self.goto("A")
         self.ed.clear()
         self.assertNotIn("A", self.store.profiles["default"]["base"])
         self.ed.cursor = len(self.ed.rows()) - 1
         self.ed.activate()
         self.assertEqual(self.store.profiles["default"], DEFAULT_PAD["default"])
-
-    def test_cancel(self):
         self.goto("A")
         self.ed.activate()
         self.assertFalse(self.ed.cancel())
@@ -381,14 +373,6 @@ class PadPublisherTests(TmpCase):
         self.assertEqual(current_vt({"XDG_VTNR": "2"}, str(active)), 2)
         self.assertEqual(current_vt({}, str(active)), 4)
         self.assertEqual(current_vt({}, "/nonexistent"), 0)
-
-    def test_the_previous_service_s_file_is_only_written_when_it_exists(self):
-        target = self.root / "map.json"
-        write_map(target, DEFAULT_PAD["launcher"])
-        self.assertFalse(target.exists())
-        target.write_text("{}")
-        write_map(target, DEFAULT_PAD["launcher"])
-        self.assertEqual(json.loads(target.read_text()), DEFAULT_PAD["launcher"])
 
 
 class FamilyTests(TmpCase):

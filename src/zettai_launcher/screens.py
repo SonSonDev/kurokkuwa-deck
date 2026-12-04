@@ -3,13 +3,12 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from zettai_core.i18n import tr, tr_var
+from zettai_core.i18n import tr
 from zettai_ui.layers import CLOSE, ActionListLayer
 from zettai_ui.views import MenuRow
 
 from .desktop import AppEntry
 from .home import HomeState
-from .pad import PRESETS
 from .pad_editor import PadEditor
 from .running import Running
 
@@ -71,7 +70,7 @@ def pad_layer(editor: PadEditor) -> ActionListLayer:
     def rows() -> list[MenuRow]:
         layer = box["layer"]
         if editor.mode == "pick":
-            return [MenuRow(tr_var(name), checked=i == editor.pick) for i, (name, _) in enumerate(PRESETS)]
+            return [MenuRow(text, checked=current) for text, _, current in editor.choices()]
         if editor.mode == "browse":  # while capturing, the editor keeps the row being edited
             editor.cursor = min(layer.cursor, len(editor.rows()) - 1)
         return [MenuRow(r.label, r.value) for r in editor.rows()]

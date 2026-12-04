@@ -1,5 +1,14 @@
 # Decisions (newest first)
 
+## 2026-12-04 — Gamepad mapping, first step: short and long presses, new defaults, a view per app
+- Owner: the answers recorded in `GAMEPAD-MAPPING.md` (sections 0 and 8 to 12), then « vasy ».
+- Profiles are `{base, long}`; the layer button is gone from the launcher. Defaults: `x`/`y` free, `start` home / close (Alt+F4, taken by the compositor), `select` help / settings, long `b` = Ctrl+C in terminals.
+- An app's view keeps only its changes (`""` = nothing); file version 5, converted once, the old file kept beside it.
+- The home still resolves and publishes the profile (instead of the service reading the user's file, as the proposal said): a root service keeps reading only the small state files it already checks.
+- The buttons screen works with the factory buttons. The transition code for the previous service is removed.
+- Not done: views per program, typed commands and key sequences, the console agent, a « what do my buttons do » help outside the home, the screen-off setting, the explorer's viewers taking the other apps' buttons.
+- Back out: `git revert`; copy `~/.config/launcher-pad.json.v4.bak` back.
+
 ## 2026-12-01 — Comics: the menu on the left holds the focus, « Continue reading » is a view
 - Owner: the rail on the right was uncomfortable and reached by accident (left from the first column fell into it); « on le place à gauche et on s'en sert comme menu, on choisit avant d'accéder à la grille » ; entered with A or right, left **only by B or Escape**; « Continue reading » as a choice of that menu, removed from the library grid; « oublie le toujours »: keep the existing display logic (the menu is shown from 640 units wide only).
 - Choice: two zones, `rail` (the menu) and `grid`. Up/down in the menu change the view live, so the grid beside it is the preview. A or right enters; B/Escape (`ShelfState.leave_grid`) is the only way out; left stops at the first cover and does nothing in the Tags and Collections lists (it no longer goes up a level: Escape does). The app starts on the menu (`App.focus_menu`, called by `run()`), on « Continue reading » when something is in progress. The row above the library, its zone and its bands are gone; « Continue reading » (`Catalogue.continuing`, no filter applies) resumes at once, the sheet is skipped there. The menu is as wide as its longest label in the interface language (at most a third of the window) and drawn in the smaller « cell » type; the chosen view keeps an accent bar when the grid has the focus. An empty view still shows the menu and says what to do.
