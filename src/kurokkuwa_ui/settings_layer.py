@@ -16,7 +16,7 @@ from kurokkuwa_core.i18n import tr, tr_var
 from kurokkuwa_core.settings_schema import REGISTRY, Registry, Setting
 from kurokkuwa_core.settings_store import SettingsStore
 
-from .layers import CLOSE, _layer_frame, _STEPS
+from .layers import CLOSE, _page_frame, _STEPS
 from .painter import Painter
 from .views import HelpRow
 
@@ -155,7 +155,7 @@ class SettingsLayer:
 
     def draw(self, p: Painter) -> None:
         title = tr("Settings") + (" · " + self.registry.groups[self.group].title if self.group else "")
-        content, row_h, _ = _layer_frame(p, title)
+        content, row_h, _ = _page_frame(p, title)
         first, second = self._notes()
         notes = pygame.Rect(content.x, content.bottom - 2 * row_h, content.w, 2 * row_h)
         p.skin.paint_banner(p, pygame.Rect(notes.x, notes.y, notes.w, row_h), first, True)

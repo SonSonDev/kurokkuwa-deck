@@ -23,11 +23,32 @@ from .views import HelpRow, MenuRow
 _STEPS = {"nav.up": -1, "nav.down": 1, "nav.scroll_up": -1, "nav.scroll_down": 1, "nav.first": -10 ** 9, "nav.last": 10 ** 9}
 
 
+DRAWER_VEIL = 90              # out of 255: enough to set the drawer apart
+
+
 def _layer_frame(p: Painter, title: str) -> tuple[pygame.Rect, int, int]:
     """Veil, panel and content area: (content rect, row height, rows that fit)."""
     skin = p.skin
     p.veil(skin.palette.bg)
     content = skin.paint_panel(p, skin.panel_rect(p.m), title)
+    row_h = p.m.px(skin.layer_row_u)
+    return content, row_h, max(1, content.h // row_h)
+
+
+def _drawer_frame(p: Painter, title: str) -> tuple[pygame.Rect, int, int]:
+    """A drawer at one side, the screen barely veiled beside it: menus act on what stays visible. (content, row height, rows)"""
+    skin = p.skin
+    p.veil(skin.palette.bg, DRAWER_VEIL)
+    content = skin.paint_panel(p, skin.drawer_rect(p.m), title)
+    row_h = p.m.px(skin.layer_row_u)
+    return content, row_h, max(1, content.h // row_h)
+
+
+def _page_frame(p: Painter, title: str) -> tuple[pygame.Rect, int, int]:
+    """The whole window, nothing of the screen below: where one goes to configure. (content, row height, rows)"""
+    skin = p.skin
+    skin.paint_background(p)
+    content = skin.paint_panel(p, p.rect.copy(), title)
     row_h = p.m.px(skin.layer_row_u)
     return content, row_h, max(1, content.h // row_h)
 
@@ -90,7 +111,7 @@ class MenuLayer(_Scroller):
         return None
 
     def draw(self, p: Painter) -> None:
-        content, row_h, self.visible = _layer_frame(p, self.title)
+        content, row_h, self.visible = _drawer_frame(p, self.title)
         self.top = scroll_to(self.top, self.cursor, self.visible, self.total)
         for i in range(self.visible):
             idx = self.top + i

@@ -18,6 +18,11 @@ REGISTRY.add(S("general.turn_side", "choice", N_("Top of a turned view"),
                    C("left", N_("On the left"), N_("The left edge of the device is held upward.")),
                    C("right", N_("On the right"), N_("The right edge of the device is held upward.")))))
 
+REGISTRY.add(S("general.menu_side", "choice", N_("Side of the menus"),
+               N_("Where the Actions menu and its lists slide in; the rest of the screen stays visible."), "right", (
+                   C("right", N_("Right"), N_("The menus are on the right.")),
+                   C("left", N_("Left"), N_("The menus are on the left.")))))
+
 REGISTRY.group(Group("trackball", N_("Trackball"),
                      N_("The ball can move the focus, scroll or turn pages in lists and grids of the Kurokkuwa apps."), order=10, category="controls"))
 

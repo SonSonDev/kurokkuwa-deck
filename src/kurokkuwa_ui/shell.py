@@ -99,6 +99,8 @@ class AppShell:
 
     def render(self) -> None:
         """Draw a frame, turned if a layer asks for it. What the loop calls; `draw` composes on whatever `screen` is."""
+        if self.settings_store is not None:
+            self.skin.menu_side = self.settings_store.get("general.menu_side")
         side = self.view_turn()
         if side != self._turned:
             self._turned = side

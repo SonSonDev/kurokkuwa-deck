@@ -400,7 +400,7 @@ class LauncherApp(AppShell):
                 clock.tick(4)
                 continue
             if self.dirty or any(e.starting for e in self.running.entries):
-                self.draw()
+                self.render()
                 pygame.display.flip()
             clock.tick(30)
 

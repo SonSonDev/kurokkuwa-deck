@@ -20,6 +20,8 @@ from kurokkuwa_core.i18n import tr, tr_var
 from .flags import FlagStyle
 from .metrics import Metrics
 from .skin_media import MediaHooks
+from .skin_panels import PanelHooks
+from .skin_tabs import TabHooks
 from .views import (AppView, ChartView, Columns, FooterView, HeaderView, HelpRow, HomeHeaderView, HomeLayout, MenuRow, PreviewView,
                     RowView, StatView)
 
@@ -100,7 +102,7 @@ class SkinLayout:
 TYPE_ROLES = ("small", "label", "body", "cell", "title", "display", "clock", "heading")
 
 
-class Skin(MediaHooks):
+class Skin(MediaHooks, TabHooks, PanelHooks):
     key = ""
     label = ""
     variants: dict[str, Palette] = {}
@@ -148,11 +150,6 @@ class Skin(MediaHooks):
         row = m.px(self.row_u * (1.25 if compact else 1))  # two-line rows need more air
         return SkinLayout(header, heads, footer, row, m.px(self.tile_u), m.px(self.margin_u),
                           pygame.Rect(0, top, m.width, max(1, m.height - top - footer)))
-
-    def panel_rect(self, m: Metrics) -> pygame.Rect:
-        margin = m.px(self.margin_u)
-        w = m.width - 2 * margin if m.size_class == "compact" else min(m.px(380), round(m.width * 0.9))
-        return pygame.Rect((m.width - w) // 2, margin, w, m.height - 2 * margin)
 
     # --- state colours (the same focus language everywhere: rows, menus, help, tiles)
     def focus_colors(self) -> tuple[Color, Color]:
@@ -381,16 +378,6 @@ class Skin(MediaHooks):
         draw_stat(p, self, rect, v)
 
     # --- layers (menus, help, shortcut editor): defaults built on the palette, skins override to differ
-    def paint_panel(self, p: "Painter", rect: pygame.Rect, title: str) -> pygame.Rect:
-        """Draw the panel; return the rectangle left for content."""
-        pal, pad = self.palette, p.m.px(self.margin_u)
-        p.fill(rect, pal.surface)
-        p.border(rect, pal.line, 1.5)
-        p.text(title, "title", pal.text, (rect.x + pad, rect.y + pad // 2), max_w=rect.w - 2 * pad)
-        head = pad // 2 + p.line_h("title") + pad // 2
-        p.hline(rect.x, rect.right, rect.y + head, pal.line, 1)
-        return pygame.Rect(rect.x + pad // 2, rect.y + head + pad // 3, rect.w - pad, rect.h - head - pad // 2)
-
     def paint_menu_row(self, p: "Painter", rect: pygame.Rect, v: MenuRow) -> None:
         pal, pad = self.palette, p.m.px(self.margin_u)
         bg, fg = self.focus_colors() if v.focused else (None, pal.text)
@@ -418,14 +405,6 @@ class Skin(MediaHooks):
                       (rect.right - pad, rect.centery), anchor="midright", max_w=rect.w // 2, bold=v.customized)
         p.text(v.label, "body", fg, (rect.x + pad, rect.centery), anchor="midleft", bold=v.focused,
                max_w=keys.left - rect.x - 2 * pad)
-
-    def dialog_rect(self, m: Metrics, rows: int, extra_u: float = 0.0) -> pygame.Rect:
-        """A compact centred panel for dialogs: title, `rows` rows and a few lines of text (`extra_u` more units)."""
-        full = self.panel_rect(m)
-        pad = m.px(self.margin_u)
-        head = pad // 2 + m.px(self.type["title"].units * 1.4) + pad // 2
-        h = min(full.h, head + pad + rows * m.px(self.layer_row_u) + m.px(extra_u))
-        return pygame.Rect(full.x, (m.height - h) // 2, full.w, h)
 
     def paint_text_field(self, p: "Painter", rect: pygame.Rect, text: str, cursor: int, selection: tuple[int, int] | None,
                          error: bool = False) -> None:
