@@ -196,3 +196,9 @@ file checks, editor state, two homes in headless compositors; then a checklist o
 | Corrupted file (power cut) | atomic write, previous version kept and used |
 | File written by a newer version | read what is known, never overwrite |
 | The agent or a home dies | the console / graphical view applies; `padcheck` says so |
+
+## 8. Owner's answers to section 7 (2026-12-04)
+- The recommendations are accepted (editor on factory buttons; first press ignored with the screen off; effect of each key
+  shown for zettai apps; commands sent through tmux after a last check).
+- Accidental approval of a Claude Code permission question with `a`: judged unlikely, **kept as a noted risk**. `a` stays
+  Enter on a short press by default; moving it to a long press is a per-button choice.
