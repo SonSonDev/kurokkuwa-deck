@@ -202,3 +202,19 @@ file checks, editor state, two homes in headless compositors; then a checklist o
   shown for zettai apps; commands sent through tmux after a last check).
 - Accidental approval of a Claude Code permission question with `a`: judged unlikely, **kept as a noted risk**. `a` stays
   Enter on a short press by default; moving it to a long press is a per-button choice.
+
+## 9. Default mappings — under discussion (2026-12-04), replaces the table of section 0
+Rules: `a` confirms, `b` cancels, `x` is about home, `y` completes / opens the menu; `a` stays immediate everywhere; long
+presses mostly on `select` / `start`; program views never redefine `x`; no `↑` binding (the D-pad has it).
+`short / long`:
+
+| Button | launcher | zettai | terminal | other apps | console | shell | claude |
+|---|---|---|---|---|---|---|---|
+| a | Enter | Enter | Enter | Enter | Enter | Enter | Enter |
+| b | Esc | Esc | Esc / Ctrl+C | Esc | Esc / Ctrl+C | Ctrl+C | Esc / Ctrl+C |
+| x | Home | Home | Home | Home | Ctrl+L | Ctrl+L / type `home` (console only) | inherited |
+| y | Tab | Tab | Tab | Tab | Tab | Tab / Ctrl+R | Ctrl+O / Tab |
+| l | Enter | Enter | click | click | Alt+← | inherited | inherited |
+| r | Esc | Esc | click | click | Alt+→ | inherited | inherited |
+| select | F1 | F1 / Ctrl+C | — / Ctrl+Shift+C | — / Ctrl+C | — | — / type `claude` | Shift+Tab |
+| start | Pause | Pause / Ctrl+V | — / Ctrl+Shift+V | — / Ctrl+V | — | — | inherited |
