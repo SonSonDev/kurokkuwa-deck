@@ -218,3 +218,9 @@ presses mostly on `select` / `start`; program views never redefine `x`; no `↑`
 | r | Esc | Esc | click | click | Alt+→ | inherited | inherited |
 | select | F1 | F1 / Ctrl+C | — / Ctrl+Shift+C | — / Ctrl+C | — | — / type `claude` | Shift+Tab |
 | start | Pause | Pause / Ctrl+V | — / Ctrl+Shift+V | — / Ctrl+V | — | — | inherited |
+
+## 10. Owner's answers to section 9 (2026-12-04)
+- `x` and `y`: **unmapped for now** (the owner is thinking about their use).
+- `start`: short = home, long = close the app. `select`: short = help, long = settings.
+- Open: with `y` unmapped no button sends `Tab` (the actions menu); `start` no longer sends Pause (play / pause, and
+  confirming in the explorer's picker); what `start` and `select` do in the console, shell and claude views.
