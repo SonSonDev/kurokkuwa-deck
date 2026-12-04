@@ -242,3 +242,17 @@ presses mostly on `select` / `start`; program views never redefine `x`; no `↑`
 | claude | Enter | Esc / Ctrl+C | parent | parent | parent | parent |
 
 Open: whether `Ctrl+O` (claude) gets a button; the table of the console, shell and claude views is a proposal.
+
+## 12. Claude Code view (2026-12-04)
+Decided: `x` = `Ctrl+O`. Recommended, not yet accepted (keys checked on the Claude Code « interactive mode » page):
+
+| Button | Short | Long |
+|---|---|---|
+| a | Enter | — |
+| b | Esc (interrupt, decline) | Ctrl+C (interrupt or clear; twice exits) |
+| x | **Ctrl+O** (transcript) | Esc Esc (clear the draft, or rewind) |
+| y | Ctrl+T (task list) | Shift+Tab (permission mode; on a prompt it can allow for the session, hence long) |
+| select | Ctrl+B (background the running command; sent twice under tmux) | Ctrl+R (search the history) |
+| start, l, r | parent view | parent view |
+
+Needs an action made of a **sequence of keys** (`Esc Esc`, `Ctrl+B Ctrl+B`): an output, not a button combination.
