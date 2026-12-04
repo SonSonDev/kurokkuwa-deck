@@ -190,10 +190,12 @@ class HelpLayer(_Scroller):
     context = "help"
     wants_raw_keys = False
 
-    def __init__(self, keymap: Keymap, for_context: str):
+    def __init__(self, keymap: Keymap, for_context: str, unavailable: tuple[str, ...] = ()):
         self.rows: list[HelpRow] = []
         last = None
         for action, keys in keymap.help_entries(for_context):
+            if action.id in unavailable:
+                continue
             if action.context != last:
                 self.rows.append(HelpRow("header", keymap.contexts[action.context].title))
                 last = action.context

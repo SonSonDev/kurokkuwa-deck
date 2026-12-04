@@ -40,6 +40,7 @@ MEDIA_ACTIONS: tuple[Action, ...] = (
     _a("pages.to_end", "Select from here to the end", "pages", "e"),
     _a("pages.bigger", "Bigger thumbnails", "pages", "=", "+"),
     _a("pages.smaller", "Smaller thumbnails", "pages", "-"),
+    _a("pages.retry", "Reload failed thumbnails", "pages", "f5", "ctrl+r"),
     _a("pages.remove", "Remove the pages…", "pages", "delete"),
     # --- choosing the folders a media app scans
     _a("folders.toggle", "Choose or leave out this folder", "folders", "enter"),

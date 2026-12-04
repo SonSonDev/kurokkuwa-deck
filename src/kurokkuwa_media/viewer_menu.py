@@ -76,4 +76,6 @@ class PageGridMenu:
         if self.can_remove():
             pages.append("pages.remove")
         view = [a for a, possible in zip(("pages.bigger", "pages.smaller"), self.sizes_left()) if possible]
+        if self.failed_pages():
+            pages.append("pages.retry")
         return [(tr("Pages"), pages), (tr("View"), view)]

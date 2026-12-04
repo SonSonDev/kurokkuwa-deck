@@ -1,5 +1,10 @@
 # Decisions (newest first)
 
+## 2026-12-04 — A read-only grid of pages in the toolbox
+- Owner: wanted the grid of all the pages in EH. `kurokkuwa_media.shared.PageBrowserLayer` (new public name): any `PageSource` of small pictures, a number on each (new skin hook `paint_gallery_number`), the page read marked, no selection or removal (the help leaves those out: `unavailable_actions`).
+- Two loader workers, closing never waits for a load in progress (`PageLoader.stop(wait=False)`); `pages.retry` (F5, Ctrl+R) reloads failed thumbnails, in both grids.
+- The Comics grid keeps its look (no numbers): not asked. Back out: `git revert` here and in kurokkuwa-eh.
+
 ## 2026-12-04 — Smooth page turns of the turned view, set apart
 - Owner: asked to be able to turn the motion off in the turned view; proposal accepted.
 - `general.turn_smooth` (on by default, beside the turned view's side: the Comics group is at its 14 settings and Media at its 7 groups) rules the turned view; `comics.smooth_turn` the upright one. Independent, shared speed. No extra action. Back out: `git revert`.

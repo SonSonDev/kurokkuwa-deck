@@ -307,8 +307,10 @@ class PageLoader:
             time.sleep(0.005)
         return False
 
-    def stop(self) -> None:
+    def stop(self, wait: bool = True) -> None:
+        """`wait=False` leaves a load in progress to end on its own (a source waiting on a network must not hold the screen)."""
         self._stop = True
         self._wake.set()
-        for t in self._threads:
-            t.join(2)
+        if wait:
+            for t in self._threads:
+                t.join(2)

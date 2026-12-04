@@ -42,10 +42,13 @@ class PageGridServices:
 class PageGridLayer(PageGridMenu):
     context = "pages"
     wants_raw_keys = False
+    numbered = False                  # each thumbnail carries its page number
+    loader_workers = 1
+    unavailable_actions: tuple[str, ...] = ()
 
     def __init__(self, book: CbzSource, current: int, services: PageGridServices):
         self.book, self.sv = book, services
-        self.pages = list(book.pages)                  # the member names, frozen: removal names them, never numbers them
+        self.pages = self._page_list()
         self.cursor = min(max(current, 0), max(0, len(self.pages) - 1))
         self.reading = self.cursor                     # the page the reader was on: where to read on from after a removal
         self.selected: set[int] = set()
@@ -59,6 +62,21 @@ class PageGridLayer(PageGridMenu):
         self._surfaces: dict[int, pygame.Surface] = {}
         self._worker = Worker("comic-page-removal")
         self._busy = False
+
+    def _page_list(self) -> list:
+        return list(self.book.pages)                   # the member names, frozen: removal names them, never numbers them
+
+    def _title(self) -> str:
+        return self.book.path.stem
+
+    def failed_pages(self) -> list[int]:
+        loader = self._loader
+        return [i for i in range(len(self.pages)) if loader and (got := loader.get(i)) and got.error]
+
+    def retry(self) -> None:
+        """Load again the thumbnails that failed."""
+        for i in self.failed_pages():
+            self._loader.forget(i)
 
     @property
     def live(self) -> bool:
@@ -109,6 +127,8 @@ class PageGridLayer(PageGridMenu):
         elif action in ("pages.bigger", "pages.smaller"):
             i = _SIZES.index(self._size_name()) + (1 if action == "pages.bigger" else -1)
             self.sv.set_setting("comics.grid_size", _SIZES[min(max(i, 0), len(_SIZES) - 1)])
+        elif action == "pages.retry":
+            self.retry()
         elif action == "pages.remove":
             self._ask_removal()
         return None
@@ -126,10 +146,13 @@ class PageGridLayer(PageGridMenu):
         self._release()
         return CLOSE
 
-    def _release(self) -> None:
+    def _stop_loader(self) -> None:
         if self._loader:
             self._loader.stop()
-            self._loader = None
+
+    def _release(self) -> None:
+        self._stop_loader()
+        self._loader = None
         self._worker.stop()
 
     def _targets(self) -> list[int]:
@@ -194,9 +217,11 @@ class PageGridLayer(PageGridMenu):
                 if i >= len(self.pages):
                     break
                 loaded = self._loader.get(i) if self._loader else None
-                skin.paint_gallery_tile(p, pygame.Rect(area.x + c * side, area.y + (r - self.top) * side, side, side),
-                                        self._surface(i, loaded), whole=True, focused=i == self.cursor,
+                tile_rect = pygame.Rect(area.x + c * side, area.y + (r - self.top) * side, side, side)
+                skin.paint_gallery_tile(p, tile_rect, self._surface(i, loaded), whole=True, focused=i == self.cursor,
                                         selected=i in self.selected, favourite=False, failed=bool(loaded and loaded.error))
+                if self.numbered:
+                    skin.paint_gallery_number(p, tile_rect, str(i + 1), current=i == self.reading)
         p.surface.set_clip(clip)
         skin.paint_scrollbar(p, area, self.top, self._rows, max(1, total_rows))
         if self._busy:
@@ -206,11 +231,11 @@ class PageGridLayer(PageGridMenu):
     def _want(self, side: int, first: int) -> None:
         bucket = bucket_for(side)
         if self._loader is None or self._side != bucket:
-            if self._loader:
-                self._loader.stop()
+            self._stop_loader()
             self._surfaces.clear()
             self._side = bucket
-            self._loader = PageLoader(self.book, max_side=bucket, capacity=self._columns * (self._rows + 2 * _AHEAD_ROWS + 1))
+            self._loader = PageLoader(self.book, max_side=bucket, capacity=self._columns * (self._rows + 2 * _AHEAD_ROWS + 1),
+                                      workers=self.loader_workers)
         visible = list(range(first, first + self._columns * self._rows))
         ahead = list(range(first + len(visible), first + len(visible) + self._columns * _AHEAD_ROWS))
         before = list(range(max(0, first - self._columns * _AHEAD_ROWS), first))
@@ -226,12 +251,16 @@ class PageGridLayer(PageGridMenu):
             s = self._surfaces[i] = pygame.image.frombuffer(loaded.frames[0], loaded.size, "RGB").convert()
         return s
 
+    def _count_text(self) -> str:
+        return trn("{n} page", "{n} pages", len(self.pages)) + (("   ·   " + tr("{n} selected", n=len(self.selected))) if self.selected else "")
+
+    def _footer(self) -> str:
+        return tr("Enter reads · Space selects · Del removes · +/- size · Esc closes")
+
     def _bars(self, p: Painter, bar_h: int) -> None:
         skin = p.skin
-        right = trn("{n} page", "{n} pages", len(self.pages)) + (("   ·   " + tr("{n} selected", n=len(self.selected))) if self.selected else "")
-        skin.paint_viewer_bar(p, pygame.Rect(0, 0, p.rect.w, bar_h), self.book.path.stem, right)
-        skin.paint_viewer_bar(p, pygame.Rect(0, p.rect.h - bar_h, p.rect.w, bar_h),
-                              tr("Enter reads · Space selects · Del removes · +/- size · Esc closes"), "", top=False)
+        skin.paint_viewer_bar(p, pygame.Rect(0, 0, p.rect.w, bar_h), self._title(), self._count_text())
+        skin.paint_viewer_bar(p, pygame.Rect(0, p.rect.h - bar_h, p.rect.w, bar_h), self._footer(), "", top=False)
 
 
 def open_page_grid(viewer, settings: Callable[[str], object], set_setting: Callable[[str, object], None], host,

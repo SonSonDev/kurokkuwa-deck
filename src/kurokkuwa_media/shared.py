@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from .actions import MEDIA_ACTIONS, MEDIA_CONTEXTS
 from .comic_viewer import ComicViewerLayer
+from .page_browser import PageBrowserLayer
 from .viewing import Loaded, PageSource, load_picture
 
 __all__ = [
@@ -12,6 +13,7 @@ __all__ = [
     "Loaded",
     "MEDIA_ACTIONS",
     "MEDIA_CONTEXTS",
+    "PageBrowserLayer",
     "PageSource",
     "load_picture",
 ]

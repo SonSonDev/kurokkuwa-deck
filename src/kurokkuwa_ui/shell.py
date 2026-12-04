@@ -274,7 +274,7 @@ class AppShell:
             if isinstance(top, HelpLayer):
                 self.layers.pop()
             else:
-                self.layers.append(HelpLayer(self.keymap, self.context))
+                self.layers.append(HelpLayer(self.keymap, self.context, getattr(top, "unavailable_actions", ())))
         elif action == "app.menu":
             self._menu_button()
         elif action == "app.look":

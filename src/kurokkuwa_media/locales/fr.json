@@ -30,6 +30,7 @@
  "Enter checks or unchecks a folder  ·  the last row adds one  ·  Esc closes": "Entrée coche ou décoche un dossier  ·  la dernière ligne en ajoute un  ·  Échap ferme",
  "Enter opens · Space selects · G groups · +/- size · F folders · Esc closes": "Entrée ouvre · Espace sélectionne · G regroupe · +/- taille · F dossiers · Échap ferme",
  "Enter opens · Space selects · G groups · +/- size · F5 copies · F6 moves · Esc closes": "Entrée ouvre · Espace sélectionne · G regroupe · +/- taille · F5 copie · F6 déplace · Échap ferme",
+ "Enter reads · +/- size · Esc closes": "Entrée lit · +/- taille · Échap ferme",
  "Enter reads · Space selects · Del removes · +/- size · Esc closes": "Entrée lit · Espace sélectionne · Suppr retire · +/- taille · Échap ferme",
  "Fit the width": "Ajuster à la largeur",
  "Folders": "Dossiers",
@@ -74,6 +75,7 @@
  "Previous picture or page": "Image ou page précédente",
  "Read from this page": "Lire à partir de cette page",
  "Reading": "Lecture",
+ "Reload failed thumbnails": "Recharger les miniatures en échec",
  "Remove": "Retirer",
  "Remove pages": "Retirer des pages",
  "Remove the pages…": "Retirer les pages…",
@@ -120,6 +122,7 @@
  "loading {done} / {total}": "chargement {done} / {total}",
  "no sections": "sans sections",
  "not found": "introuvable",
+ "page {n} of {total}": "page {n} sur {total}",
  "searching…": "recherche…",
  "{n} folder chosen": {
   "one": "{n} dossier choisi",

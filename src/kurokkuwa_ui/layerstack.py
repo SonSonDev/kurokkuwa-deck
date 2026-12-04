@@ -9,6 +9,7 @@ A layer is any object with `context` (str, which shortcuts apply while it is ope
   menu_sections()                    [(title, action ids)] the Actions menu offers while it is on top, those possible now;
                                      without it the menu button does nothing there
   live                               the layer animates: keep redrawing
+  unavailable_actions                actions of its context that the help does not list over it
 
 `LayerStack` is a `list` (apps and tests index it, append to it), plus the behaviour the apps used to copy each.
 """

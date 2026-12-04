@@ -72,6 +72,14 @@ class MediaHooks:
         if focused:
             p.border(cell, pal.accent, 3)
 
+    def paint_gallery_number(self, p: "Painter", rect: pygame.Rect, text: str, *, current: bool) -> None:
+        """The number of a thumbnail, on its lower edge; `current` marks the page being read."""
+        pal, m = self.palette, p.m
+        box = pygame.Rect(0, 0, p.text_w(text, "small") + m.px(8), p.line_h("small") + m.px(2))
+        box.midbottom = (rect.centerx, rect.bottom - m.px(3))
+        p.fill(box, pal.accent if current else pal.surface_alt, 2)
+        p.text(text, "small", pal.on_accent if current else pal.text, box.center, anchor="center")
+
     def paint_gallery_rail(self, p: "Painter", rect: pygame.Rect, titles: list[str], current: int) -> None:
         """A narrow column of section names down the side (wide screens): where am I, and what else is there."""
         pal, m = self.palette, p.m
