@@ -1,7 +1,7 @@
 # Vault (proposal, to review before any code)
 
-Status: **V1 and V3 done** (2026-12-04): the code, the state, the prompt, the settings, and **whole applications** (the
-second « ok » took the recommended order, applications before Comics). V2, V4 and later are still proposals. Replaces section 7 of `COMICS-LIBRARY.md`; section 8 (the seams
+Status: **V1, V2 and V3 done** (2026-12-04): the code, the state, the prompt, the settings, and **whole applications** (the
+second « ok » took the recommended order, applications before Comics). V2 (comics) followed. V4 and later are still proposals. Replaces section 7 of `COMICS-LIBRARY.md`; section 8 (the seams
 already built into Comics) stays valid.
 
 Working assumptions (the recommendations, taken after the owner's « ok »; any of them may be changed):
@@ -54,8 +54,8 @@ Inside a text field or while a shortcut is being captured, keys belong to the fi
 | Lock after inactivity | 10 min | 1, 5, 10, 30 min, never | V1 |
 | Lock when an app closes | off | on, off | V1 |
 | While locked, the vault is | invisible | invisible · listed in menus | V1 |
-| While reading at expiry | finish, lock on leaving | finish · close at once | V2 |
-| Mark unlocked things | on | on, off | V2 |
+| Reading when it locks | finish, lock on leaving | finish · close at once | V2 |
+| Mark what is in the vault | on | on, off | V2 |
 
 The settings of the vault show only when there is no code yet or the vault is open. « Listed in menus » adds « Open the
 vault… » to the Actions menu; invisible also removes the action from the help and the shortcut editor while locked. The
@@ -75,6 +75,22 @@ documentation, the repository and the vault file itself still show that the feat
 - Limits: pictures stay in memory behind the prompt; work already running (downloads, scans) goes on; the system's window
   switcher still shows the window and its title; entries in other menus are untouched. No log filter: paths in an
   unexpected error may still be written.
+
+## 4c. Comics (V2, done)
+- Held: a comic or several, the folder of a comic (all below it), a tag, a collection. Chosen with `shelf.vault`
+  (Alt+V, Actions menu → Organise), which exists only while the vault is open: on a comic or a selection, on a tag in the
+  Tags view, on a collection in the list. The same choice takes it out.
+- Rules sit beside the code in `vault.json` (`kurokkuwa_core/vault_rules.py`); tags and collections by name, whatever
+  the case. Renaming a held tag, namespace or collection while open keeps the rule; deleting drops it. A namespace with a
+  held tag cannot be renamed while locked. Path rules follow the moves the comics scan finds and conversions to CBZ.
+- Locked: not on the shelf, in counts, continue reading, recent, favourites, tags, Tab completion, collections or the
+  folders screen. `comics FILE` of a held comic asks the code once; Esc ends the app.
+- When it locks: dialogs and menus close, a tag filter naming a held tag is dropped; a held comic being read follows
+  « Reading when it locks » (finish · close), and the owner's own shortcut in that window always closes it.
+- Covers: the cover and thumbnail caches are cleared when more becomes held while Comics runs, and no cover of a held
+  comic is written. A comic tagged elsewhere while Comics is closed keeps a cached cover until the cache is cleared.
+- Limits until V4: the explorer shows the files and makes its own thumbnails; a move made there is followed only when
+  the comics scan can pair it; the copies folder, the trash and logs are not filtered.
 
 ## 5. Where a protected thing can leak (inventory)
 | Place | What leaks | Treatment |
@@ -122,7 +138,7 @@ documentation, the repository and the vault file itself still show that the feat
 | | Content | Visible result |
 |---|---|---|
 | V1, done | core module, prompt, settings, lock by the same shortcut | a code that opens and closes, nothing protected yet |
-| V2 | Comics: gate, rules, caches, backups, `comics FILE` | comics, tags, collections, folders can be hidden |
+| V2, done but backups | Comics: gate, rules, caches, backups, `comics FILE` | comics, tags, collections, folders can be hidden |
 | V3, done but the log filter | launcher and `kurokkuwa` log filter; whole applications | applications can be hidden |
 | V4 | explorer: listing, search, preview, trash, archives, file operations | no way round through the explorer |
 | V5 | trials on the device | |
@@ -136,6 +152,6 @@ The card is not encrypted; neither `gocryptfs` nor `fscrypt` is installed; the p
 be tried without limit): a real passphrase is needed, and losing it loses the files.
 
 ## 10. Left for the owner
-1. Next: Comics and its comics, tags, collections and folders (V2, then V4 for the explorer)?
+1. Try it on the device, then the explorer (V4)?
 2. Which gamepad combination for `ctrl+alt+v`?
 3. Level 2: wanted at all?

@@ -97,7 +97,7 @@ class VaultActions(VaultDoor):
 
     def vault_menu_items(self) -> list[MenuItem]:
         """The entry of the Actions menu: to lock an open vault, and to open a closed one when it may show itself."""
-        if not self.vault.has_code or self.vault_hidden_actions():
+        if not self.vault.has_code or "vault.toggle" in self.vault_hidden_actions():
             return []
         opened = self.vault.unlocked()
         label = tr("Lock the vault") if opened else tr("Open the vault…")

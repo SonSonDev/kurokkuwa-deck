@@ -29,6 +29,12 @@ def available(s: ShelfState, action: str, collections_ok: bool = True) -> bool:
         return s.zone == "rail" or s.is_list or s.current is not None
     if action == "shelf.read_now":
         return s.zone == "grid" and not s.is_list and s.current is not None
+    if action == "shelf.vault":
+        if s.view == "tags":
+            return s.browser.current is not None and s.browser.current.kind == "tag"
+        if s.view == "collections" and s.collection is None:
+            return s.clist.current is not None and s.clist.current.kind == "collection"
+        return _acts_on_comics(s)
     if action == "shelf.mark":
         return _acts_on_comics(s)
     if action in ("shelf.select", "shelf.select_all"):

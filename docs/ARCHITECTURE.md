@@ -78,6 +78,8 @@ src/
     browser_screen.py     BrowserState -> view models -> skin
     app.py                window, event loop, routing chord -> action -> layer or screen
   kurokkuwa_comics/          the Comics library app (`python3 -m kurokkuwa_comics`); see docs/COMICS-LIBRARY.md
+    vault_gate.py         the vault's gate: what its rules hold does not exist while closed                       (pure)
+    vault_shelf.py        putting in and out from the shelf; what leaves the screen when it locks
     catalogue.py          PURE: the comics as entries with their reading state, filters, sorts; EVERY screen reads through it, and every comic goes through its `Gate` (the future vault's door)
     state.py screen.py    PURE focus state of the shelf (continue row + grid); band geometry and drawing through the skin's `paint_shelf_tile`
     jobs.py sheet.py      PURE background scan + page counts (`LibraryJobs`); the sheet of one comic (modal layer: cover, facts, actions as callbacks)

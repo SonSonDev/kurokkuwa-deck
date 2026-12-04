@@ -36,6 +36,7 @@ class ThumbCache:
     def __init__(self, folder: str | Path, max_bytes: int = 200 * 1024 * 1024):
         self.folder, self.max_bytes = Path(folder), max_bytes
         self._writes = 0
+        self.private = lambda path: False      # sources whose thumbnails are made but never written (the vault)
         self.hits = self.misses = 0
 
     # --- keys
@@ -84,7 +85,8 @@ class ThumbCache:
                 im.thumbnail((bucket, bucket))
         except (OSError, ValueError, Image.DecompressionBombError):
             return Thumb((1, 1), error=True)
-        self._store(f, im)
+        if not self.private(path):
+            self._store(f, im)
         return Thumb(im.size, im.tobytes())
 
     def _store(self, f: Path, im: Image.Image) -> None:

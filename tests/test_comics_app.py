@@ -77,7 +77,7 @@ class CatalogueTests(unittest.TestCase):
         self.assertEqual(len(cat.entries("unread")), 4)
 
     def test_the_gate_hides_a_comic_everywhere(self):
-        class Hide:
+        class Hide(OpenGate):
             def visible(self, path):
                 return path != "/c/2.cbz"
         self.store.put("/c/2.cbz", 4, 10)
@@ -118,7 +118,7 @@ class ViewsTests(unittest.TestCase):
         self.assertEqual(self.cat.entries(sort="read")[0].path, "/c/b10.cbz")
 
     def test_the_gate_hides_a_comic_from_recent_too(self):
-        class Hide:
+        class Hide(OpenGate):
             def visible(self, path):
                 return path != "/c/k1.cbz"
         self.store.put("/c/k1.cbz", 1, 10)
@@ -177,7 +177,7 @@ class TagTests(unittest.TestCase):
         self.assertEqual([(r.namespace, r.tags, r.comics) for r in rows], [("artist", (("artist:mimo", 2),), 2), ("", (("sci-fi", 1),), 1)])
 
     def test_the_gate_keeps_tags_favourites_and_counts_off_a_hidden_comic(self):
-        class Hide:
+        class Hide(OpenGate):
             def visible(self, path):
                 return path != "/c/2.cbz"
         cat = Catalogue(self.store, Hide(), self.lib)
@@ -413,7 +413,7 @@ class ShelfTests(AppCase):
         self.assertEqual(app.state.entries, [])
 
     def test_the_gate_keeps_a_hidden_comic_off_the_shelf_and_unopenable(self):
-        class Hide:
+        class Hide(OpenGate):
             def visible(self, path):
                 return not path.endswith("Series 03.cbz")
         app = self.make(gate=Hide())
@@ -921,7 +921,7 @@ class ShelfTests(AppCase):
         self.assertIn("view first", app._toast)
 
     def test_the_gate_keeps_a_hidden_comics_tags_out_of_the_list(self):
-        class Hide:
+        class Hide(OpenGate):
             def visible(self, path):
                 return not path.endswith("Series 04.cbz")
         app = self.make(gate=Hide())
@@ -1098,7 +1098,7 @@ class ShelfTests(AppCase):
         self.assertIn("already", app.layers.top.error)
 
     def test_the_gate_keeps_a_hidden_comic_out_of_a_collection_and_its_count(self):
-        class Hide:
+        class Hide(OpenGate):
             def visible(self, path):
                 return not path.endswith("Series 02.cbz")
         app = self.make(gate=Hide())

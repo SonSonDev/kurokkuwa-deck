@@ -21,16 +21,20 @@ def shown(path: str, home: str) -> str:
 
 
 def folders_layer(folders: LibraryFolders, title: str, add_folder: Callable[[Callable[[str], None]], None],
-                  on_close: Callable[[], None] = lambda: None) -> ActionListLayer:
-    """`add_folder(done)` lets the user pick a folder and calls `done(path)` with it (the explorer in pick mode)."""
+                  on_close: Callable[[], None] = lambda: None, listed_here: Callable[[str], bool] = lambda path: True) -> ActionListLayer:
+    """`add_folder(done)` lets the user pick a folder and calls `done(path)` with it (the explorer in pick mode).
+    `listed_here` leaves out folders that must not be named now."""
+    def folder_rows():
+        return [r for r in folders.rows() if listed_here(r.path)]
+
     def rows() -> list[MenuRow]:
-        out = [MenuRow(shown(r.path, folders.home), tr("not found") if r.missing else "", r.checked) for r in folders.rows()]
+        out = [MenuRow(shown(r.path, folders.home), tr("not found") if r.missing else "", r.checked) for r in folder_rows()]
         return out + [MenuRow(tr("Add a folder…"))]
 
     def on_action(action: str, cursor: int) -> str | None:
         if action == "nav.cancel":
             return CLOSE
-        listed = folders.rows()
+        listed = folder_rows()
         if action == "folders.add" or (action == "folders.toggle" and cursor >= len(listed)):
             add_folder(folders.add)
         elif action == "folders.toggle":
@@ -43,7 +47,7 @@ def folders_layer(folders: LibraryFolders, title: str, add_folder: Callable[[Cal
                 trn("{n} folder chosen", "{n} folders chosen", chosen)]
 
     def menu() -> list[tuple[str, list[str]]]:
-        on_folder = layer.cursor < len(folders.rows())
+        on_folder = layer.cursor < len(folder_rows())
         return [(tr("Folders"), (["folders.toggle"] if on_folder else []) + ["folders.add"])]
 
     layer = ActionListLayer(title, "folders", rows, on_action, banner, menu=menu)

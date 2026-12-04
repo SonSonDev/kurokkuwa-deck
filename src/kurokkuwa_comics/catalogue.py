@@ -6,14 +6,14 @@ lets everything through (`OpenGate`); the vault will be another gate that hides 
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Protocol
+from types import SimpleNamespace
 
-from kurokkuwa_core.i18n import trn
+from kurokkuwa_core.i18n import tr, trn
 from kurokkuwa_core.sorting import natural_key
 from kurokkuwa_media import collections as col
 from kurokkuwa_media import tagging
 from kurokkuwa_media.index import Item
-from kurokkuwa_media.library import Library
+from kurokkuwa_media.library import Library, normalize_tag
 from kurokkuwa_media.scanner import ARCHIVE_EXTENSIONS
 from kurokkuwa_media.progress import ProgressStore
 
@@ -21,16 +21,41 @@ FILTERS = ("all", "unread", "reading", "finished")
 SORTS = ("title", "added", "read")        # "read": the ones read most recently first
 
 
-class Gate(Protocol):
+class OpenGate:
+    """Everything is visible: the library without a vault. `vault_gate.VaultGate` is the other gate."""
+
+    def reload(self) -> None:
+        """Look again at what is held (the rules, the tags and the collections may have changed)."""
+
     def visible(self, path: str) -> bool:
         """Whether this comic may appear at all (in a list, a count, a row, a search)."""
-
-
-class OpenGate:
-    """Everything is visible: the library without a vault."""
-
-    def visible(self, path: str) -> bool:
         return True
+
+    def visible_tag(self, name: str) -> bool:
+        return True
+
+    def visible_collection(self, name: str) -> bool:
+        return True
+
+    def marked(self, path: str) -> bool:
+        """Shown now, but to be marked as held."""
+        return False
+
+    def namespace_free(self, namespace: str) -> bool:
+        """Whether the tags of a namespace may be renamed together now."""
+        return True
+
+    def renamed(self, kind: str, old: str, new: str) -> None:
+        """A tag or a collection has another name."""
+
+    def removed(self, kind: str, key: str) -> None:
+        """A tag or a collection is gone."""
+
+    def moved(self, pairs) -> None:
+        """Files have another path."""
+
+
+Gate = OpenGate                  # the type the screens ask of a gate
 
 
 @dataclass(frozen=True)
@@ -43,6 +68,7 @@ class Entry:
     updated: float              # when it was last read (0: never)
     tags: tuple[str, ...] = ()
     favourite: bool = False
+    held: bool = False          # in the vault, which is open: the cover says so
 
     @property
     def heading(self) -> str:
@@ -53,8 +79,12 @@ class Entry:
     def caption(self) -> str:
         """The second line: how far the reader got, else the number of pages when the archive was read."""
         if self.status == "reading":
-            return f"{round(self.fraction * 100)}%"
-        return trn("{n} page", "{n} pages", self.pages) if self.pages else ""
+            text = f"{round(self.fraction * 100)}%"
+        else:
+            text = trn("{n} page", "{n} pages", self.pages) if self.pages else ""
+        if not self.held:
+            return text
+        return " · ".join(part for part in (tr("Vault"), text) if part)
 
 
 def _unread_archive(item: Item) -> bool:
@@ -153,6 +183,7 @@ class Catalogue:
 
     def can_open(self, path: str) -> bool:
         """The one question asked before any comic is opened, from the shelf, the command line or the explorer."""
+        self.gate.reload()
         return self.gate.visible(path)
 
     # --- tags and favourites (all through the gate: a hidden comic cannot be tagged, listed or counted)
@@ -161,6 +192,7 @@ class Catalogue:
         return self.library is not None
 
     def _decorate(self, entries: list[Entry]) -> list[Entry]:
+        entries = [replace(e, held=True) if self.gate.marked(e.path) else e for e in entries]
         if self.library is None or not entries:
             return entries
         tags = self.library.tags_for([e.path for e in entries])
@@ -178,6 +210,7 @@ class Catalogue:
             self.library.tag(paths, add)
         if remove:
             self.library.untag(paths, remove)
+        self.gate.reload()
 
     def toggle_favourite(self, paths: list[str]) -> bool | None:
         """Every one a favourite, or the missing ones become favourites; returns the new state (None: nothing to do)."""
@@ -207,6 +240,7 @@ class Catalogue:
 
     def carry(self, old: str, new: str) -> None:
         """A converted file takes the place of the old one: its tags, favourite, collections, order under a tag and reading place."""
+        self.gate.moved([(old, new)])
         if self.library is not None:
             self.library.moved([(old, new)])
         place = self.store.get(old)
@@ -216,7 +250,10 @@ class Catalogue:
             self.store.flush()
 
     def complete(self, text: str) -> str:
-        return tagging.complete(text, self.library) if self.library is not None else text
+        if self.library is None:
+            return text
+        names = SimpleNamespace(all_tags=lambda: [(t, n) for t, n in self.library.all_tags() if self.gate.visible_tag(t)])
+        return tagging.complete(text, names)
 
     def colours(self) -> dict[str, int]:
         return self.library.colours() if self.library is not None else {}
@@ -228,17 +265,28 @@ class Catalogue:
 
     def rename_tag(self, old: str, new: str) -> None:
         """Rename a tag; when `new` exists already the two merge."""
-        if self.library is not None:
-            tagging.merge_tag(self.library, old, new)
+        if self.library is not None and tagging.merge_tag(self.library, old, new):
+            self.gate.renamed("tags", old, normalize_tag(new))
+            self.gate.reload()
 
-    def rename_namespace(self, old: str, new: str) -> None:
-        if self.library is not None:
-            tagging.rename_namespace(self.library, old, new)
+    def rename_namespace(self, old: str, new: str) -> bool:
+        """False when it cannot be done now."""
+        if self.library is None or not self.gate.namespace_free(old):
+            return False
+        names = [t for t, _ in self.library.all_tags() if tagging.split_tag(t)[0].lower() == old.strip().lower()]
+        if tagging.rename_namespace(self.library, old, new):
+            for name in names:
+                self.gate.renamed("tags", name, normalize_tag(f"{new}:{tagging.split_tag(name)[1]}"))
+            self.gate.reload()
+        return True
 
     def delete_tags(self, names: list[str]) -> None:
         if self.library is not None:
             for name in names:
-                self.library.delete_tag(name)
+                if self.gate.visible_tag(name):
+                    self.library.delete_tag(name)
+                    self.gate.removed("tags", name)
+            self.gate.reload()
 
     # --- collections: named reading lists in an order the owner chose (through the gate, like everything)
     def collection_rows(self) -> list[col.Collection]:
@@ -247,11 +295,11 @@ class Catalogue:
             return []
         known = {i.path for i in self.index.items("comics") if not _unread_archive(i)}
         return [col.Collection(c.id, c.name, sum(1 for p in col.paths(self.library, c.id) if p in known and self.gate.visible(p)))
-                for c in col.all_collections(self.library)]
+                for c in col.all_collections(self.library) if self.gate.visible_collection(c.name)]
 
     def collection_entries(self, collection_id: int, filter: str = "all", tags=()) -> list[Entry]:
         """The comics of a collection in its own order."""
-        if self.library is None:
+        if self.library is None or collection_id not in {c.id for c in self.collection_rows()}:
             return []
         by_path = {e.path: e for e in self.entries(filter, "title", tags)}
         return [by_path[p] for p in col.paths(self.library, collection_id) if p in by_path]
@@ -260,21 +308,36 @@ class Catalogue:
         return col.create(self.library, name) if self.library is not None else None
 
     def rename_collection(self, collection_id: int, name: str) -> bool:
-        return col.rename(self.library, collection_id, name) if self.library is not None else False
+        old = self._collection_name(collection_id)
+        if self.library is None or not col.rename(self.library, collection_id, name):
+            return False
+        self.gate.renamed("collections", old, col.clean_name(name))
+        self.gate.reload()
+        return True
 
     def delete_collection(self, collection_id: int) -> None:
         if self.library is not None:
+            name = self._collection_name(collection_id)
             col.delete(self.library, collection_id)
+            self.gate.removed("collections", name)
+            self.gate.reload()
+
+    def _collection_name(self, collection_id: int) -> str:
+        found = col.all_collections(self.library) if self.library is not None else []
+        return next((c.name for c in found if c.id == collection_id), "")
 
     def add_to_collection(self, collection_id: int, paths: list[str]) -> int:
         """Returns how many comics were added (those already there, or hidden, are not)."""
         if self.library is None:
             return 0
-        return col.add(self.library, collection_id, [p for p in paths if self.gate.visible(p)])
+        added = col.add(self.library, collection_id, [p for p in paths if self.gate.visible(p)])
+        self.gate.reload()
+        return added
 
     def remove_from_collection(self, collection_id: int, paths: list[str]) -> None:
         if self.library is not None:
             col.remove(self.library, collection_id, [p for p in paths if self.gate.visible(p)])
+            self.gate.reload()
 
     def reorder_collection(self, collection_id: int, shown: list[str]) -> None:
         """Keep the order the owner gave to what the screen shows; comics hidden by the gate stay behind them, in their order."""

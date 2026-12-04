@@ -23,6 +23,7 @@ from .atomic import write_atomic
 from .jsonstore import read_json
 from .log import get as get_logger
 from .paths import shared_config_dir, shared_runtime_dir
+from .vault_rules import Rules
 
 log = get_logger(__name__)
 
@@ -86,6 +87,7 @@ class Vault:
             int(data.get("failures", 0)), float(data.get("failed_at", 0))
             if not all(isinstance(a, str) for a in _list(data.get("apps", []))):
                 raise ValueError("apps")
+            Rules.from_data(data.get("rules", {}))
         except (KeyError, TypeError, ValueError, AttributeError):
             log.warning("the vault file is damaged")
             return {}
@@ -106,7 +108,8 @@ class Vault:
         if self.has_code and not self.unlocked():
             raise PermissionError("the vault is locked")
         salt = secrets.token_bytes(16)
-        self._save({"apps": (self._record() or {}).get("apps", []), "version": VERSION, "salt": salt.hex(), "hash": _digest(chords, salt).hex(), "failures": 0, "failed_at": 0})
+        kept = {k: v for k, v in (self._record() or {}).items() if k in ("apps", "rules")}
+        self._save({**kept, "version": VERSION, "salt": salt.hex(), "hash": _digest(chords, salt).hex(), "failures": 0, "failed_at": 0})
         self._open(None)
 
     def wait_left(self) -> float:
@@ -163,6 +166,38 @@ class Vault:
             record = self._record()
             apps = set(record.get("apps", ())) - {app}
             self._save({**record, "apps": sorted(apps | {app} if protected else apps)})
+
+    # --- what it holds among files (see vault_rules)
+    def rules(self) -> Rules | None:
+        """None with a damaged file: nobody can tell what is held."""
+        record = self._record()
+        if record is None:
+            return Rules()
+        return Rules.from_data(record.get("rules", {})) if record else None
+
+    def set_rule(self, kind: str, key: str, on: bool) -> None:
+        """Put something in or take it out. Only while open. Raises OSError."""
+        self._change_rules(lambda r: r.changed(kind, key, on), open_only=True)
+
+    def rename_rule(self, kind: str, old: str, new: str) -> None:
+        """A held tag or collection got another name. Only while open (a closed vault does not show it to rename)."""
+        self._change_rules(lambda r: r.renamed(kind, old, new), open_only=True)
+
+    def follow(self, pairs) -> None:
+        """Files or folders moved: path rules move along, open or closed."""
+        self._change_rules(lambda r: r.moved(pairs), open_only=False)
+
+    def _change_rules(self, change, *, open_only: bool) -> None:
+        with self._exclusive(self.config):
+            if open_only and not self.unlocked():
+                raise PermissionError("the vault is locked")
+            record = self._record()
+            if not record:
+                return
+            before = Rules.from_data(record.get("rules", {}))
+            after = change(before)
+            if after != before:
+                self._save({**record, "rules": after.to_data()})
 
     # --- open or closed
     def unlocked(self) -> bool:

@@ -1,5 +1,11 @@
 # Decisions (newest first)
 
+## 2026-12-04 — Vault, the comics
+- Owner: « on peut passer a la suite ».
+- `VaultGate` is one more gate of the catalogue; rules on tags and collections are by name so that they survive a library export and import.
+- « Put in the vault » is one action offering what makes sense under the focus, shown only while open (an invisible vault must not answer). A folder is put in from one of its comics: Comics shows no folder tree.
+- Back out: `git revert`.
+
 ## 2026-12-04 — Vault, whole applications before the comics
 - Owner: « ok » to going on, with whole applications recommended first.
 - The prompt of a locked app is not a layer: the shell draws it alone and routes every key to it, so no screen needs to know the vault.

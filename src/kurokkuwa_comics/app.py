@@ -27,7 +27,7 @@ from kurokkuwa_media.folders import LibraryFolders
 from kurokkuwa_media.library import Library, LibraryTooNew
 from kurokkuwa_media.progress import store_for
 from kurokkuwa_media.scanner import ARCHIVE_EXTENSIONS
-from kurokkuwa_media.thumbs import ThumbWorker, bucket_for
+from kurokkuwa_media.thumbs import ThumbCache, ThumbWorker, bucket_for
 from kurokkuwa_ui import skins
 from kurokkuwa_ui.actionmenu import actions_menu, place_in_groups
 from kurokkuwa_ui.display import detect_ppi
@@ -42,6 +42,8 @@ from kurokkuwa_ui.views import FooterView
 from .actions import ACTIONS, CONTEXTS, MENU_GROUPS
 from .availability import available
 from .catalogue import Catalogue, Gate
+from .vault_gate import VaultGate
+from .vault_shelf import VaultShelf
 from .collection_actions import CollectionActions
 from .convert_actions import ConvertActions
 from .jobs import LibraryJobs
@@ -53,7 +55,7 @@ from .tag_actions import TagActions
 APP_NAME = "kurokkuwa-comics"
 
 
-class App(ConvertActions, CollectionActions, TagActions, ShelfActions, AppShell):
+class App(VaultShelf, ConvertActions, CollectionActions, TagActions, ShelfActions, AppShell):
     def __init__(self, screen: pygame.Surface, *, cfg_dir: Path | None = None, shared_dir: Path | None = None,
                  data_dir: Path | None = None, cache_dir: Path | None = None, home: Path | None = None,
                  ppi: float | None = None, use_default_keys: bool = False, gate: Gate | None = None, scan: bool = True):
@@ -80,10 +82,14 @@ class App(ConvertActions, CollectionActions, TagActions, ShelfActions, AppShell)
         except (LibraryTooNew, OSError) as exc:                            # never lose someone's data to a version mismatch
             self.library = Library(":memory:")
             self.toast(tr("Favourites and tags are unavailable: {reason}", reason=str(exc)))
+        if gate is None:
+            gate = VaultGate(self.vault, self.library, lambda: bool(self.settings_store.get("vault.mark")))
         self.catalogue = Catalogue(self.store, gate, self.library)
         self.folders = LibraryFolders(self.store.index, "comics", home)
         self.state = ShelfState()
         self.covers = ThumbWorker(CoverCache((cache_dir or shared_cache_dir()) / "covers"))
+        if isinstance(gate, VaultGate):
+            self.init_vault_gate(gate, ThumbCache((cache_dir or shared_cache_dir()) / "thumbs"))
         self._surfaces: dict[str, pygame.Surface] = {}
         self._wanted: list[str] = []
         self.converter = Worker("comics-convert")              # converting an archive to a CBZ can take a while
@@ -125,6 +131,7 @@ class App(ConvertActions, CollectionActions, TagActions, ShelfActions, AppShell)
     def refresh(self) -> None:
         """Read the shelf again from the catalogue (the focus stays on the same comic)."""
         s, cat = self.state, self.catalogue
+        cat.gate.reload()
         if s.view == "tags":
             s.browser.set_data(cat.tag_rows(), cat.colours(), cat.total())
             s.set_data([])
@@ -156,6 +163,7 @@ class App(ConvertActions, CollectionActions, TagActions, ShelfActions, AppShell)
         moves = self.jobs.take_moves()
         if moves:                                              # files moved outside the explorer: their tags and lists follow
             self.library.moved(moves)
+            self.catalogue.gate.moved(moves)
         if self.jobs.poll() or moves:
             self.refresh()
 
@@ -168,6 +176,8 @@ class App(ConvertActions, CollectionActions, TagActions, ShelfActions, AppShell)
         """`comics FILE`: read this comic at once, wherever it is; closing the reader ends the app (the shelf stays for `comics`)."""
         if not os.path.isfile(path) or (kind_of(os.path.basename(path)) != "comic" and not path.lower().endswith(ARCHIVE_EXTENSIONS)):
             self.toast(tr("This is not a comic"))
+            return
+        if not self.catalogue.can_open(path) and self.ask_to_open(path):
             return
         self.open_comic(path)
         if self.layers:
@@ -187,6 +197,7 @@ class App(ConvertActions, CollectionActions, TagActions, ShelfActions, AppShell)
                                   lambda viewer: open_page_grid(viewer, self.settings_store.get, self.settings_store.set, self, self.toast,
                                                                 self._data_dir))
         reader.after_close = self._reader_closed
+        self._reading = path
         self.push(reader)
         if grid:
             reader.on_pages(reader)
@@ -207,7 +218,8 @@ class App(ConvertActions, CollectionActions, TagActions, ShelfActions, AppShell)
 
     # --- the actions menu
     def _toggle_actions_menu(self) -> None:
-        now = [a.id for a in ACTIONS if a.context == "shelf" and available(self.state, a.id, self.catalogue.has_tags)]
+        now = [a.id for a in ACTIONS if a.context == "shelf" and a.id not in self.vault_hidden_actions()
+               and available(self.state, a.id, self.catalogue.has_tags)]
         sections = [(tr_var(title), ids) for _, title, ids in place_in_groups(MENU_GROUPS, now)]      # only what means something now
         extras = self.menu_tail()
         self.layers.append(actions_menu(sections, self.keymap, self.run_action, self.push, extras))

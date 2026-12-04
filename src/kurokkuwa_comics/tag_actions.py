@@ -54,7 +54,8 @@ class TagActions:
                 if not new or new == "x":
                     return tr("A namespace is a word, such as artist")
                 if new != old:
-                    cat.rename_namespace(old, new)
+                    if not cat.rename_namespace(old, new):
+                        return tr("This cannot be done now")
                     if self.state.browser.space == old:               # inside it: stay inside under its new name
                         self.state.browser.space = new
             self._changed(tr("Renamed"))

@@ -24,5 +24,6 @@ class CoverCache(ThumbCache):
             return Thumb((1, 1), error=True)
         im = Image.frombytes("RGB", page.size, page.frames[0])
         im.thumbnail((bucket, bucket))
-        self._store(f, im)
+        if not self.private(path):
+            self._store(f, im)
         return Thumb(im.size, im.tobytes())

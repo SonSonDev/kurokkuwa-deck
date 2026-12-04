@@ -19,3 +19,9 @@ REGISTRY.add(S("vault.visibility", "choice", N_("While locked, the vault is"),
                N_("Whether the Actions menu and the list of shortcuts still show that a vault exists."), "hidden", (
                    C("hidden", N_("Invisible"), N_("Nothing mentions it; only the shortcut opens it.")),
                    C("listed", N_("Listed in menus"), N_("The Actions menu offers to open it.")))))
+REGISTRY.add(S("vault.reading", "choice", N_("Reading when it locks"),
+               N_("What happens to a comic of the vault being read when it locks by itself; your shortcut always closes it."), "finish", (
+                   C("finish", N_("Finish reading"), N_("It stays on screen; it is gone once you leave it.")),
+                   C("close", N_("Close at once"), N_("The reader closes as the vault locks.")))))
+REGISTRY.add(S("vault.mark", "toggle", N_("Mark what is in the vault"),
+               N_("While open, comics held by the vault say so under their cover."), True))

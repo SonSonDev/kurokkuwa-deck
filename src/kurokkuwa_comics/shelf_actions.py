@@ -64,6 +64,8 @@ class ShelfActions:
             self._favourite(self._targets())
         elif action == "shelf.filter_tags":
             self._ask_tag_filter()
+        elif action == "shelf.vault":
+            self.ask_vault()
         elif action == "shelf.convert":
             self._convert_current()
         elif action in ("shelf.collect", "shelf.reorder"):
@@ -164,7 +166,7 @@ class ShelfActions:
             self.push(PickWaitLayer.start(PickRequest(dirs=True, start=home if os.path.isdir(home) else "/"),
                                           lambda paths: [done(p) for p in paths]))
 
-        self.push(folders_layer(self.folders, tr("Comics folders"), add, closed))
+        self.push(folders_layer(self.folders, tr("Comics folders"), add, closed, self.catalogue.gate.visible))
 
     # --- what the actions apply to
     def _select(self, everything: bool) -> None:
