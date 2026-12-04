@@ -226,3 +226,19 @@ presses mostly on `select` / `start`; program views never redefine `x`; no `↑`
   confirming in the explorer's picker); what `start` and `select` do in the console, shell and claude views.
 - Decided: no button needs to send `Tab`; the keyboard's key is easy to reach and to find. `x` and `y` stay free. This is
   an exception, on purpose, to « everything reachable with the buttons » for the actions menu.
+
+## 11. Default mappings — current recap (replaces the tables of sections 0 and 9)
+`short / long`; `x` and `y` free everywhere; `—` = nothing.
+
+| View | a | b | l | r | select | start |
+|---|---|---|---|---|---|---|
+| launcher | Enter | Esc | Enter | Esc | help / settings | — / leave the home |
+| zettai apps | Enter | Esc | Enter | Esc | help / settings | home / close |
+| terminal | Enter | Esc / Ctrl+C | click | click | — | home / close |
+| other apps | Enter | Esc | click | click | — | home / close |
+| graphical, no home | Enter | Esc | click | click | — | home / — |
+| console | Enter | Esc / Ctrl+C | Alt+← | Alt+→ | — | — |
+| shell | Enter | Ctrl+C | parent | parent | — / type `claude` | type `home` (console only) / — |
+| claude | Enter | Esc / Ctrl+C | parent | parent | parent | parent |
+
+Open: whether `Ctrl+O` (claude) gets a button; the table of the console, shell and claude views is a proposal.
