@@ -17,6 +17,7 @@ from kurokkuwa_ui.painter import Painter
 
 from .glide import Glide
 from .prescale import Prescaler
+from .viewer_menu import PictureMenu
 from .viewing import Loaded, PageLoader, PageSource, ViewState
 
 PAN_FRACTION = 0.12     # of the screen, per key press or ball step
@@ -27,7 +28,7 @@ KEEP_PIECES = 3         # pages whose picture is kept scaled while they slide (t
 MAX_TURN = 3.0          # pages: a turn that would slide further than this (keys far ahead of the pictures) shows the place at once
 
 
-class ImageViewerLayer:
+class ImageViewerLayer(PictureMenu):
     context = "viewer"
     wants_raw_keys = False
 
@@ -333,9 +334,6 @@ class ImageViewerLayer:
     def _flip_x(self) -> bool:
         """True when Left means "next page" (right-to-left reading)."""
         return False
-
-    def _hint(self) -> str:
-        return tr("? shortcuts")
 
     def _draw_page(self, p: Painter, page: Loaded, view: pygame.Rect) -> None:
         piece = self._piece(self.index, page, self.state, view)

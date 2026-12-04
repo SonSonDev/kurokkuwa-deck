@@ -24,6 +24,7 @@ from kurokkuwa_core.i18n import tr
 from kurokkuwa_core.keymap import Keymap
 from kurokkuwa_core.keymap_editor import KeymapEditor
 
+from .actionmenu import actions_menu
 from .input import chord_from_event, lone_modifier, wheel_chord
 from .layers import HelpLayer, KeymapLayer, MenuItem, MenuLayer
 from .metrics import make_metrics
@@ -200,6 +201,16 @@ class AppShell:
         if route_ball_steps(steps, self.keymap, self.context, self.layers.top, self.run_action):
             self.dirty = True
 
+    def _layer_menu(self, sections: list[tuple[str, list[str]]]) -> MenuLayer:
+        """The Actions menu of a layer that lists its own (title, action ids), with the entries every menu ends with."""
+        known = [(title, have) for title, ids in sections if (have := [a for a in ids if a in self.keymap.actions])]
+        extras = [MenuItem(tr("Settings…"), run=lambda: self.run_action("app.settings")),
+                  MenuItem(tr("Appearance…"), run=lambda: self.run_action("app.look")),
+                  MenuItem(tr("Customize shortcuts…"), run=lambda: self.run_action("app.keymap"))]
+        if self.settings_store is None:
+            del extras[0]
+        return actions_menu(known, self.keymap, self.run_action, self.layers.append, extras)
+
     # --- the actions every app has
     def run_shell_action(self, action: str) -> bool:
         """Run an `app.*` action (quit, help, menu, look, settings, shortcuts, theme, size). True when `action` was one of them."""
@@ -213,7 +224,13 @@ class AppShell:
                 self.layers.append(HelpLayer(self.keymap, self.context))
         elif action == "app.menu":
             own = self.layers.own_menu()             # a layer may have its own use for the menu button
-            own() if own else self._toggle_actions_menu()
+            sections = getattr(top, "menu_sections", None)       # or its own actions: the menu then offers those
+            if own:
+                own()
+            elif sections:
+                self.layers.append(self._layer_menu(sections()))
+            else:
+                self._toggle_actions_menu()
         elif action == "app.look":
             if not (isinstance(top, MenuLayer) and top.key == "look"):
                 self.layers.append(self._look_menu())

@@ -1,11 +1,16 @@
 # Decisions (newest first)
 
+## 2026-12-04 — A viewer has its own actions menu
+- Owner: the proposal (« ok »). Over a viewer, Tab listed the actions of the screen below.
+- A layer that has `menu_sections()` gets the shell's menu built from them (`AppShell._layer_menu`): no wiring in the apps. The entries are in `viewer_menu.py`; the strip drawing moved to `comic_strip_view.py` to keep files small.
+- Not changed: the text viewer, the players and the editors. Back out: `git revert`.
+
 ## 2026-12-04 — Turned reading view
 - Owner: one page only, a choosable side, arrows adapted, a shortcut that can go on a gamepad button (none by default), nothing remembered, menus turned too, in every app with the reader.
 - Done in `AppShell` (`render`: compose on a swapped canvas, rotate once) and `ui/turn.py` (chords and ball motion converted on the way in, so the ball settings apply to what is seen); a layer asks for it with `turn`. The screen itself is never rotated, so other programs are unaffected.
 - The side is a general setting: it is how the device is held, and the Media category is full.
 - Cost: one 90 degree rotation per redrawn frame, about 10 to 15 ms measured off screen. Back out: `git revert`.
-- Not done: the actions menu opened from the reader in Comics lists the shelf's actions (as before), not the reader's.
+- Not done then: the reader's own actions menu (done since, see above).
 
 ## 2026-12-04 — Search in Files: words, accents, scope, settings
 - Owner: the proposal (« ok »).
