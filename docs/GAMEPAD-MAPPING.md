@@ -1,5 +1,51 @@
 # Gamepad — free mapping in every view (proposal, to review before any code)
 
+## 0. The owner's answers (2026-12-04) — they win over the text below
+1. Views **per app** (not per screen inside an app).
+2. Console and terminal: a view **per program**. Wanted: at the shell, buttons that run commands (`claude`, `home`…); inside
+   Claude Code, buttons for `Ctrl+O`, `Ctrl+C`…
+3. **Combinations are not developed now**; kept as a possible improvement (sections 2 and 3).
+4. Every button has a **short press** and a **long press** mapping.
+
+### Views per program
+```
+console | terminal  →  shell · claude · nano · … (any program) · else: the console / terminal view
+```
+The program is the one in front: with tmux, the active pane's command (seen on 2026-12-04: `claude`, `bash`); without it,
+the foreground process of the console or terminal. A small user-side agent publishes it per console, as a home does; when
+it cannot tell, the plain console / terminal view applies.
+
+New action **type a command**: text, with or without Enter. Offered in the `shell` view only, and only while the shell is
+known to be in front (never typed into another program). It is typed as keystrokes by the user's own console: nothing is
+run by the root service. Open: clear the line first (`Ctrl+U`) or append to what is typed?
+
+Proposed defaults (to discuss):
+
+| Button | shell: short / long | claude: short / long |
+|---|---|---|
+| a | Enter / — | Enter / — |
+| b | Ctrl+C / — | Esc / Ctrl+C |
+| x | Tab / — | Tab / Shift+Tab |
+| y | ↑ (history) / Ctrl+R | Ctrl+O / — |
+| select | type `claude` + Enter / — | — / — |
+| start | type `home` + Enter / — | — / — |
+
+### Short and long press
+- A button with no long mapping sends its key at once and repeats while held, as today.
+- With a long mapping: the short action is sent on release; the long one as soon as the threshold is reached (setting,
+  500 ms by default), once.
+- A key meant to be held (a lone modifier) takes no long mapping.
+- `l`, `r`: the click always goes through, so a long press would also be a drag; allowed only where they have keys.
+- A view or program change, or a console switch, while a button is held: nothing more is sent for that press.
+
+### The existing `x` held layer
+It is a combination, and it conflicts with a long press on `x`. Proposed: remove it, its copy / paste moving to long
+presses. Open.
+
+### Phases (replace section 5)
+0 device check, transition code removed · 1 new file and migration, resolution in the service, short / long press, views per
+app, editor, rescue chord · 2 per program (agent, command typing) · later: combinations.
+
 Status: **proposal** (2026-12-04). Builds on the per-console mapping of 2026-12-04 (`DECISIONS.md`).
 
 Owner: « on va développer une fonctionnalité pour mapper à loisir le gamepad dans les différentes vues, console, launcher,
