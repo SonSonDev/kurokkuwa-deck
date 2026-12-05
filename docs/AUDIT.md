@@ -51,7 +51,6 @@ Proposal: one `kurokkuwa_core.log` (stdlib `logging` to `~/.cache/kurokkuwa/<app
 
 ### 7. Dead and stray code (low, quick)
 - 30 unused imports (e.g. `N_`, `tr_var`, `LoginFailed`, `eh_settings` in `eh/ui/app.py`; `PartName` twice, `Path`, `os`, `TILES`, `SPANS`, `field` in blackbox).
-- `launcher-legacy` (1179 lines of Bash/Python in `pi-config/bin`) is only the crash fallback of `launcher`; remove once the new launcher is validated on the device.
 - `statusbar.bak` and `statusbar.bak2` in `~/.local/bin`, `statusbar.bak` in `pi-config/bin`.
 - No linter is installed (`ruff`, `pyflakes`, `shellcheck` all missing).
 Proposal: a `tools/check_quality.py` run by the test suite (unused imports, files and functions above a ratchet threshold, `except …: pass` count that may only go down), no new dependency.
