@@ -1,5 +1,10 @@
 # Decisions (newest first)
 
+## 2026-12-05 — Vault in the explorer: one filter in the browser, open work is veiled
+- Choice: the gate moved to `kurokkuwa_media.vault_gate` (Comics and Files share it); the browser filters every list it draws; when the vault closes over an editor or a job, the window waits behind the prompt instead of closing it.
+- Why: one place to filter; a lock must never lose unsaved work nor leave a question of a job unanswered.
+- Revert: `git revert` of the commit.
+
 ## 2026-12-04 — Vault, the comics
 - Owner: « on peut passer a la suite ».
 - `VaultGate` is one more gate of the catalogue; rules on tags and collections are by name so that they survive a library export and import.

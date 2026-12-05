@@ -22,7 +22,7 @@ SORTS = ("title", "added", "read")        # "read": the ones read most recently 
 
 
 class OpenGate:
-    """Everything is visible: the library without a vault. `vault_gate.VaultGate` is the other gate."""
+    """Everything is visible: the library without a vault. `kurokkuwa_media.vault_gate.VaultGate` is the other gate."""
 
     def reload(self) -> None:
         """Look again at what is held (the rules, the tags and the collections may have changed)."""

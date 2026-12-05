@@ -14,7 +14,7 @@ MAX_FILE_LINES = 400
 # Re-set to the exact sizes on 2026-11-30 after the logging change (a few lines per file); they only shrink from here.
 BIG_FILES = {
     "kurokkuwa_files/app.py": 598, "kurokkuwa_silentfill/app.py": 542, "kurokkuwa_ui/skin.py": 502, "kurokkuwa_launcher/app.py": 440,
-    "kurokkuwa_files/operations.py": 561, "kurokkuwa_files/browser.py": 456, "kurokkuwa_files/archives.py": 454,
+    "kurokkuwa_files/operations.py": 561, "kurokkuwa_files/browser.py": 406, "kurokkuwa_files/archives.py": 454,
     "kurokkuwa_files/fileops.py": 430, "kurokkuwa_media/image_viewer.py": 407,
 }
 MAX_SWALLOWED = 2         # only the two `queue.Full` flow-control handlers; the rest log what they survive

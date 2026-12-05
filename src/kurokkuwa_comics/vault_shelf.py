@@ -8,11 +8,10 @@ import time
 from kurokkuwa_core.i18n import tr, trn
 from kurokkuwa_media.comic_viewer import ComicViewerLayer
 from kurokkuwa_media.thumbs import ThumbCache
+from kurokkuwa_media.vault_gate import VaultGate
 from kurokkuwa_ui.dialogs import choice_layer
 from kurokkuwa_ui.vault_actions import WATCH_EVERY
 from kurokkuwa_ui.vault_layer import CodeLayer
-
-from .vault_gate import VaultGate
 
 
 class VaultShelf:

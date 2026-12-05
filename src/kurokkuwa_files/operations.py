@@ -12,7 +12,7 @@ import shutil
 import stat
 import subprocess
 import threading
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
@@ -25,6 +25,7 @@ from kurokkuwa_ui.views import MenuRow
 
 from . import fileops
 from .browser import BrowserState
+from .clipboard import Clipboard
 from .fileops import Answer, Decision, OpResult, Transfer
 from .job_layers import JobLayer, conflict_layer, report_layer
 from .jobs import Job, JobContext
@@ -44,12 +45,6 @@ _NAME_PROBLEMS = {"empty": N_("The name cannot be empty"), "invalid": N_("A name
 class LayerHost(Protocol):
     def push(self, layer) -> None: ...
     def remove(self, layer) -> None: ...
-
-
-@dataclass
-class Clipboard:
-    paths: list[str] = field(default_factory=list)
-    mode: str = "copy"  # "copy" or "cut"
 
 
 @dataclass
@@ -326,9 +321,13 @@ class FileController:
         self.notify(trn("{n} item renamed", "{n} items renamed", len(done)))
         return None
 
+    on_moved = staticmethod(lambda pairs: None)        # the application sets it: the vault rules follow too
+
     def _follow(self, pairs) -> None:
+        pairs = [(str(a), str(b)) for a, b in pairs]
         if self.library is not None:
-            self.library.moved([(str(a), str(b)) for a, b in pairs])
+            self.library.moved(pairs)
+        self.on_moved(pairs)
 
     def _remember(self, step: Step) -> None:
         self.journal.depth = self.store.get("files.undo_depth")

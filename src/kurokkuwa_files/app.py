@@ -60,6 +60,7 @@ from .preview import PreviewLimits, PreviewManager
 from kurokkuwa_media.filekinds import kind_of
 from .listing import Entry, SortKey, SortSpec
 from .trash import Trash
+from .vault_files import VaultFiles
 from .settings import load_settings
 from kurokkuwa_core.log import get as get_logger
 log = get_logger(__name__)
@@ -67,7 +68,7 @@ log = get_logger(__name__)
 APP_NAME = "kurokkuwa-files"
 
 
-class App(AppShell):
+class App(VaultFiles, AppShell):
     vault_id = APP_NAME
     def __init__(self, screen: pygame.Surface, *, start_dir: str, cfg_dir: Path | None = None,
                  shared_dir: Path | None = None, ppi: float | None = None, use_default_keys: bool = False,
@@ -139,6 +140,7 @@ class App(AppShell):
                         *skins.CUSTOM_PROBLEMS):
             self.toast(problem)
         self._apply_appearance()
+        self.init_vault_files()
 
     # --- appearance
     # --- helpers
@@ -235,7 +237,7 @@ class App(AppShell):
     def _gallery_services(self) -> GalleryServices:
         return GalleryServices(self.settings_store.get, self.settings_store.set, self.toast, self, self.thumb_worker(),
                                self.library.is_favourite, self.org.favourite, self.org.tag_dialog, self.files.transfer_to,
-                               lambda text: complete_path(text, self.browser.path, self.browser.show_hidden))
+                               lambda text: complete_path(text, self.browser.path, self.browser.show_hidden, self.browser.shown))
 
     # --- panes
     @property
@@ -342,6 +344,8 @@ class App(AppShell):
             self.layers.dispatch(action, self._adopt_background)     # also reaps what the dialog closed below it (the editor after "Discard")
         elif action == "browser.sort":
             self.layers.append(self._sort_menu())
+        elif action == "browser.vault":
+            self.ask_vault()
         elif action == "browser.layout":
             self._next_layout()
         elif action == "pane.switch":
@@ -427,9 +431,9 @@ class App(AppShell):
     def _available_actions(self) -> list[str]:
         """The browser actions the application can run, in the keymap's order (what the Tab menu offers)."""
         handled = (HANDLED_ACTIONS | operations.HANDLED | navigation.HANDLED | organisation.HANDLED | archive_actions.HANDLED
-                   | {"browser.sort", "browser.layout", "pane.switch"})
+                   | {"browser.sort", "browser.layout", "browser.vault", "pane.switch"})
         return [a.id for a in self.keymap.actions.values()
-                if a.context == "browser" and (a.id in handled or a.id.startswith("media."))]
+                if a.context == "browser" and a.id not in self.vault_hidden_actions() and (a.id in handled or a.id.startswith("media."))]
 
     def _toggle_actions_menu(self) -> None:
         self.layers.append(self._actions_menu())
@@ -536,6 +540,8 @@ class App(AppShell):
             st = os.stat(path)
         except OSError as exc:
             self.toast(exc.strerror or str(exc))
+            return
+        if self.ask_to_open(os.path.abspath(path)):
             return
         name = os.path.basename(path)
         self.nav.open_file(OpenFile(Entry(name, path, False, False, st.st_size, st.st_mtime, kind_of(name))))

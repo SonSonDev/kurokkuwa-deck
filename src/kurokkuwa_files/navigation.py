@@ -41,23 +41,29 @@ def resolve_path(text: str, base: str) -> Path:
     return Path(os.path.normpath(os.path.join(base, t)))
 
 
-def check_path(text: str, base: str) -> str:
+def _everything(path: str, link: bool = False) -> bool:
+    return True
+
+
+def check_path(text: str, base: str, shown=_everything) -> str:
     """"" if the path can be gone to (a folder, or a file whose folder is shown), else the reason (not translated: a key)."""
     if not text.strip():
         return "missing"
     path = resolve_path(text, base)
+    if not shown(str(path), True):
+        return "missing"
     if path.is_dir():
         return "" if os.access(path, os.R_OK | os.X_OK) else "denied"
     return "" if path.exists() else "missing"
 
 
-def complete_path(text: str, base: str, show_hidden: bool = False) -> str:
+def complete_path(text: str, base: str, show_hidden: bool = False, shown=_everything) -> str:
     """Tab completion: the longest common start of the matching entries (folders get a "/"); unchanged if none."""
     expanded = os.path.expanduser(text)
     head, _, tail = expanded.rpartition("/")
     folder = resolve_path(head + "/" if head or expanded.startswith("/") else ".", base)
     try:
-        names = [(e.name, e.is_dir()) for e in os.scandir(folder) if e.name.startswith(tail) and (show_hidden or tail.startswith(".") or not e.name.startswith("."))]
+        names = [(e.name, e.is_dir()) for e in os.scandir(folder) if e.name.startswith(tail) and shown(e.path, e.is_symlink()) and (show_hidden or tail.startswith(".") or not e.name.startswith("."))]
     except OSError:
         return text
     if not names:
@@ -103,11 +109,11 @@ class NavController:
         b = self.browser
 
         def validate(value: str) -> str:
-            reason = check_path(value, b.path) if value else ""
+            reason = check_path(value, b.path, b.shown) if value else ""
             return tr_var(_PROBLEMS[reason]) if reason else ""
 
         def submit(value: str) -> str | None:
-            reason = check_path(value, b.path)
+            reason = check_path(value, b.path, b.shown)
             if reason:
                 return tr_var(_PROBLEMS[reason])
             target = resolve_path(value, b.path)
@@ -119,7 +125,7 @@ class NavController:
 
         start = b.path.rstrip("/") + "/"
         self.host.push(TextInputLayer(tr("Go to"), tr("Type a path (~ is your home folder)"), start, submit, validate, select="end",
-                                      complete=lambda v: complete_path(v, b.path, self.include_hidden()),
+                                      complete=lambda v: complete_path(v, b.path, self.include_hidden(), b.shown),
                                       hint=tr("Tab completes, Enter goes there")))
 
     # --- places and drives

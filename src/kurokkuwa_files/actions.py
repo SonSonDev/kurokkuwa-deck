@@ -24,6 +24,7 @@ CONTEXTS: dict[str, Context] = {
 EXPLORER_ACTIONS: tuple[Action, ...] = (
     # --- browser: moving around
     _a("browser.open", "Open", "browser", "enter"),
+    _a("browser.vault", "Put in or out of the vault…", "browser", "alt+v"),
     _a("pick.confirm", "Choose (when another app asked)", "browser", "pause", "ctrl+enter"),
     _a("browser.edit", "Edit a text file", "browser", "f4"),
     _a("browser.open_with", "Open with…", "browser", "shift+enter"),

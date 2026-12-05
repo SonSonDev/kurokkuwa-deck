@@ -42,7 +42,7 @@ from kurokkuwa_ui.views import FooterView
 from .actions import ACTIONS, CONTEXTS, MENU_GROUPS
 from .availability import available
 from .catalogue import Catalogue, Gate
-from .vault_gate import VaultGate
+from kurokkuwa_media.vault_gate import VaultGate
 from .vault_shelf import VaultShelf
 from .collection_actions import CollectionActions
 from .convert_actions import ConvertActions

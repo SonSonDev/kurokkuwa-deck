@@ -1,21 +1,22 @@
-"""The gate of the comics when there is a vault: what its rules hold does not exist while it is closed. Pure: no Pygame.
+"""The gate of files when there is a vault: what its rules hold does not exist while it is closed. Used by Comics and the
+explorer. Pure: no Pygame.
 
 `reload` computes what is held (rules on paths, tags and collections, turned into a set of paths); the questions are then
 cheap, and `covered` may be asked from the cover threads."""
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 
 from kurokkuwa_core.vault import Vault
 from kurokkuwa_core.vault_rules import Rules
-from kurokkuwa_media import collections as col
-from kurokkuwa_media import tagging
-from kurokkuwa_media.library import Library
 
-from .catalogue import OpenGate
+from . import collections as col
+from . import tagging
+from .library import Library
 
 
-class VaultGate(OpenGate):
+class VaultGate:
     def __init__(self, vault: Vault, library: Library | None, mark: Callable[[], bool] = lambda: True):
         self.vault, self.library, self._mark = vault, library, mark
         self.rules: Rules | None = Rules()
@@ -44,12 +45,28 @@ class VaultGate(OpenGate):
         return self.rules is None or bool(self.rules)
 
     def covered(self, path: str) -> bool:
-        """Held by a rule, whether the vault is open or not. With damaged rules: everything."""
+        """Held by a rule, whether the vault is open or not (a tagged folder holds all below it). With damaged rules:
+        everything."""
         rules = self.rules
-        return rules is None or bool(rules.folder_of(path)) or path in self._paths
+        if rules is None or rules.folder_of(path):
+            return True
+        while self._paths:
+            if path in self._paths:
+                return True
+            parent = os.path.dirname(path)
+            if parent == path:
+                break
+            path = parent
+        return False
 
     def visible(self, path: str) -> bool:
         return self.open or not self.covered(path)
+
+    def shown(self, path: str, link: bool = False) -> bool:
+        """Whether a file or folder may appear now. `link`: also look where the path leads (a link into something held)."""
+        if self.open or not self.holds_something:
+            return True
+        return not self.covered(path) and not (link and self.covered(os.path.realpath(path)))
 
     def visible_tag(self, name: str) -> bool:
         return self.open or (self.rules is not None and not self.rules.has("tags", name))

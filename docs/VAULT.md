@@ -92,6 +92,18 @@ documentation, the repository and the vault file itself still show that the feat
 - Limits until V4: the explorer shows the files and makes its own thumbnails; a move made there is followed only when
   the comics scan can pair it; the copies folder, the trash and logs are not filtered.
 
+## 4d. The explorer (V4, first part, done 2026-12-05)
+- Held files and folders are put in or out with `browser.vault` (Alt+V, Actions menu → Favourites and tags): the item or
+  selection, or the folder being shown. Offered while open (with no code yet, it first asks to choose one).
+- Locked: not in the lists, the parent column, folder previews, Tab completion, « Go to », search or any list drawn by the
+  browser; links leading into something held are hidden too; a tagged folder holds all below it. A held folder being shown
+  is left for the closest visible one, and the way back is forgotten. Previews and thumbnail and cover caches are cleared,
+  a held clipboard and held background music are dropped, dialogs and viewers close.
+- With an editor or a running job open, nothing is closed: the whole window waits behind the prompt.
+- Moves and renames made in the explorer carry the path rules along. `kurokkuwa FILE` of a held file asks the code.
+- **Left (V4, second part)**: picture wall (Gallery), favourites and tag name lists, trash, duplicates, extracted
+  archives; copying, moving, deleting or archiving a folder that contains held things (to be refused); the discreet mark.
+
 ## 5. Where a protected thing can leak (inventory)
 | Place | What leaks | Treatment |
 |---|---|---|
@@ -140,11 +152,11 @@ documentation, the repository and the vault file itself still show that the feat
 | V1, done | core module, prompt, settings, lock by the same shortcut | a code that opens and closes, nothing protected yet |
 | V2, done but backups | Comics: gate, rules, caches, backups, `comics FILE` | comics, tags, collections, folders can be hidden |
 | V3, done but the log filter | launcher and `kurokkuwa` log filter; whole applications | applications can be hidden |
-| V4 | explorer: listing, search, preview, trash, archives, file operations | no way round through the explorer |
+| V4, first part done | explorer: listing, search, preview, completion, putting in and out; left: wall, trash, archives, duplicates, file operations (4d) | folders can be hidden from the explorer |
 | V5 | trials on the device | |
 | V6 | level 2, separate proposal | |
 
-Until V4 is done the explorer still shows files that Comics hides.
+Until the second part of V4 is done, the views listed in 4d still show held files.
 
 ## 9. Level 2 (notes for later)
 The card is not encrypted; neither `gocryptfs` nor `fscrypt` is installed; the processor reports no AES instructions, so

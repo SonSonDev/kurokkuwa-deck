@@ -70,7 +70,7 @@ class ParentColumn:
         self._key: tuple | None = None
         self._listing: Listing | None = None
 
-    def entries(self, path: str, show_hidden: bool, sort: SortSpec):
+    def entries(self, path: str, show_hidden: bool, sort: SortSpec, shown=lambda path, link=False: True):
         parent = os.path.dirname(path.rstrip("/"))
         if parent == path or not parent:
             return None, ()
@@ -82,7 +82,7 @@ class ParentColumn:
         if key != self._key:
             res = list_dir(parent, show_hidden=show_hidden, sort=sort)
             self._key, self._listing = key, res if isinstance(res, Listing) else None
-        return parent, self._listing.entries if self._listing else ()
+        return parent, tuple(e for e in (self._listing.entries if self._listing else ()) if shown(e.path, e.is_link))
 
 
 def draw_explorer(p: Painter, geoms: list[PaneGeometry], browsers: list[BrowserState], active: int, parent: ParentColumn,
@@ -140,7 +140,7 @@ def _draw_list(p: Painter, g: PaneGeometry, b: BrowserState, is_active: bool, cu
 
 def _draw_parent(p: Painter, g: PaneGeometry, b: BrowserState, parent: ParentColumn) -> None:
     skin = p.skin
-    path, entries = parent.entries(b.path, b.show_hidden, b.sort)
+    path, entries = parent.entries(b.path, b.show_hidden, b.sort, b.shown)
     if not entries:
         skin.paint_message(p, g.inner, tr("Top of the disk") if path is None else tr("Nothing here"), "")
         return

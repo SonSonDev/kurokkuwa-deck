@@ -23,7 +23,7 @@ GROUPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
                        "browser.favourites", "browser.tags", "browser.show_kind", "browser.gallery", "browser.trash_view")),
     ("view", "View", ("browser.sort", "browser.view", "browser.layout", "browser.hidden", "browser.filter", "browser.refresh",
                       "pane.switch")),
-    ("organise", "Favourites and tags", ("file.favourite", "file.tag", "browser.exclude")),
+    ("organise", "Favourites and tags", ("file.favourite", "file.tag", "browser.exclude", "browser.vault")),
     ("tools", "Tools", ("browser.duplicates",)),
     ("archives", "Archives", ("file.extract", "file.zip", "file.cbz")),
     ("music", "Background music", ("media.toggle", "media.next", "media.prev", "media.stop")),

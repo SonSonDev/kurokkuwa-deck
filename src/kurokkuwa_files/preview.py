@@ -10,7 +10,7 @@ import os
 import stat
 import threading
 from collections import OrderedDict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from kurokkuwa_core.formatting import format_date, format_size
@@ -37,6 +37,7 @@ class PreviewLimits:
     text_bytes: int = 24_000
     text_lines: int = 80
     folder_entries: int = 200
+    shown: object = None        # (path, is_link) -> may appear (the vault); None: everything
 
 
 @dataclass
@@ -173,7 +174,8 @@ def _folder(path: Path, st: os.stat_result, limits: PreviewLimits) -> PreviewDat
     names, dirs, files, size, truncated = [], 0, 0, 0, False
     try:
         with os.scandir(path) as it:
-            for i, de in enumerate(it):
+            seen = (de for de in it if limits.shown is None or limits.shown(de.path, de.is_symlink()))
+            for i, de in enumerate(seen):
                 if i >= 2000:
                     truncated = True
                     break
@@ -202,6 +204,7 @@ def _folder(path: Path, st: os.stat_result, limits: PreviewLimits) -> PreviewDat
 
 class PreviewManager:
     """One worker thread; `request(path)` is cheap and always replaces the previous request; `get(path)` reads the cache."""
+    shown = None                                # see `PreviewLimits.shown` (the application sets it)
 
     def __init__(self, limits=lambda: PreviewLimits(), cache_size: int = 48):
         self._limits = limits
@@ -222,9 +225,12 @@ class PreviewManager:
             return (str(path), 0, 0, limits)
         return (str(path), st.st_mtime_ns, st.st_size, limits)
 
+    def limits(self) -> PreviewLimits:
+        return replace(self._limits(), shown=self.shown)
+
     def get(self, path: str | Path) -> PreviewData | None:
         path = Path(path)
-        key = self._key(path, self._limits())
+        key = self._key(path, self.limits())
         with self._lock:
             data = self._cache.get(key)
             if data is not None:
@@ -242,6 +248,12 @@ class PreviewManager:
             self._thread.start()
         self._wake.set()
 
+    def clear(self) -> None:
+        """Forget every preview (what may be shown has changed)."""
+        with self._lock:
+            self._cache.clear()
+            self._want = None
+
     @property
     def pending(self) -> bool:
         with self._lock:
@@ -257,7 +269,7 @@ class PreviewManager:
                     self._busy = path is not None
                 if path is None:
                     break
-                limits = self._limits()
+                limits = self.limits()
                 key = self._key(path, limits)
                 try:
                     data = build_preview(path, limits)

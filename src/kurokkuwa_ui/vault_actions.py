@@ -34,7 +34,7 @@ class VaultDoor:
         if not self.vault_id or (not force and time.monotonic() - self._watched < WATCH_EVERY):
             return False
         self._watched = time.monotonic()
-        shut = self.vault.concealed(self.vault_id)
+        shut = self.vault_shut()
         if shut == (self.door is not None):
             return False
         keys = self.keymap.keys_for("app.quit")
@@ -42,6 +42,10 @@ class VaultDoor:
                                     quit_key=format_chord(keys[0]) if keys else "Alt+F4") if shut else None
         self.dirty = True
         return True
+
+    def vault_shut(self) -> bool:
+        """Whether only the prompt may show now."""
+        return self.vault.concealed(self.vault_id)
 
     def door_chord(self, chord: str) -> None:
         if chord.startswith(("ball+", "wheel+")):
