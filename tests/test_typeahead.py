@@ -119,6 +119,15 @@ class Refresh(unittest.TestCase):
         self.assertEqual(layer.cursor, 0)                # one row left: the cursor is kept inside
 
 
+class SetText(unittest.TestCase):
+    def test_the_line_can_be_replaced_and_the_model_hears_of_it(self):
+        model = Model()
+        layer = TypeAheadLayer("Add", "Type", model)
+        layer.type_text("hol")
+        layer.set_text("")
+        self.assertEqual((layer.field.value, model.edits[-1]), ("", ""))
+
+
 class Drawing(unittest.TestCase):
     def test_every_skin_draws_it_at_every_size_with_awkward_text(self):
         for key in skin_keys():

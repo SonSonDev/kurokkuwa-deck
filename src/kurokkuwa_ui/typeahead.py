@@ -62,6 +62,11 @@ class TypeAheadLayer:
         self._rows = self.model.rows(self.field.value)
         self.cursor = min(self.cursor, max(0, len(self._rows) - 1))
 
+    def set_text(self, value: str) -> None:
+        """Replace what is typed (the model cleared the line after taking it)."""
+        self.field.set(value, select="end")
+        self._edited()
+
     def refresh(self) -> None:
         """The model's rows changed by themselves (an answer came in): read them again, the cursor stays."""
         self._refresh()
