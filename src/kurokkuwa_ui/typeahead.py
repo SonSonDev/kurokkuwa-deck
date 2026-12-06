@@ -37,6 +37,7 @@ class TypeAheadModel(Protocol):
 
     def complete(self, text: str) -> str: ...
 
+    # Optional: `chord(chord, index, text) -> bool`, a key of the model's own (True: taken, the rows are read again).
     # Optional: `validate(text)`, what Ctrl+Enter (Start) does from any row; same answer as `pick`.
 
     def note(self, text: str) -> str:
@@ -104,6 +105,8 @@ class TypeAheadLayer:
                 self.error = problem or ""
                 self.closed = problem is None
                 self._refresh()
+        elif getattr(self.model, "chord", None) is not None and self.model.chord(chord, self.cursor, self.field.value):
+            self._refresh()                                    # a key of the model's own (it changed what the rows show)
         elif chord == "enter":
             if self._rows:
                 problem = self.model.pick(self.cursor, self.field.value)

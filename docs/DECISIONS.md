@@ -1,5 +1,8 @@
 # Decisions (newest first)
 
+## 2026-12-06 — A key of the model's own in the type-ahead list
+- `TypeAheadLayer` asks an optional `model.chord(chord, index, text)` before its own keys (True = taken, rows read again). EH uses it for Ctrl+D in the search screen: star or unstar the tag under the cursor; in the Favourites view that removes it from the list. Back: remove the hook and the model method.
+
 ## 2026-12-06 — Reading preferences of the turned view
 - Choice (approved by the owner): three settings, `general.turn_layout`, `general.turn_fit`, `general.turn_direction`, each defaulting to *As upright*; registered in `settings_defs_comics.py` (the interface file is at its size limit). Turned layouts are one page or the vertical strip; `L` cycles between them and `D` flips the direction for this reading, never remembered. Before, the turned view forced one page.
 - Back: remove the three settings, restore the forced `single` in `_toggle_turn`.
