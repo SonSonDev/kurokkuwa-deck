@@ -19,6 +19,9 @@ def cbz(folder: Path, name: str, tags: str) -> str:
 class FakeCatalogue:
     library = None
 
+    def colours(self):
+        return {}
+
     def __init__(self, used):
         self.used, self.done = dict(used), {}
 
@@ -89,7 +92,7 @@ class Picking(unittest.TestCase):
     def test_left_and_right_narrow_the_list_to_a_namespace(self):
         self.picker.on_action("nav.right", 0)
         self.assertEqual([n for n, _ in self.labels() if n != "Add the tags of the file"],
-                         ["artist:zed", "artist:bob", "artist:ann", "New tag…"])
+                         ["zed", "bob", "ann", "New tag…"])                      # the prefix is in the chip
         self.picker.on_action("nav.right", 0)
         self.assertEqual(self.picker.space, "female")
         for _ in range(2):
@@ -107,22 +110,58 @@ class Picking(unittest.TestCase):
         self.picker.on_action("ui.confirm_dialog", 0)
         self.assertEqual(self.cat.done[self.path], ["artist:zed"])
 
-    def test_a_new_tag_is_one_line_that_starts_with_the_namespace_in_view(self):
-        self.picker.on_action("nav.right", 0)                                                   # artist
+    def open_new(self):
         self.picker.on_action("ui.confirm_dialog", len(self.picker.entries()) - 1)
-        layer = self.picker.host.layer
-        self.assertEqual(layer.field.value, "artist:")
+        return self.picker.host.layer
+
+    def test_a_new_tag_with_a_namespace_in_view_takes_that_namespace(self):
+        self.picker.on_action("nav.right", 0)                                                   # artist
+        layer = self.open_new()
         layer.type_text("Mimo")
+        self.assertEqual([r.label for r in layer._rows][-1], "Create “artist:Mimo”")
+        layer.cursor = len(layer._rows) - 1
         layer.raw_chord("enter")
         self.assertIn("artist:Mimo", self.cat.done[self.path])
+        self.assertTrue(layer.closed)
 
-    def test_an_empty_namespace_or_value_is_refused(self):
-        self.picker.on_action("ui.confirm_dialog", len(self.picker.entries()) - 1)
-        layer = self.picker.host.layer
-        layer.type_text("artist:")
+    def test_suggestions_follow_the_typing_with_the_tags_of_the_file_hinted(self):
+        layer = self.open_new()
+        layer.type_text("gl")
+        self.assertEqual([(r.label, r.hint) for r in layer._rows], [("female:glasses", "in the file"), ("language:english", "in the file"),
+                                                                       ("Create “gl”", "")])      # english holds “gl” too
         layer.raw_chord("enter")
-        self.assertNotIn("artist", self.cat.done.get(self.path, []))
-        self.assertEqual(self.cat.done.get(self.path, []), [])
+        self.assertIn("female:glasses", self.cat.done[self.path])
+
+    def test_a_namespace_typed_before_the_colon_sets_the_chip_and_narrows_the_list(self):
+        layer = self.open_new()
+        layer.type_text("artist:b")
+        self.assertEqual(self.picker.space, "artist")
+        self.assertEqual([r.label for r in layer._rows], ["bob", "Create “artist:b”"])           # the prefix is in the chip now
+        self.assertEqual(layer.model.chips().labels[layer.model.chips().active], "artist")
+
+    def test_the_most_used_are_listed_first_and_an_exact_match_before_the_others(self):
+        layer = self.open_new()
+        layer.type_text("artist:bob")
+        self.assertEqual([r.label for r in layer._rows][0], "bob")
+        self.assertNotIn("Create “artist:bob”", [r.label for r in layer._rows])
+
+    def test_a_tag_already_on_the_comic_says_so(self):
+        self.cat.done[self.path] = ["artist:bob"]
+        picker = TagPicker(self.cat, [self.path], Host(), self.bump)
+        picker.on_action("ui.confirm_dialog", len(picker.entries()) - 1)
+        picker.host.layer.type_text("artist:bob")
+        self.assertEqual(picker.host.layer._rows[0].hint, "already there")
+
+    def test_a_namespace_alone_lists_its_tags_and_creates_nothing(self):
+        layer = self.open_new()
+        layer.type_text("artist:")
+        self.assertEqual([r.label for r in layer._rows], ["zed", "bob", "ann"])
+
+    def test_the_chips_carry_a_colour_slot_per_namespace(self):
+        chips = self.picker.chips()
+        self.assertEqual(chips.labels[:2], ("All", "artist"))
+        self.assertIsNone(chips.slots[0])
+        self.assertIsNotNone(chips.slots[1])
 
 
 if __name__ == "__main__":

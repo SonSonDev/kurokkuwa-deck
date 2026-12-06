@@ -12,12 +12,12 @@ from collections.abc import Callable
 
 from kurokkuwa_core.i18n import tr, trn
 from kurokkuwa_media import comics, tagging
-from kurokkuwa_media.library import normalize_tag
-from kurokkuwa_ui.dialogs import TextInputLayer
 from kurokkuwa_ui.layers import CLOSE, ActionListLayer
-from kurokkuwa_ui.views import MenuRow
+from kurokkuwa_ui.typeahead import TypeAheadLayer
+from kurokkuwa_ui.views import ChipsView, MenuRow
 
 from .catalogue import Catalogue
+from .newtag import NewTagModel
 
 MAX_FILES = 40                                   # archives opened to read their tags: more would make the dialog wait
 EVERY = None                                     # the namespace filter that lets every tag through
@@ -90,7 +90,7 @@ class TagPicker:
             else:
                 have = self.counts.get(name, 0)
                 hint = tr("in the file") if name in gap else tr("some of them") if 0 < have < n else ""
-                out.append(MenuRow(name, hint, have == n))
+                out.append(MenuRow(name if self.space is EVERY else tagging.split_tag(name)[1], hint, have == n, mark="box"))
         return out
 
     def on_action(self, action: str, cursor: int) -> str | None:
@@ -126,35 +126,31 @@ class TagPicker:
     def set_tag(self, name: str, on: bool) -> None:
         self.set_tags([name], on)
 
-    # --- a new tag, written in one line
+    # --- a new tag: one line, the chips and the tags that fit
+    def chips(self) -> ChipsView:
+        """The strip: every tag, each namespace (in its colour), the tags without one."""
+        spaces = self.spaces()
+        colours = self.cat.colours() if self.cat.library is not None else {}
+        labels = tuple(tr("All") if s is EVERY else tr("none") if s == "" else s for s in spaces)
+        slots = tuple(tagging.namespace_slot(s, colours) if s else None for s in spaces)
+        return ChipsView(labels, spaces.index(self.space) if self.space in spaces else 0, slots)
+
+    def add_new(self, name: str) -> None:
+        """Give the tag typed or chosen in « New tag… » to the comics aimed at, and put the cursor on it."""
+        self.set_tag(name, True)
+        if self._layer is not None and ("tag", name) in self.entries():
+            self._layer.cursor = self.entries().index(("tag", name))        # under the cursor, ready to be checked off
+
     def _new_tag(self) -> None:
-        first = f"{self.space}:" if self.space else ""
-
-        def submit(value: str) -> str | None:
-            name = normalize_tag(value)
-            if not name or value.strip().endswith(":") or value.strip().startswith(":"):
-                return tr("Type the tag, such as artist:mimo")
-            self.set_tag(name, True)
-            if self._layer is not None and name in self.names():
-                self._layer.cursor = self.entries().index(("tag", name))     # under the cursor, ready to be checked off
-            return None
-
-        def complete(value: str) -> str:
-            return tagging.complete(value, self.cat.library).rstrip()
-
-        self.host.push(TextInputLayer(tr("New tag"), tr("The tag"), first, submit, select="end",
-                                      complete=complete if self.cat.library is not None else None,
-                                      hint=tr("Enter adds it · Tab completes")))
+        self.host.push(TypeAheadLayer(tr("New tag"), tr("Start of the tag, or artist:mimo"), NewTagModel(self)))
 
     # --- the layer
     def layer(self) -> ActionListLayer:
         n = len(self.paths)
         title = tr("Tags") if n == 1 else trn("Tags · {n} comic", "Tags · {n} comics", n)
-        self._layer = ActionListLayer(title, "dialog", self.rows, self.on_action,
-                                      self._banner)
+        self._layer = ActionListLayer(title, "dialog", self.rows, self.on_action, self._banner, strip=self.chips)
         return self._layer
 
     def _banner(self) -> list[str]:
-        shown = tr("every tag") if self.space is EVERY else self.space or tr("no namespace")
-        lines = [tr("A checks or unchecks  ·  B closes"), tr("Left and right: < {space} >", space=shown)]
+        lines = [tr("A checks  ·  Left/Right: namespace  ·  B closes")]
         return lines + [os.path.basename(self.paths[0])] if len(self.paths) == 1 else lines                 # the file name helps

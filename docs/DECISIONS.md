@@ -1,5 +1,10 @@
 # Decisions (newest first)
 
+## 2026-12-06 — `TypeAheadLayer`: a line to type, chips and the rows that fit (T2)
+- Choice: a toolkit layer made of a text field, an optional strip of chips and a list that follows the typing. It only handles keys (Up/Down move, Left/Right change the chip, Tab completes, Enter picks, Esc closes) and drawing; a *model* (`TypeAheadModel`) says what the rows are, what the chips mean and what Enter does (`pick` returns None to close, "" to stay open, a text to show an error). Comics uses it for « New tag… » (`newtag.py`); the same layer serves other lists with a search line.
+- Why: adding a tag among hundreds needed two screens (a namespace, then a value) and no suggestions; typing, chips and suggestions are one thing. Left and Right are the chips and not the text cursor: the typed words are short, and a gamepad has nothing else for the chips.
+- Back: `_new_tag` in `tagpicker.py` can open a `TextInputLayer` again; the layer can stay unused.
+
 ## 2026-12-06 — A strip of chips and three kinds of mark for the lists of the toolkit (T1)
 - Choice: `ChipsView(labels, active, slots)` and the hook `Skin.paint_chips` draw a strip of chips (the active one filled, in the colour of its namespace when `slots` says so; a window that keeps the active chip in view when they do not all fit). Any layer built on `_Scroller` (`ActionListLayer`, `MenuLayer`) shows one above its rows through `strip()`. A menu row now has a `mark`: `tick` (the first look, no box: every existing list keeps it), `box` (a box with a tick: a state that changes the data, such as adding tags) and `sign` (a box with `+`, or `-` when `excluded`: a criterion of a search). The default look moved to `skins/_menurows.py` (`skin.py` has no room left); no skin overrides it today.
 - Why: the same list serves adding tags and searching by tags; the marks tell the two apart at a glance, and without relying on colour alone. `ActionListLayer` and `ChipsView` join the shared surface of `kurokkuwa_ui` so other apps may use them.

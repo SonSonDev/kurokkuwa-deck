@@ -16,6 +16,7 @@ from .painter import Painter
 from .panes import PaneSpec, plan as plan_panes, split_widths
 from .shell import AppShell
 from .skin import Skin
+from .typeahead import TypeAheadLayer, TypeAheadModel
 from .trackball_input import TrackballInput, trackball_test_layer
 from .views import ChartSeries, ChartView, ChipsView, Columns, FooterView, HeaderView, MenuRow, PreviewView, RowView, StatView
 from . import skins  # importing registers the built-in skins and the user's JSON ones
@@ -44,6 +45,8 @@ __all__ = [
     "StatView",
     "TextInputLayer",
     "TrackballInput",
+    "TypeAheadLayer",
+    "TypeAheadModel",
     "Viewport",
     "actions_menu",
     "choice_layer",

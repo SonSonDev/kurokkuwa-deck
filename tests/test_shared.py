@@ -18,7 +18,7 @@ EXPECTED = {
     "kurokkuwa_ui": [
     "ActionListLayer", "AppShell", "CLOSE", "ChartSeries", "ChartView", "ChipsView", "Columns", "FooterView", "HeaderView", "LayerStack", "MenuItem",
     "MenuLayer", "MenuRow", "Metrics", "NO_FLAG", "Painter", "PaneSpec", "PreviewView", "RowView", "Skin",
-    "StatView", "TextInputLayer", "TrackballInput", "Viewport", "actions_menu", "choice_layer", "columns_for_width",
+    "StatView", "TextInputLayer", "TrackballInput", "TypeAheadLayer", "TypeAheadModel", "Viewport", "actions_menu", "choice_layer", "columns_for_width",
     "detect_ppi", "dialog_frame", "draw_pane_items", "frame_rate", "held_modifiers", "open_window", "pane_viewport",
     "place_in_groups", "plan_panes", "scroll_to", "skins", "split_widths", "trackball_test_layer",
     ],
