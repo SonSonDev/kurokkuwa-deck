@@ -6,6 +6,8 @@ from __future__ import annotations
 from .actions import MEDIA_ACTIONS, MEDIA_CONTEXTS
 from .comic_viewer import ComicViewerLayer
 from .page_browser import PageBrowserLayer
+from .pick import PickRequest
+from .pick_layer import PickWaitLayer
 from .viewing import Loaded, PageSource, load_picture
 
 __all__ = [
@@ -15,5 +17,7 @@ __all__ = [
     "MEDIA_CONTEXTS",
     "PageBrowserLayer",
     "PageSource",
+    "PickRequest",
+    "PickWaitLayer",
     "load_picture",
 ]

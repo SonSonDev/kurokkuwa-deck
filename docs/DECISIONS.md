@@ -1,5 +1,10 @@
 # Decisions (newest first)
 
+## 2026-12-06 — `PickRequest` and `PickWaitLayer` become part of the shared surface of `kurokkuwa_media`
+- Choice: any app of the family may ask the explorer to choose a folder or a file and wait for the answer without freezing its window.
+- Why: generic by nature, and Comics already uses it; the shared list is how other apps are allowed to import it.
+- Back: remove the two names from `kurokkuwa_media/shared.py` and `tests/test_shared.py`.
+
 ## 2026-12-06 — File icons: one writing per skin; selection mark as a badge on the icon
 - Choice: each skin draws its own icon language (see `docs/ICONS.md`); once something is selected, every row shows a badge on the corner of its icon (ring / disc with a tick); with nothing selected there is no mark and no empty column (`Columns.marking`, done).
 - Why: the three skins share nothing, so one recoloured drawing would be foreign in two of them; a badge keeps names still and the icon visible, where a mark column makes every row jump on the first tick.
