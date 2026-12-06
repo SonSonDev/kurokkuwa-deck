@@ -12,7 +12,7 @@ from ..painter import Painter
 from ..skin import Color, Skin
 from ..views import Columns, RowView
 
-GAP_U = 7              # space between an icon and the name, in units
+GAP_U = 11             # space between an icon and the name, in units
 LIST_SCALE = 0.58      # icon size against the height of a row
 TILE_SCALE = 0.42      # icon size against the smaller side of a tile
 
