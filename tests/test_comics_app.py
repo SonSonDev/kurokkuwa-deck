@@ -758,6 +758,23 @@ class ShelfTests(AppCase):
         self.assertEqual(app.state.zone, "rail")                              # the next Escape goes to the menu; the choice is still there
         self.assertTrue(app.state.browser.selection)
 
+    def test_the_setting_decides_whether_a_comic_needs_all_the_chosen_tags_or_any(self):
+        app = self.make()
+        self.settle(app)
+        self.tagged_library(app)
+        app.catalogue.tag([app.state.entries[4].path], ["sci-fi"])             # a second comic with sci-fi, not berserk
+        app.refresh()
+        self.open_tags(app)
+        self.choose(app, "serie:berserk")
+        self.choose(app, "sci-fi")
+        self.assertEqual(app.state.browser.rows()[0].label, "Show 1 comic")
+        app.settings_store.set("comics_library.tag_match", "any")
+        app._on_setting("comics_library.tag_match")
+        self.assertEqual(app.state.browser.rows()[0].label, "Show 4 comics")     # three berserk, and the sci-fi one that is not
+        app.settings_store.set("comics_library.tag_match", "all")
+        app._on_setting("comics_library.tag_match")
+        self.assertEqual(app.state.browser.rows()[0].label, "Show 1 comic")
+
     def test_the_library_filter_is_not_touched_by_the_tags_view(self):
         app = self.make()
         self.settle(app)

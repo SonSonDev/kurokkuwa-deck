@@ -98,6 +98,7 @@ class MenuItem:
     run: Callable[[], None] | None = None
     mark: str = "tick"           # see MenuRow
     excluded: bool = False
+    dim: bool = False
 
 
 class MenuLayer(_Scroller):
@@ -133,7 +134,7 @@ class MenuLayer(_Scroller):
                 break
             it = self.items[idx]
             p.skin.paint_menu_row(p, pygame.Rect(content.x, content.y + i * row_h, content.w, row_h),
-                                  MenuRow(it.label, it.hint, it.checked, idx == self.cursor, it.mark, it.excluded))
+                                  MenuRow(it.label, it.hint, it.checked, idx == self.cursor, it.mark, it.excluded, it.dim))
         p.skin.paint_scrollbar(p, content, self.top, self.visible, self.total)
 
 

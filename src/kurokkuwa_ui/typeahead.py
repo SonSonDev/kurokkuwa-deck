@@ -120,7 +120,7 @@ class TypeAheadLayer:
                 break
             row = self._rows[idx]
             skin.paint_menu_row(p, pygame.Rect(area.x, area.y + i * row_h, area.w, row_h),
-                                MenuRow(row.label, row.hint, row.checked, idx == self.cursor, row.mark, row.excluded))
+                                MenuRow(row.label, row.hint, row.checked, idx == self.cursor, row.mark, row.excluded, row.dim))
         skin.paint_scrollbar(p, area, self.top, self.visible, len(self._rows))
         if self.error:
             p.text(note, "small", skin.palette.danger, (content.x + m.px(skin.margin_u), content.bottom - row_h // 2),

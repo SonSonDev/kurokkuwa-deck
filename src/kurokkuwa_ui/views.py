@@ -62,6 +62,7 @@ class MenuRow:
     mark: str = "tick"           # how `checked` is drawn: "tick" (a tick, no box), "box" (a box with a tick: a state that changes the
                                  # data), "sign" (a box with a plus, or a minus when `excluded`: a criterion of a search)
     excluded: bool = False       # with mark "sign": the criterion is excluded
+    dim: bool = False            # a row that leads nowhere (a choice that would find nothing): its text is faded
 
 
 @dataclass(frozen=True)

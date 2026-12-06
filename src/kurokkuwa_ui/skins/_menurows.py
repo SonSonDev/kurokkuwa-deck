@@ -27,7 +27,7 @@ def draw_menu_row(p: Painter, skin: Skin, rect: pygame.Rect, v: MenuRow) -> None
     if v.checked is not None:
         _mark(p, v, pygame.Rect(x, rect.centery - p.m.px(BOX_U) // 2, p.m.px(BOX_U), p.m.px(BOX_U)), fg)
         x += p.m.px(COLUMN_U)
-    p.text(v.label, "body", fg, (x, rect.centery), anchor="midleft", bold=v.focused, max_w=right - x)
+    p.text(v.label, "body", pal.dim if v.dim and not v.focused else fg, (x, rect.centery), anchor="midleft", bold=v.focused, max_w=right - x)
 
 
 def _mark(p: Painter, v: MenuRow, box: pygame.Rect, fg) -> None:

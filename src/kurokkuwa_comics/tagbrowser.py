@@ -25,6 +25,7 @@ class TagRow:
     name: str                   # the selector (`artist:*`, `-artist:*`) or the full tag; "" for "show" and "clear"
     comics: int = 0
     state: str = ""             # "+" wanted, "-" excluded, "" not chosen (a row that can be chosen)
+    dim: bool = False           # choosing it would find no comic
 
 
 class TagBrowser:
@@ -38,12 +39,15 @@ class TagBrowser:
         self.results = False                # the comics found are shown instead of the list
         self.cursor = 0
         self.top = 0
+        self._version = 0                   # changes with the data, to know when the rows made are still good
+        self._made: tuple[object, list[TagRow]] | None = None
 
     def set_data(self, groups: Sequence[tagging.NamespaceRow], chosen: dict[str, int], total: int = 0,
                  comics: Sequence[frozenset[str]] = ()) -> None:
         """New data; the cursor stays on the same row when it still exists, else on its neighbour."""
         keep = self.current
         self.groups, self.chosen, self.total, self.comics = list(groups), dict(chosen), total, list(comics)
+        self._version += 1
         if self.space is not None and not any(g.namespace == self.space for g in self.groups):
             self.space = None                                  # the namespace was emptied meanwhile
         self.selection.keep({n.lower() for g in self.groups for n, _ in g.tags})
@@ -82,29 +86,71 @@ class TagBrowser:
 
     # --- the rows
     def rows(self) -> list[TagRow]:
+        """The rows for the strip and the choice. Made once for a given state: the counts that narrow cost a pass over the comics."""
+        key = (self._version, self.space, tuple(self.selection.picked.items()), self.selection.mode)
+        if self._made is None or self._made[0] != key:
+            self._made = (key, self._make_rows())
+        return self._made[1]
+
+    def _narrowing(self) -> tuple[dict[str, int], dict[str, int], int] | None:
+        """With a choice made in the mode « all », how many of the comics it finds carry each tag and each namespace: what
+        remains when one more is chosen. None in the other mode (a tag then widens the search), or with no choice."""
+        if not self.selection or self.selection.mode != "all":
+            return None
+        names: dict[str, int] = {}
+        spaces: dict[str, int] = {}
+        found = 0
+        for tags in self.comics:
+            if self.selection.matches(tags):
+                found += 1
+                for t in tags:
+                    names[t] = names.get(t, 0) + 1
+                for s in {tagging.split_tag(t)[0] for t in tags}:
+                    spaces[s] = spaces.get(s, 0) + 1
+        return names, spaces, found
+
+    def _make_rows(self) -> list[TagRow]:
         out: list[TagRow] = []
-        if self.selection:
-            out.append(TagRow("show", trn("Show {n} comic", "Show {n} comics", self.found()), "", None, "", self.found()))
         sel = self.selection
+        narrow = self._narrowing()
+
+        def row(kind: str, label: str, count: int, slot, name: str, left: int | None) -> TagRow:
+            state = sel.state(name)
+            if state or left is None:
+                return TagRow(kind, label, str(count) if kind != "all" and kind != "none" else trn("{n} comic", "{n} comics", count),
+                              slot, name, count, state)
+            more = trn("{n} comic", "{n} comics", count) if kind in ("all", "none") else str(count)
+            return TagRow(kind, label, f"{more} → {left}", slot, name, count, state, dim=left == 0)
+
+        def left_of(name: str, kind: str) -> int | None:
+            if narrow is None:
+                return None
+            names, spaces, found = narrow
+            if kind == "tag":
+                return names.get(name.lower(), 0)
+            space = name.lstrip("-")[:-2].lower()
+            return spaces.get(space, 0) if kind == "all" else found - spaces.get(space, 0)
+
+        if sel:
+            out.append(TagRow("show", trn("Show {n} comic", "Show {n} comics", self.found()), "", None, "", self.found()))
         if self.space is None:
             for g in self.groups:
                 slot = tagging.namespace_slot(g.namespace, self.chosen)
-                out += [TagRow("tag", name, str(count), slot, name, count, sel.state(name)) for name, count in g.tags]
+                out += [row("tag", name, count, slot, name, left_of(name, "tag")) for name, count in g.tags]
         else:
             group = next(g for g in self.groups if g.namespace == self.space)
             slot = tagging.namespace_slot(self.space, self.chosen)
             if self.space:
                 every = f"{self.space}:*"
-                out.append(TagRow("all", tr("All of {namespace}", namespace=self.space), trn("{n} comic", "{n} comics", group.comics),
-                                  slot, every, group.comics, sel.state(every)))
-            out += [TagRow("tag", tagging.split_tag(name)[1] if self.space else name, str(count), slot, name, count, sel.state(name))
+                out.append(row("all", tr("All of {namespace}", namespace=self.space), group.comics, slot, every, left_of(every, "all")))
+            out += [row("tag", tagging.split_tag(name)[1] if self.space else name, count, slot, name, left_of(name, "tag"))
                     for name, count in group.tags]
             without = self.total - group.comics
             if without > 0:                                    # the comics that have no tag here: found by asking for none of them
                 label = tr("No {namespace}", namespace=self.space) if self.space else tr("No plain tag")
                 none = f"-{self.space}:*"
-                out.append(TagRow("none", label, trn("{n} comic", "{n} comics", without), slot, none, without, sel.state(none)))
-        if self.selection:
+                out.append(row("none", label, without, slot, none, left_of(none, "none")))
+        if sel:
             out.append(TagRow("clear", tr("Clear the choice"), "", None, ""))
         return out
 

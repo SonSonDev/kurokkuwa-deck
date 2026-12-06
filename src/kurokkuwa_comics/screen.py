@@ -107,7 +107,7 @@ def draw_list(p: Painter, area: pygame.Rect, state: ShelfState) -> None:
         rect = pygame.Rect(body.x, body.y + i * row_h, body.w, row_h)
         mark = getattr(r, "state", "") if tags and r.kind in ("tag", "all", "none") else None      # a tag can be chosen; a collection cannot
         skin.paint_menu_row(p, rect, MenuRow(r.label, r.hint, None if mark is None else bool(mark), state.zone == "grid" and idx == source.cursor,
-                                             "sign", mark == "-"))
+                                             "sign", mark == "-", getattr(r, "dim", False)))
         slot = getattr(r, "slot", None)
         if slot is not None:
             p.fill(pygame.Rect(rect.x, rect.y + m.px(2), m.px(5), rect.h - m.px(4)), skin.tag_colour(slot))

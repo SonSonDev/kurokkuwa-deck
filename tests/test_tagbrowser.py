@@ -176,5 +176,59 @@ class Choosing(unittest.TestCase):
         self.assertEqual(self.b.labels(), ("#artist:mimo", "-#sci-fi"))
 
 
+class Narrowing(unittest.TestCase):
+    def setUp(self):
+        self.b = TagBrowser()
+        self.b.set_data(groups(), {}, 20, comics())
+
+    def hints(self):
+        return {r.name: (r.hint, r.dim) for r in self.b.rows() if r.kind in ("tag", "all", "none")}
+
+    def choose(self, name):
+        self.b.cursor = [r.name for r in self.b.rows()].index(name)
+        self.b.open()
+
+    def test_without_a_choice_the_hints_are_the_plain_counts(self):
+        self.assertEqual(self.hints()["artist:mimo"], ("3", False))
+
+    def test_with_a_choice_each_other_tag_shows_what_would_remain(self):
+        self.choose("artist:mimo")                                            # three comics; two of them are berserk, none sci-fi
+        hints = self.hints()
+        self.assertEqual(hints["serie:berserk"], ("12 → 2", False))
+        self.assertEqual(hints["sci-fi"], ("2 → 0", True))                    # nothing would be found: faded
+        self.assertEqual(hints["artist:foo"], ("1 → 0", True))
+        self.assertEqual(hints["artist:mimo"], ("3", False))                  # the tag chosen keeps its count
+
+    def test_the_rows_of_a_namespace_narrow_too(self):
+        self.choose("serie:berserk")
+        self.b.step_space(1)                                                  # artist
+        hints = self.hints()
+        self.assertEqual(hints["artist:*"], ("3 comics → 2", False))
+        self.assertEqual(hints["-artist:*"], ("17 comics → 10", False))
+
+    def test_a_tag_left_out_narrows_what_remains(self):
+        self.choose("serie:berserk")
+        self.b.cursor = [r.name for r in self.b.rows()].index("artist:mimo")
+        self.b.exclude()
+        self.assertEqual(self.hints()["sci-fi"], ("2 → 1", False))            # the sci-fi comic that is berserk, not by mimo
+
+    def test_in_the_mode_any_a_tag_widens_so_no_arrow_is_shown(self):
+        self.b.selection.mode = "any"
+        self.choose("artist:mimo")
+        self.assertEqual(self.hints()["serie:berserk"], ("12", False))
+        self.assertEqual(self.b.found(), 3)
+        self.choose("sci-fi")
+        self.assertEqual(self.b.found(), 5)                                   # mimo's three and the two of sci-fi
+
+    def test_the_rows_are_made_once_for_a_state_and_again_when_it_changes(self):
+        first = self.b.rows()
+        self.assertIs(self.b.rows(), first)
+        self.choose("artist:mimo")
+        self.assertIsNot(self.b.rows(), first)
+        again = self.b.rows()
+        self.b.set_data(groups(), {}, 20, comics())
+        self.assertIsNot(self.b.rows(), again)
+
+
 if __name__ == "__main__":
     unittest.main()

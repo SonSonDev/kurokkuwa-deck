@@ -108,6 +108,8 @@ class App(VaultShelf, ConvertActions, CollectionActions, TagActions, ShelfAction
     def _on_setting(self, key: str) -> None:
         if key == "comics_library.archives":
             self.rescan()                                      # the archives come into the library, or leave it
+        if key == "comics_library.tag_match":
+            self.refresh()                                     # what the choice in the Tags view finds changes
         if key == "general.language":
             use_language(self.settings_store.get(key), self.appearance.language)
         self.dirty = True
@@ -133,6 +135,7 @@ class App(VaultShelf, ConvertActions, CollectionActions, TagActions, ShelfAction
         s, cat = self.state, self.catalogue
         cat.gate.reload()
         if s.view == "tags":
+            s.browser.selection.mode = self.settings_store.get("comics_library.tag_match")
             entries = cat.entries("all", self._sort())             # read once: for the counts and for the comics a choice finds
             s.browser.set_data(cat.tag_rows(entries), cat.colours(), cat.total(), [frozenset(t.lower() for t in e.tags) for e in entries])
             s.set_data([e for e in entries if s.browser.matches(e.tags)] if s.browser.results else [])

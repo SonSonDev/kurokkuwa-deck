@@ -1,5 +1,10 @@
 # Decisions (newest first)
 
+## 2026-12-06 — Counts that narrow, and « all » or « any » of the chosen tags (T3b)
+- Choice: with a choice made, every other row shows `count → remaining` (the comics that carry it, and how many of the found ones would remain), faded when it would find none (`MenuRow.dim`, drawn by the default look). One pass over the comics gives every count; the rows are made once per state (`TagBrowser.rows` caches by data version, choice, mode and chip). The setting `comics_library.tag_match` (default « all ») decides whether a comic must carry every chosen tag or any of them; tags left out always apply. In « any » the counts do not narrow (a tag widens), so only the plain count is shown.
+- Why: combinations that find nothing were discovered only by opening them; the mode was a guess, so it is a setting (options over guesses).
+- Back: drop `_narrowing` and the `dim` flag; the setting can stay.
+
 ## 2026-12-06 — The Tags view chooses several tags and shows what they find without leaving it (T3a)
 - Choice: the two levels (namespaces, then tags) become one list under the strip of chips. A row is chosen with `A` (plus), left out with `X` (minus); « All of {namespace} » (`artist:*`) and « No {namespace} » (`-artist:*`) are chosen like tags. The first row « Show N comics » opens the comics found *inside the Tags view* (`browser.results`), the crumbs name the choice, and Esc returns to the choice, kept (it lives with the app, not on disk). The pure parts are `tagselect.TagSelection` (what is wanted, excluded, how they combine; `holds` is also what the catalogue's filter uses) and `tagbrowser.TagBrowser`. The Library view and its `G` filter are no longer touched by the Tags view: opening a tag used to switch to Library with a filter.
 - Why: one search needed three views and lost its place on Esc; several tags needed typing in `G`. Rename, merge, delete and colour still act on the row under the cursor: a tag row (its own namespace), « All of » (the namespace). Left and Right turn the strip instead of doing nothing.
