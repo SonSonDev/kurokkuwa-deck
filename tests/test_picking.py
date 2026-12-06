@@ -96,6 +96,30 @@ class PickerRules(unittest.TestCase):
         self.ask(p2, "pick.confirm", FakeBrowser(self.entries, cursor=1))                     # on a file: the folder itself
         self.assertEqual(read_result(self.result), ["/lib"])
 
+    def test_enter_chooses_a_folder_and_right_goes_in(self):
+        p = self.picker(dirs=True)
+        self.assertFalse(self.ask(p, "nav.right", FakeBrowser(self.entries, cursor=0)))        # the browser goes in
+        self.assertTrue(self.ask(p, "browser.open", FakeBrowser(self.entries, cursor=0)))
+        self.assertEqual(read_result(self.result), ["/lib/sub"])
+
+    def test_enter_in_an_empty_folder_chooses_it_and_on_a_file_says_no(self):
+        p = self.picker(dirs=True)
+        self.ask(p, "browser.open", FakeBrowser([], cursor=0))
+        self.assertEqual(read_result(self.result), ["/lib"])
+        p2 = self.picker(dirs=True)
+        toasts = []
+        p2.intercept("browser.open", FakeBrowser(self.entries, cursor=1), toasts.append)
+        self.assertEqual((toasts, p2.outcome), (["Not what is asked for"], None))
+
+    def test_several_folders_are_ticked_with_enter_and_confirmed(self):
+        p = self.picker(dirs=True, multiple=True)
+        b = FakeBrowser(self.entries, cursor=0)
+        self.ask(p, "browser.open", b)
+        self.assertEqual((b.toggled, p.outcome), (1, None))
+        b.selected = {"/lib/sub"}
+        self.ask(p, "pick.confirm", b)
+        self.assertEqual(read_result(self.result), ["/lib/sub"])
+
     def test_escape_goes_up_then_cancels_at_the_start_folder(self):
         p = self.picker()
         self.assertFalse(self.ask(p, "nav.cancel", FakeBrowser(self.entries, path="/lib/sub")))   # up one folder
@@ -131,7 +155,7 @@ class PickerRules(unittest.TestCase):
         self.assertEqual(self.picker(kind="image", multiple=True).banner(), "Choose pictures")
         self.assertEqual(self.picker().banner(), "Choose a file")
         self.assertEqual(self.picker(dirs=True).banner(), "Choose a folder")
-        self.assertIn("Start", self.picker(dirs=True).hint())
+        self.assertNotIn("Start", self.picker(dirs=True).hint())             # that button goes home: the hint does not name it
 
     def test_a_finished_picker_ignores_everything_else(self):
         p = self.picker()

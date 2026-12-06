@@ -42,8 +42,10 @@ class Picker:
 
     def hint(self) -> str:
         r = self.request
+        if r.dirs and r.multiple:
+            return tr("Right opens · Enter ticks a folder · Pause confirms · Esc goes back")
         if r.dirs:
-            return tr("Enter opens · Start chooses this folder · Esc goes back")
+            return tr("Right opens · Enter chooses · Left or Esc goes back")
         if r.multiple:
             return tr("Enter or Space selects · Start confirms · Esc goes back")
         return tr("Enter chooses · Esc goes back")
@@ -76,6 +78,16 @@ class Picker:
 
     def _open(self, browser, toast) -> bool:
         entry = browser.current
+        if self.request.dirs:                                  # folders: Right goes in, Enter chooses (Start is the home button)
+            if entry is None:
+                self.choose([browser.path])                    # an empty folder: this one
+            elif not entry.is_dir:
+                toast(tr("Not what is asked for"))
+            elif self.request.multiple:
+                browser.handle("select.toggle", None)
+            else:
+                self.choose([entry.path])
+            return True
         if entry is None or entry.is_dir:
             return False                                       # enter the folder
         if not self.request.accepts(entry.kind, False):
@@ -91,7 +103,8 @@ class Picker:
         r = self.request
         if r.dirs:
             entry = browser.current
-            self.choose([entry.path] if entry is not None and entry.is_dir else [browser.path])
+            ticked = [e.path for e in browser.entries if e.path in browser.selected and e.is_dir] if r.multiple else []
+            self.choose(ticked or ([entry.path] if entry is not None and entry.is_dir else [browser.path]))
             return
         picked = [e.path for e in browser.entries if e.path in browser.selected and r.accepts(e.kind, e.is_dir)]
         if not picked and browser.current is not None and r.accepts(browser.current.kind, browser.current.is_dir):
