@@ -60,6 +60,18 @@ class ChecklistTests(Tmp):
         self.assertNotIn(str(self.home / "Pictures"), self.folders.chosen())
         self.assertIn(("~/Pictures", False), self.labels(layer))            # still listed: a slip is one press from undone
 
+    def test_closing_the_list_forgets_what_was_unchecked(self):
+        extra = self.r / "Trips"
+        extra.mkdir()
+        layer = self.layer(picked=str(extra))
+        layer.handle("folders.add")
+        layer.cursor = [r.path for r in self.folders.rows()].index(str(extra))
+        layer.handle("folders.toggle")                                      # unchecked: still there for a press
+        self.assertIn((str(extra), False), self.labels(layer))
+        layer.after_close()
+        self.assertNotIn((str(extra), False), self.labels(self.layer()))
+        self.assertEqual(self.closed, [True])
+
     def test_the_last_row_and_tab_add_a_folder_through_the_picker(self):
         extra = self.r / "Trips"
         extra.mkdir()

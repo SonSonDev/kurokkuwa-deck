@@ -109,6 +109,10 @@ class LibraryFolders:
                 self._dropped.append(path)
             self.changed = True
 
+    def settle(self) -> None:
+        """The list was closed: what was unchecked during the visit is no longer offered."""
+        self._dropped.clear()
+
     def toggle(self, path: str) -> bool:
         """Check or uncheck a folder; returns whether it is chosen now."""
         path = _norm(path)

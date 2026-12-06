@@ -51,5 +51,10 @@ def folders_layer(folders: LibraryFolders, title: str, add_folder: Callable[[Cal
         return [(tr("Folders"), (["folders.toggle"] if on_folder else []) + ["folders.add"])]
 
     layer = ActionListLayer(title, "folders", rows, on_action, banner, menu=menu)
-    layer.after_close = on_close
+
+    def closed() -> None:
+        folders.settle()
+        on_close()
+
+    layer.after_close = closed
     return layer

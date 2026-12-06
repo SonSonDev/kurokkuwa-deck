@@ -82,6 +82,15 @@ class ChecklistTests(Tmp):
         self.assertTrue(f.toggle(str(self.home / "Pictures")))                                            # one press to undo
         self.assertTrue(f.changed)
 
+    def test_a_folder_unchecked_is_no_longer_offered_once_the_list_was_closed(self):
+        extra = self.mk("Deep/Photos")[0]
+        f = self.folders()
+        f.add(extra)
+        f.toggle(extra)
+        self.assertIn(extra, [r.path for r in f.rows()])
+        f.settle()
+        self.assertNotIn(extra, [r.path for r in f.rows()])
+
     def test_a_folder_added_by_hand_joins_the_list_once(self):
         extra = self.mk("Deep/Photos")[0]
         f = self.folders()
