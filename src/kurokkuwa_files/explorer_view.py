@@ -20,7 +20,7 @@ from kurokkuwa_ui.skin import Skin
 from kurokkuwa_ui.views import Columns, FooterView, HeaderView, PreviewView
 
 from .browser import BrowserState
-from kurokkuwa_media.file_icons import icon_of
+from kurokkuwa_core.file_icons import icon_of
 
 from .browser_screen import SORT_NAMES, crumbs_of, row_view
 from .listing import Listing, SortSpec, list_dir

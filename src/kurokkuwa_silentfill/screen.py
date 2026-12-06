@@ -1,7 +1,7 @@
 """Geometry and drawing of the list screen. Drawing goes through the skin; this module only decides what goes where."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import pygame
 
@@ -52,7 +52,7 @@ def list_viewport(panes: list[Pane]) -> Viewport:
 
 
 def draw_screen(p: Painter, panes: list[Pane], st: ListState, preview: PreviewView, *, server: str, hint_key: str, toast: str,
-                busy: bool, transfer: str = "") -> None:
+                busy: bool, transfer: str = "", icons: bool = True) -> None:
     skin, m = p.skin, p.m
     lay = skin.layout(m, col_heads=False)
     skin.paint_background(p)
@@ -82,8 +82,8 @@ def draw_screen(p: Painter, panes: list[Pane], st: ListState, preview: PreviewVi
         else:
             vp = pane.vp
             first, last = st.top, min(len(shown), st.top + vp.rows)
-            rows = [row_view(i, shown[i], i == st.cursor) for i in range(first, last)]
-            draw_pane_items(p, pane.inner, rows, vp, "list", st.top, len(shown), pane.cols)
+            rows = [row_view(i, shown[i], i == st.cursor, icons) for i in range(first, last)]
+            draw_pane_items(p, pane.inner, rows, vp, "list", st.top, len(shown), replace(pane.cols, icons=icons))
     pending = tr("working…") if busy else ""
     status = "  ·  ".join(x for x in (transfer, pending, " ".join(f"{tr_var(FILTER_LABELS[f])} {n}" for f, n in counts.items() if f != "all" and n)) if x)
     skin.paint_footer(p, pygame.Rect(0, m.height - lay.footer_h, m.width, lay.footer_h), FooterView(hint_key, tr("shortcuts"), status, toast))

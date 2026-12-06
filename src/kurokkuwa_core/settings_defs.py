@@ -30,6 +30,8 @@ REGISTRY.add(S("general.look", "action", N_("Appearance…"),
                N_("The theme and its colours, shared by every Kurokkuwa app."), action="app.look", section=N_("Everywhere")))
 REGISTRY.add(S("general.size", "action", N_("Interface size…"),
                N_("How big text and controls are drawn; Ctrl with + and - changes it too."), action="app.size", section=N_("Everywhere")))
+REGISTRY.add(S("general.icons", "toggle", N_("Show file icons"),
+               N_("Each file and folder carries an icon drawn in the style of the look; turn off for plain names."), True, section=N_("Everywhere")))
 REGISTRY.add(S("general.shortcuts", "action", N_("Customize shortcuts…"),
                N_("Which keys do what in this app."), action="app.keymap", section=N_("Everywhere")))
 
@@ -103,8 +105,6 @@ REGISTRY.add(S(_Explorer + "proportions", "choice", N_("Pane widths"),
                    C("balanced", N_("Balanced"), N_("The list and the preview share the width fairly.")),
                    C("wide_list", N_("Wide list"), N_("More room for names, sizes and dates.")),
                    C("wide_preview", N_("Wide preview"), N_("More room for pictures and text."))), section=N_("Display")))
-REGISTRY.add(S(_Explorer + "icons", "toggle", N_("Show file icons"),
-               N_("Each file and folder carries an icon drawn in the style of the look; turn off for plain names."), True, section=N_("Display")))
 REGISTRY.add(S(_Explorer + "show_hidden", "toggle", N_("Show hidden files"),
                N_("Files whose name starts with a dot are listed; Ctrl+H switches in Files."), False, section=N_("Display")))
 REGISTRY.add(S(_Explorer + "sort_key", "choice", N_("Sort by"),
@@ -350,6 +350,7 @@ REGISTRY.add(S("launcher.reset_order", "action", N_("Reset the order"),
 
 # Keys of earlier versions: the store carries a stored value over to the new key (``viewer.preload`` was shared by
 # pictures and comics and is now one setting in each).
+REGISTRY.rename("explorer.icons", "general.icons")
 REGISTRY.rename("files.archive_limit", "explorer.archive_limit")
 REGISTRY.rename("video.encoder", "videoedit.encoder")
 REGISTRY.rename("video.trim", "videoedit.trim")

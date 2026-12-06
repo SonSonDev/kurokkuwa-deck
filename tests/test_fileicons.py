@@ -5,7 +5,7 @@ import unittest
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
-from kurokkuwa_media.file_icons import FILES, ICON_IDS, PLACES
+from kurokkuwa_core.file_icons import FILES, ICON_IDS, PLACES
 from kurokkuwa_ui import iconshapes as shapes
 from kurokkuwa_ui.fileicons import DIM, MIN_PX, STYLES, IconColors, icon_surface, skin_icon, style_of
 from kurokkuwa_ui.skin import make_skin, skin_class, skin_keys

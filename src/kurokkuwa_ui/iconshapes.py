@@ -1,7 +1,7 @@
 """The drawings behind the file icons: data only, no drawing code (see fileicons.py and docs/ICONS.md).
 
 Two vocabularies for the same ids: strokes on a 48-unit grid (silkscreen and swiss draw them, each its own way) and bitmaps
-(phosphor). The ids are those of `kurokkuwa_media.file_icons`; a test checks that none is missing."""
+(phosphor). The ids are those of `kurokkuwa_core.file_icons`; a test checks that none is missing."""
 from __future__ import annotations
 
 PAGE = "M11 5h19l8 8v30H11z"                    # a page with a folded corner, and the fold

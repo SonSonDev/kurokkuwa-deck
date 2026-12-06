@@ -7,7 +7,7 @@ from kurokkuwa_core.formatting import format_date, format_size
 from kurokkuwa_core.i18n import N_, tr
 from kurokkuwa_ui.views import RowView
 
-from kurokkuwa_media.file_icons import icon_of
+from kurokkuwa_core.file_icons import icon_of
 
 from .listing import Entry
 

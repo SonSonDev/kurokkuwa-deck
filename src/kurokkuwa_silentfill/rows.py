@@ -6,6 +6,7 @@ from datetime import datetime
 
 from kurokkuwa_core.formatting import format_date, format_size
 from kurokkuwa_core.i18n import N_, tr, tr_var
+from kurokkuwa_core.file_icons import icon_of
 from kurokkuwa_ui.views import PreviewView, RowView
 
 from .client import Item
@@ -28,7 +29,12 @@ def one_line(text: str, limit: int = 160) -> str:
     return " ".join(text.split())[:limit]
 
 
-def row_view(index: int, item: Item, focused: bool) -> RowView:
+def _icon(item: Item, name: str) -> str:
+    """A file by its name, a note as text, a link as a web page."""
+    return icon_of(name) if item.kind == "file" else "text" if item.kind == "text" else "html"
+
+
+def row_view(index: int, item: Item, focused: bool, icons: bool = False) -> RowView:
     name = item.title or one_line(item.body or "") or tr("(empty)")
     stem, ext = os.path.splitext(name) if item.kind == "file" else (name, "")
     size = format_size(item.size) if item.size is not None else ""
@@ -37,7 +43,7 @@ def row_view(index: int, item: Item, focused: bool) -> RowView:
     detail = (item.site or "") if item.kind == "link" else size
     meta = "  ·  ".join(x for x in (detail, date) if x)
     return RowView(index, pin + name, pin + (stem or name), ext if stem else "", tr_var(KIND_NAMES.get(item.kind, item.kind)),
-                   False, size, date, meta, focused)
+                   False, size, date, meta, focused, icon_id=_icon(item, name) if icons else "")
 
 
 def preview_view(item: Item | None, *, image=None, snippet: str = "", loading: bool = False) -> PreviewView:

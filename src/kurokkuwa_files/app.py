@@ -487,7 +487,7 @@ class App(VaultFiles, AppShell):
                       hint_key=format_chord(keys[0]) if keys else "–", toast=self._toast,
                       playing=self._bg_label if self.background is not None else "", notes=self.row_notes,
                       cut=self.files.cut_paths | (self.picker.dimmed(self.browser.entries) if self.picker else frozenset()),
-                      title=self.picker.banner() if self.picker else "", hint=self.picker.hint() if self.picker else "", icons=self.settings_store.get("explorer.icons"))
+                      title=self.picker.banner() if self.picker else "", hint=self.picker.hint() if self.picker else "", icons=self.settings_store.get("general.icons"))
         for layer in self.layers:
             layer.draw(p)
         self.skin.paint_foreground(p)

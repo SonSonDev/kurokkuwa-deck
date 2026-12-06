@@ -46,7 +46,7 @@ class RowView:
     focused: bool = False
     selected: bool = False
     cut: bool = False         # waiting in the clipboard to be moved: shown dimmed
-    icon_id: str = ""         # which icon to draw (kurokkuwa_media.file_icons ids); "" : none
+    icon_id: str = ""         # which icon to draw (kurokkuwa_core.file_icons ids); "" : none
     link: bool = False        # a symbolic link: its icon wears a small arrow
     hidden: bool = False      # a name starting with a dot: its icon is faded
     flag: str = ""            # a country code ("jp") drawn as a small flag at the end of the row; a code with no flag ("he"): a label;

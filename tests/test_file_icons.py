@@ -1,7 +1,7 @@
 """Icon ids: every extension answers, the catalogue is whole, the old classification is untouched."""
 import unittest
 
-from kurokkuwa_media.file_icons import FILES, ICON_IDS, PLACES, _BY_EXT, icon_of
+from kurokkuwa_core.file_icons import FILES, ICON_IDS, PLACES, _BY_EXT, icon_of
 from kurokkuwa_media.filekinds import _BY_EXT as KIND_EXT
 
 

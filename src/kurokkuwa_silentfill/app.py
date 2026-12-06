@@ -489,7 +489,7 @@ class App(AppShell):
         keys = self.keymap.keys_for("app.help")
         draw_screen(p, panes, self.state, self._preview(), server=self.connection.origin,
                     hint_key=format_chord(keys[0]) if keys else "–", toast=self._toast, busy=self.worker.pending > 0,
-                    transfer=self._transfer_label())
+                    transfer=self._transfer_label(), icons=self.settings_store.get("general.icons"))
         for layer in self.layers:
             layer.draw(p)
         self.skin.paint_foreground(p)
