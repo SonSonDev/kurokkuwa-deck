@@ -39,14 +39,19 @@ def apply_retention(trash: Trash, days: int, now: float | None = None) -> int:
     return gone
 
 
+def listed(trash: Trash) -> list[TrashEntry]:
+    """What the trash screen lists: not what the vault holds while it is closed."""
+    return [e for e in trash.entries() if trash.shown(e.original)]
+
+
 def trash_layer(trash: Trash, store: SettingsStore, host, notify: Callable[[str], None], on_change: Callable[[], None]) -> ActionListLayer:
     gone = apply_retention(trash, RETENTION_DAYS.get(store.get("files.trash_retention"), 0))
-    state = {"entries": trash.entries()}
+    state = {"entries": listed(trash)}
     if gone:
         notify(trn("{n} old item deleted for good", "{n} old items deleted for good", gone))
 
     def refresh() -> None:
-        state["entries"] = trash.entries()
+        state["entries"] = listed(trash)
         on_change()
 
     def rows() -> list[MenuRow]:

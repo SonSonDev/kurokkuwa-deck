@@ -135,7 +135,7 @@ class ScanSource:
                             is_dir = False
                         if hidden and not self.include_hidden:
                             continue
-                        if self.predicate(de.name, is_dir):
+                        if self.predicate(de.name, is_dir) and not self.is_excluded(de.path):
                             if len(self._entries) >= self.max_results:
                                 self.truncated = True
                                 return

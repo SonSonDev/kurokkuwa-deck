@@ -101,8 +101,9 @@ documentation, the repository and the vault file itself still show that the feat
   a held clipboard and held background music are dropped, dialogs and viewers close.
 - With an editor or a running job open, nothing is closed: the whole window waits behind the prompt.
 - Moves and renames made in the explorer carry the path rules along. `kurokkuwa FILE` of a held file asks the code.
-- **Left (V4, second part)**: picture wall (Gallery), favourites and tag name lists, trash, duplicates, extracted
-  archives; the discreet mark. Copying, moving, deleting or archiving a folder that contains held things is **not** refused: the owner chose to let it happen silently (2026-12-06).
+- Every folder scan (search, kinds of files, the picture wall, the Gallery app) skips what is held, through links too; the
+  trash screen does not list an item whose original place is held (emptying it still empties it, silently).
+- **Left**: the duplicates finder, extracted archives, the lists of tag names; the discreet mark. Copying, moving, deleting or archiving a folder that contains held things is **not** refused: the owner chose to let it happen silently (2026-12-06).
 
 ## 5. Where a protected thing can leak (inventory)
 | Place | What leaks | Treatment |

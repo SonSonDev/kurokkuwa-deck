@@ -46,6 +46,9 @@ class VaultFiles:
             browser.shown = gate.shown
         self.files.on_moved = self._vault_follow
         self.files.on_deleted = self._vault_forget
+        self.trash.shown = lambda original: gate.shown(str(original), True)
+        scan_excluder = self.nav.excluder
+        self.nav.excluder = lambda: self._scan_filter(scan_excluder())
         self.trash.on_purged = lambda originals: self._vault_forget([str(o) for o in originals])
         self._seen_vault = (gate.open, gate.rules)
         if not gate.open and gate.holds_something:
@@ -103,6 +106,11 @@ class VaultFiles:
         except OSError as exc:
             log.warning("the vault could not follow a move: %s", exc)
             self.toast(tr("The vault could not be changed: {error}", error=exc))
+
+    def _scan_filter(self, excluded):
+        """The test every folder scan (search, picture wall, kinds of files) asks: what is held is not found."""
+        shown = self.vault_gate.shown
+        return lambda path: excluded(path) or not shown(path, True)
 
     def _vault_forget(self, paths) -> None:
         """Deleted for good: the rules of those paths go, unless a copy is still in the trash (it may come back)."""

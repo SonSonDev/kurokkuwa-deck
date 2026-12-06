@@ -54,6 +54,7 @@ class Trash:
         self._volumes = volumes          # callable: mount points of removable volumes to look into
         self.on_purged = lambda originals: None       # the application sets it: where deleted items were (the vault)
         self._batch: list[Path] | None = None
+        self.shown = lambda original: True            # the application sets it: what the screens may list (the vault)
 
     # --- which trash for a path
     def _trash_for(self, path: Path) -> Path:

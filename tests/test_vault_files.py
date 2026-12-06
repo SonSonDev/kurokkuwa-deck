@@ -15,7 +15,9 @@ from kurokkuwa_files.app import App
 from kurokkuwa_files.navigation import check_path, complete_path
 from kurokkuwa_files.preview import PreviewLimits, build_preview
 from kurokkuwa_files.text_editor import TextEditorLayer
+from kurokkuwa_files.search import ScanSource, kind_predicate
 from kurokkuwa_files.trash import Trash
+from kurokkuwa_files.trash_screen import listed
 from kurokkuwa_core.vault_rules import Rules
 from kurokkuwa_media.progress import close_stores
 
@@ -74,6 +76,14 @@ class FilesVaultTests(unittest.TestCase):
         self.assertEqual(self.names(), ["note.txt", "open"])          # the link into it goes too
         self.open_vault()
         self.assertEqual(self.names(), ["note.txt", "open", "secret", "way-in"])
+
+    def test_the_cursor_stays_on_the_list_when_rows_disappear(self):
+        self.put("secret")
+        self.app.browser.focus_name("way-in")                   # the last rows, both held
+        self.app.browser.cursor = len(self.app.browser.entries) - 1
+        self.lock()
+        self.assertLess(self.app.browser.cursor, len(self.app.browser.entries))
+        self.assertIsNotNone(self.app.browser.current)
 
     def test_it_stays_hidden_in_a_new_window(self):
         self.put("secret")
@@ -200,6 +210,31 @@ class FilesVaultTests(unittest.TestCase):
         self.put("secret")
         self.delete_for_good(self.home / "secret" / "a.cbz")
         self.assertEqual(self.rules(), {str(self.home / "secret")})
+
+    # --- the picture wall, searches and the trash
+    def test_a_scan_does_not_find_what_is_held_while_locked(self):
+        (self.home / "secret" / "p.png").write_text("x")
+        (self.home / "open" / "q.png").write_text("x")
+        (self.home / "single.png").write_text("x")
+        self.put("secret")
+        self.put("single.png")
+        def found():
+            scan = ScanSource([self.home], kind_predicate({"image"}), is_excluded=self.app.nav.excluder()).start()
+            scan.wait()
+            return sorted(e.name for e in scan.snapshot())
+        self.assertEqual(found(), ["p.png", "q.png", "single.png"])          # open: everything
+        self.lock()
+        self.assertEqual(found(), ["q.png"])                                 # not through the folder, not through the link
+        self.open_vault()
+        self.assertEqual(found(), ["p.png", "q.png", "single.png"])
+
+    def test_the_trash_screen_does_not_list_a_held_item_while_locked(self):
+        self.put("secret")
+        self.app.trash.trash(self.home / "secret")
+        self.app.trash.trash(self.home / "open")
+        self.assertEqual(sorted(e.name for e in listed(self.app.trash)), ["open", "secret"])
+        self.lock()
+        self.assertEqual([e.name for e in listed(self.app.trash)], ["open"])
 
 
 class RulesForgetTests(unittest.TestCase):

@@ -10,6 +10,7 @@ class GatedBrowsing:
     def apply_gate(self) -> None:
         """What may be listed has changed: leave a place that may not be shown any more and forget the way back to it."""
         self._pending = None
+        keep = self.current.name if self.current else None
         if self.site is not None and not self.shown(self.site.file, True):
             self.leave_archive()
         if self.results is not None:
@@ -24,4 +25,6 @@ class GatedBrowsing:
         self._back = [p for p in self._back if self.shown(p, True)]
         self._forward = [p for p in self._forward if self.shown(p, True)]
         self._invalidate()
+        self.cursor = min(self.cursor, max(0, len(self.entries) - 1))      # fewer rows now: stay on the list
         self.reload()
+        self._place_cursor(keep)
