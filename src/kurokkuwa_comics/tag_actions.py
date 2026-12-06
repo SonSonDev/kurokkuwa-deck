@@ -20,8 +20,15 @@ class TagActions:
             self.run_collection_action(action)               # the same two keys manage the collections
             return
         row = b.current
-        if self.state.view != "tags" or row is None:
+        if self.state.view != "tags" or row is None or not self.state.is_list:
             self.toast(tr("Open the Tags view first (V)") if action.startswith("tags.") else tr("Open the Tags or Collections view first (V)"))
+            return
+        if action == "tags.exclude":
+            if not b.exclude():
+                self.toast(tr("Only a tag, or all the tags of a namespace, can be left out"))
+            return
+        if row.kind in ("show", "clear"):
+            self.toast(tr("Choose a tag first"))
             return
         if row.kind == "none":
             self.toast(tr("This row stands for the comics that have no tag here"))

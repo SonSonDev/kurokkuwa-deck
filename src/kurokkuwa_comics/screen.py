@@ -92,11 +92,10 @@ def draw_list(p: Painter, area: pygame.Rect, state: ShelfState) -> None:
     if not rows:
         skin.paint_message(p, area, tr("No tags yet"), tr("Tag comics with the T key"))
         return
-    title = source.title if tags else ""
-    head_h = skin.gallery_header_h(m) if title else 0
-    if head_h:
-        skin.paint_gallery_header(p, pygame.Rect(area.x, area.y, area.w, head_h), title, len(rows))
     row_h = m.px(skin.layer_row_u)
+    head_h = row_h if tags else 0                                       # the strip of namespaces
+    if head_h:
+        skin.paint_chips(p, pygame.Rect(area.x, area.y, area.w, head_h), state.browser.chips())
     body = pygame.Rect(area.x, area.y + head_h, area.w, area.h - head_h)
     visible = max(1, body.h // row_h)
     source.top = scroll_to(source.top, source.cursor, visible, len(rows))
@@ -106,7 +105,9 @@ def draw_list(p: Painter, area: pygame.Rect, state: ShelfState) -> None:
             break
         r = rows[idx]
         rect = pygame.Rect(body.x, body.y + i * row_h, body.w, row_h)
-        skin.paint_menu_row(p, rect, MenuRow(r.label, r.hint, None, state.zone == "grid" and idx == source.cursor))
+        mark = getattr(r, "state", "") if tags and r.kind in ("tag", "all", "none") else None      # a tag can be chosen; a collection cannot
+        skin.paint_menu_row(p, rect, MenuRow(r.label, r.hint, None if mark is None else bool(mark), state.zone == "grid" and idx == source.cursor,
+                                             "sign", mark == "-"))
         slot = getattr(r, "slot", None)
         if slot is not None:
             p.fill(pygame.Rect(rect.x, rect.y + m.px(2), m.px(5), rect.h - m.px(4)), skin.tag_colour(slot))

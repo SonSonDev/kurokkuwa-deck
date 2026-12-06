@@ -7,7 +7,7 @@ from kurokkuwa_comics.state import ShelfState
 from kurokkuwa_media import tagging
 from kurokkuwa_media.collections import Collection
 
-ACTS = ("shelf.undo_tags", "shelf.open", "shelf.read_now", "shelf.mark", "shelf.select", "shelf.select_all", "shelf.tag", "shelf.favourite", "shelf.collect",
+ACTS = ("tags.exclude", "shelf.undo_tags", "shelf.open", "shelf.read_now", "shelf.mark", "shelf.select", "shelf.select_all", "shelf.tag", "shelf.favourite", "shelf.collect",
         "shelf.reorder", "shelf.convert", "shelf.vault", "manage.rename", "manage.delete", "tags.merge", "tags.colour", "shelf.filter_next", "shelf.filter_prev",
         "shelf.filter_tags", "shelf.bigger", "shelf.smaller", "shelf.view_next", "shelf.sort", "shelf.folders", "shelf.rescan")
 
@@ -47,18 +47,22 @@ class Menu(unittest.TestCase):
         s = ShelfState()
         s.view = "tags"
         s.browser.set_data([tagging.NamespaceRow("artist", (("artist:mimo", 2),), 2), tagging.NamespaceRow("", (("sci-fi", 1),), 1)], {}, total=5)
-        got = what(s)                                                          # on the namespace « artist »
-        self.assertTrue({"manage.rename", "manage.delete", "tags.colour", "shelf.open"} <= got)
-        self.assertNotIn("tags.merge", got)                                    # a namespace is not merged
+        got = what(s)                                                          # on a tag, under « All »
+        self.assertTrue({"manage.rename", "manage.delete", "tags.colour", "tags.merge", "tags.exclude", "shelf.open"} <= got)
         self.assertFalse({"shelf.tag", "shelf.mark", "shelf.filter_next", "shelf.bigger", "shelf.filter_tags"} & got)
-        s.browser.open()
+        s.browser.step_space(1)                                                # under the chip « artist »: the row for all of them
+        got = what(s)
+        self.assertTrue({"manage.rename", "manage.delete", "tags.colour", "tags.exclude"} <= got)
+        self.assertNotIn("tags.merge", got)                                    # a namespace is not merged
         s.browser.move("nav.down")                                             # a tag
         self.assertTrue({"tags.merge", "manage.rename", "manage.delete"} <= what(s))
-        s.browser.move("nav.last")                                             # the « No artist » row: nothing to manage
-        self.assertFalse({"tags.merge", "manage.rename", "manage.delete", "tags.colour"} & what(s))
-        s.browser.back()
-        s.browser.cursor = 1                                                   # the plain tags: no colour, no namespace to rename
+        s.browser.move("nav.last")                                             # the « No artist » row: nothing to manage, nothing to leave out
+        self.assertFalse({"tags.merge", "manage.rename", "manage.delete", "tags.colour", "tags.exclude"} & what(s))
+        s.browser.step_space(1)                                                # the plain tags: no colour, no namespace to rename
         self.assertFalse({"tags.colour"} & what(s))
+        s.browser.open()                                                       # choose it: the rows that show and clear are not tags
+        s.browser.cursor = 0
+        self.assertFalse({"tags.merge", "manage.rename", "manage.delete", "tags.colour", "tags.exclude"} & what(s))
 
     def test_the_collections_list_and_a_collection(self):
         s = ShelfState()

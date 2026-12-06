@@ -133,8 +133,10 @@ class App(VaultShelf, ConvertActions, CollectionActions, TagActions, ShelfAction
         s, cat = self.state, self.catalogue
         cat.gate.reload()
         if s.view == "tags":
-            s.browser.set_data(cat.tag_rows(), cat.colours(), cat.total())
-            s.set_data([])
+            entries = cat.entries("all", self._sort())             # read once: for the counts and for the comics a choice finds
+            s.browser.set_data(cat.tag_rows(entries), cat.colours(), cat.total(), [frozenset(t.lower() for t in e.tags) for e in entries])
+            s.set_data([e for e in entries if s.browser.matches(e.tags)] if s.browser.results else [])
+            self.dirty = True
             return
         if s.view == "continue":
             entries = cat.continuing(500)                      # started and not finished, the latest first (no filter applies)
@@ -233,8 +235,8 @@ class App(VaultShelf, ConvertActions, CollectionActions, TagActions, ShelfAction
     def _crumbs(self) -> tuple[str, ...]:
         s = self.state
         out = [tr_var(VIEW_NAMES[s.view])]
-        if s.view == "tags" and s.browser.title:
-            out.append(s.browser.title)
+        if s.view == "tags" and s.browser.results:
+            out += s.browser.labels()
         if s.view == "collections" and s.collection is not None:
             out.append(s.collection_name)
         if s.filter != "all":
@@ -262,7 +264,7 @@ class App(VaultShelf, ConvertActions, CollectionActions, TagActions, ShelfAction
         bar_h = skin.viewer_bar_h(m)                         # a slim bar like the gallery's: the covers get the room
         n = len(self.state.entries)
         count = trn("{n} comic", "{n} comics", n)
-        if self.state.view == "tags":
+        if self.state.view == "tags" and self.state.is_list:
             count = trn("{n} tag", "{n} tags", sum(g.values for g in self.state.browser.groups))
         elif self.state.is_list:
             count = trn("{n} collection", "{n} collections", len(self.state.clist.items))

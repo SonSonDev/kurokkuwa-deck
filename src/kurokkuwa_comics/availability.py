@@ -51,7 +51,7 @@ def available(s: ShelfState, action: str, collections_ok: bool = True) -> bool:
     if action in ("manage.rename", "manage.delete"):
         if s.view == "tags":
             row = s.browser.current
-            if row is None or row.kind == "none":
+            if row is None or row.kind in ("none", "show", "clear"):
                 return False
             return row.kind == "tag" or bool(s.browser.namespace_under_cursor)
         if s.view == "collections":
@@ -64,5 +64,7 @@ def available(s: ShelfState, action: str, collections_ok: bool = True) -> bool:
         row = s.browser.current if s.view == "tags" else None
         return row is not None and row.kind == "tag"
     if action == "tags.colour":
-        return s.view == "tags" and s.browser.current is not None and s.browser.current.kind != "none" and bool(s.browser.namespace_under_cursor)
+        return s.view == "tags" and s.is_list and bool(s.browser.namespace_under_cursor) and s.browser.current.kind not in ("none", "show", "clear")
+    if action == "tags.exclude":
+        return s.view == "tags" and s.is_list and s.browser.current is not None and s.browser.current.kind in ("tag", "all")
     return True

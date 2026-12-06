@@ -1,5 +1,10 @@
 # Decisions (newest first)
 
+## 2026-12-06 — The Tags view chooses several tags and shows what they find without leaving it (T3a)
+- Choice: the two levels (namespaces, then tags) become one list under the strip of chips. A row is chosen with `A` (plus), left out with `X` (minus); « All of {namespace} » (`artist:*`) and « No {namespace} » (`-artist:*`) are chosen like tags. The first row « Show N comics » opens the comics found *inside the Tags view* (`browser.results`), the crumbs name the choice, and Esc returns to the choice, kept (it lives with the app, not on disk). The pure parts are `tagselect.TagSelection` (what is wanted, excluded, how they combine; `holds` is also what the catalogue's filter uses) and `tagbrowser.TagBrowser`. The Library view and its `G` filter are no longer touched by the Tags view: opening a tag used to switch to Library with a filter.
+- Why: one search needed three views and lost its place on Esc; several tags needed typing in `G`. Rename, merge, delete and colour still act on the row under the cursor: a tag row (its own namespace), « All of » (the namespace). Left and Right turn the strip instead of doing nothing.
+- Back: restore `tagbrowser.py` and the Tags branches of `screen.py`, `state.py`, `shelf_actions.py` from the previous commit.
+
 ## 2026-12-06 — `TypeAheadLayer`: a line to type, chips and the rows that fit (T2)
 - Choice: a toolkit layer made of a text field, an optional strip of chips and a list that follows the typing. It only handles keys (Up/Down move, Left/Right change the chip, Tab completes, Enter picks, Esc closes) and drawing; a *model* (`TypeAheadModel`) says what the rows are, what the chips mean and what Enter does (`pick` returns None to close, "" to stay open, a text to show an error). Comics uses it for « New tag… » (`newtag.py`); the same layer serves other lists with a search line.
 - Why: adding a tag among hundreds needed two screens (a namespace, then a value) and no suggestions; typing, chips and suggestions are one thing. Left and Right are the chips and not the text cursor: the typed words are short, and a gamepad has nothing else for the chips.

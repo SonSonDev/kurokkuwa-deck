@@ -44,7 +44,7 @@ class ShelfState:
     @property
     def is_list(self) -> bool:
         """The screen is a list (tags, collections), not a grid of covers."""
-        return self.view == "tags" or (self.view == "collections" and self.collection is None)
+        return (self.view == "tags" and not self.browser.results) or (self.view == "collections" and self.collection is None)
 
     def reorder_scope(self) -> tuple[str, object] | None:
         """What the comics on screen may be reordered within: ("collection", id) inside a whole collection, ("tag", name) on the
@@ -100,8 +100,11 @@ class ShelfState:
 
     def _in_list(self, action: str, page_rows: int) -> bool:
         """The Tags and Collections views are lists: up and down move; going up a level, or out, is for B and Escape alone."""
-        if action not in ("nav.left", "nav.right"):
-            (self.browser if self.view == "tags" else self.clist).move(action, max(1, page_rows * 3))
+        if action in ("nav.left", "nav.right"):
+            if self.view == "tags":
+                self.browser.step_space(1 if action == "nav.right" else -1)     # the strip of namespaces
+            return False
+        (self.browser if self.view == "tags" else self.clist).move(action, max(1, page_rows * 3))
         return False
 
     def _in_rail(self, action: str) -> bool:
@@ -153,6 +156,7 @@ class ShelfState:
 
     def show_view(self, view: str) -> None:
         self.view, self.cursor, self.scroll = view, 0, 0
+        self.browser.results = False                         # leaving the Tags view closes the comics found (the choice stays)
         self.selected.clear()
         self.collection, self.collection_name, self.grab = None, "", None
 

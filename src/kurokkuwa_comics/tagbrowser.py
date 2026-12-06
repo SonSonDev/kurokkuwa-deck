@@ -1,8 +1,9 @@
-"""The Tags view as a list with two levels: the namespaces, then the tags of one namespace. Pure: no Pygame.
+"""The Tags view: one list of the tags with a strip of namespaces above it, to choose several and see the comics they find. Pure.
 
-Level 1 lists the namespaces (and « no namespace » for the plain tags) with how many tags and comics each holds; level 2 lists
-the tags of the chosen one, after a row that stands for all of them (`serie:*`). Opening a tag asks the shelf to show only the
-comics that carry it. The colour of each row is its namespace's palette slot (tagging.namespace_slot)."""
+The strip (`space`: every tag, one namespace, or the tags without one) narrows the list; inside a namespace the first row stands for
+all its tags (`artist:*`) and the last for the comics without any (`-artist:*`). Enter chooses a tag, X excludes it, and the first
+row shows the comics found: they open in the same view (`results`), and Esc comes back to the choice, which is kept. The colour of
+a row is its namespace's palette slot (tagging.namespace_slot)."""
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -10,16 +11,20 @@ from dataclasses import dataclass
 
 from kurokkuwa_core.i18n import tr, trn
 from kurokkuwa_media import tagging
+from kurokkuwa_ui.views import ChipsView
+
+from .tagselect import TagSelection
 
 
 @dataclass(frozen=True)
 class TagRow:
-    kind: str                   # "ns" (a namespace), "all" (every tag of it), "tag", or "none" (the comics without a tag of it)
+    kind: str                   # "show" (the comics found), "tag", "all" (every tag of the namespace), "none" (comics without one), "clear"
     label: str
-    hint: str                   # "3 tags · 12 comics"
+    hint: str                   # the comics it holds, or what it does
     slot: int | None            # palette slot of the namespace; None: no colour
-    name: str                   # the namespace for "ns", the selector (`serie:*`) for "all", the full tag for "tag"
+    name: str                   # the selector (`artist:*`, `-artist:*`) or the full tag; "" for "show" and "clear"
     comics: int = 0
+    state: str = ""             # "+" wanted, "-" excluded, "" not chosen (a row that can be chosen)
 
 
 class TagBrowser:
@@ -27,16 +32,21 @@ class TagBrowser:
         self.groups: list[tagging.NamespaceRow] = []
         self.total = 0                      # comics in the library: those without any tag of a namespace are total - its comics
         self.chosen: dict[str, int] = {}
-        self.space: str | None = None       # the namespace opened (level 2); None: level 1
+        self.comics: list[frozenset[str]] = []   # the tags of each comic (lower case), to count what a choice finds
+        self.space: str | None = None       # the namespace in view; "" the tags without one; None every tag
+        self.selection = TagSelection()
+        self.results = False                # the comics found are shown instead of the list
         self.cursor = 0
         self.top = 0
 
-    def set_data(self, groups: Sequence[tagging.NamespaceRow], chosen: dict[str, int], total: int = 0) -> None:
+    def set_data(self, groups: Sequence[tagging.NamespaceRow], chosen: dict[str, int], total: int = 0,
+                 comics: Sequence[frozenset[str]] = ()) -> None:
         """New data; the cursor stays on the same row when it still exists, else on its neighbour."""
         keep = self.current
-        self.groups, self.chosen, self.total = list(groups), dict(chosen), total
+        self.groups, self.chosen, self.total, self.comics = list(groups), dict(chosen), total, list(comics)
         if self.space is not None and not any(g.namespace == self.space for g in self.groups):
             self.space = None                                  # the namespace was emptied meanwhile
+        self.selection.keep({n.lower() for g in self.groups for n, _ in g.tags})
         rows = self.rows()
         if keep is not None:
             for i, r in enumerate(rows):
@@ -45,23 +55,57 @@ class TagBrowser:
                     return
         self.cursor = min(self.cursor, max(0, len(rows) - 1))
 
+    # --- what the choice finds
+    def found(self) -> int:
+        """How many comics the choice finds."""
+        return sum(1 for tags in self.comics if self.selection.matches(tags))
+
+    def matches(self, tags) -> bool:
+        return self.selection.matches(tags)
+
+    # --- the strip
+    def spaces(self) -> list[str | None]:
+        return [None, *(g.namespace for g in self.groups)]
+
+    def chips(self) -> ChipsView:
+        spaces = self.spaces()
+        labels = tuple(tr("All") if s is None else s or tr("none") for s in spaces)
+        slots = tuple(tagging.namespace_slot(s, self.chosen) if s else None for s in spaces)
+        return ChipsView(labels, spaces.index(self.space) if self.space in spaces else 0, slots)
+
+    def step_space(self, step: int) -> None:
+        spaces = self.spaces()
+        at = spaces.index(self.space) if self.space in spaces else 0
+        self.space, self.cursor, self.top = spaces[(at + step) % len(spaces)], 0, 0
+        if self.selection:
+            self.cursor = 1                                    # past the row that shows the comics
+
+    # --- the rows
     def rows(self) -> list[TagRow]:
+        out: list[TagRow] = []
+        if self.selection:
+            out.append(TagRow("show", trn("Show {n} comic", "Show {n} comics", self.found()), "", None, "", self.found()))
+        sel = self.selection
         if self.space is None:
-            return [TagRow("ns", g.namespace or tr("(no namespace)"),
-                           trn("{n} tag", "{n} tags", g.values) + " · " + trn("{n} comic", "{n} comics", g.comics),
-                           tagging.namespace_slot(g.namespace, self.chosen), g.namespace, g.comics) for g in self.groups]
-        group = next(g for g in self.groups if g.namespace == self.space)
-        slot = tagging.namespace_slot(self.space, self.chosen)
-        out = []
-        if self.space:
-            out.append(TagRow("all", tr("All of {namespace}", namespace=self.space), trn("{n} comic", "{n} comics", group.comics),
-                              slot, f"{self.space}:*", group.comics))
-        out += [TagRow("tag", tagging.split_tag(name)[1] if self.space else name, str(count), slot, name, count)
-                for name, count in group.tags]
-        without = self.total - group.comics
-        if without > 0:                                        # the comics that have no tag here: found by asking for none of them
-            label = tr("No {namespace}", namespace=self.space) if self.space else tr("No plain tag")
-            out.append(TagRow("none", label, trn("{n} comic", "{n} comics", without), slot, f"-{self.space}:*", without))
+            for g in self.groups:
+                slot = tagging.namespace_slot(g.namespace, self.chosen)
+                out += [TagRow("tag", name, str(count), slot, name, count, sel.state(name)) for name, count in g.tags]
+        else:
+            group = next(g for g in self.groups if g.namespace == self.space)
+            slot = tagging.namespace_slot(self.space, self.chosen)
+            if self.space:
+                every = f"{self.space}:*"
+                out.append(TagRow("all", tr("All of {namespace}", namespace=self.space), trn("{n} comic", "{n} comics", group.comics),
+                                  slot, every, group.comics, sel.state(every)))
+            out += [TagRow("tag", tagging.split_tag(name)[1] if self.space else name, str(count), slot, name, count, sel.state(name))
+                    for name, count in group.tags]
+            without = self.total - group.comics
+            if without > 0:                                    # the comics that have no tag here: found by asking for none of them
+                label = tr("No {namespace}", namespace=self.space) if self.space else tr("No plain tag")
+                none = f"-{self.space}:*"
+                out.append(TagRow("none", label, trn("{n} comic", "{n} comics", without), slot, none, without, sel.state(none)))
+        if self.selection:
+            out.append(TagRow("clear", tr("Clear the choice"), "", None, ""))
         return out
 
     @property
@@ -71,9 +115,12 @@ class TagBrowser:
 
     @property
     def title(self) -> str:
-        return "" if self.space is None else (self.space or tr("(no namespace)"))
+        return ""
 
-    # --- moving
+    def labels(self) -> tuple[str, ...]:
+        return self.selection.labels()
+
+    # --- moving and choosing
     def move(self, action: str, page: int = 8) -> None:
         n = len(self.rows())
         step = {"nav.up": -1, "nav.down": 1, "nav.page_up": -page, "nav.page_down": page}.get(action)
@@ -85,40 +132,60 @@ class TagBrowser:
             self.cursor = max(0, n - 1)
 
     def open(self) -> str | None:
-        """Enter: a namespace opens; a tag, or « all of it », returns its selector for the shelf to filter by."""
+        """Enter on the row: "show" opens the comics found, "clear" forgets the choice, and a tag is chosen (taken back when it
+        was chosen). Returns what happened ("show", "clear", "chose") or None when there was no row."""
         row = self.current
         if row is None:
             return None
-        if row.kind == "ns":
-            self.space, self.cursor, self.top = row.name, 0, 0
-            return None
-        return row.name
+        if row.kind == "show":
+            self.results, self.cursor, self.top = True, 0, 0
+            return "show"
+        if row.kind == "clear":
+            self.selection.clear()
+            self.cursor = min(self.cursor, max(0, len(self.rows()) - 1))
+            return "clear"
+        self.selection.toggle(row.name)
+        self._follow(row)
+        return "chose"
+
+    def _follow(self, row: TagRow) -> None:
+        """The rows shift when the first choice adds the row that shows the comics (or the last takes it away): stay on the tag."""
+        for i, r in enumerate(self.rows()):
+            if (r.kind, r.name) == (row.kind, row.name):
+                self.cursor = i
+                return
+
+    def exclude(self) -> bool:
+        """X on the row: leave this tag out of what is found. False for a row that cannot be excluded."""
+        row = self.current
+        if row is None or row.kind not in ("tag", "all"):
+            return False
+        self.selection.toggle(row.name, exclude=True)
+        self._follow(row)
+        return True
 
     def back(self) -> bool:
-        """Esc or left: from a namespace to the list of them. False when already at the first level."""
-        if self.space is None:
+        """Esc or B: from the comics found back to the choice (kept). False when the list is already shown."""
+        if not self.results:
             return False
-        space, self.space, self.top = self.space, None, 0
-        self.cursor = next((i for i, g in enumerate(self.groups) if g.namespace == space), 0)
+        self.results, self.cursor, self.top = False, 0, 0
         return True
 
     # --- what an action on the row would touch
     def tags_under_cursor(self) -> list[str]:
         """The full tag names the current row stands for: one tag, or every tag of a namespace."""
         row = self.current
-        if row is None:
-            return []
+        if row is None or row.kind in ("none", "show", "clear"):
+            return []                                          # not a tag: nothing to rename or delete
         if row.kind == "tag":
             return [row.name]
-        if row.kind == "none":
-            return []                                          # it stands for comics, not for tags: nothing to rename or delete
-        group = next((g for g in self.groups if g.namespace == (row.name if row.kind == "ns" else self.space)), None)
+        group = next((g for g in self.groups if g.namespace == self.space), None)
         return [n for n, _ in group.tags] if group else []
 
     @property
     def namespace_under_cursor(self) -> str | None:
         """The namespace the current row belongs to (None: no row; "": the plain tags)."""
         row = self.current
-        if row is None:
+        if row is None or row.kind in ("show", "clear"):
             return None
-        return row.name if row.kind == "ns" else self.space
+        return tagging.split_tag(row.name)[0] if row.kind == "tag" else self.space

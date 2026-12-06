@@ -17,6 +17,7 @@ from kurokkuwa_media.library import Library
 from kurokkuwa_media.scanner import ARCHIVE_EXTENSIONS
 from kurokkuwa_media.progress import ProgressStore
 
+from .tagselect import holds
 from .tagwrites import TagWrites
 
 FILTERS = ("all", "unread", "reading", "finished")
@@ -102,18 +103,10 @@ def single_tag(selectors) -> str:
 
 
 def _tagged(entry: Entry, selectors) -> bool:
-    """Every selector holds for the comic. A selector is a tag name, `artist:*` (any tag of a namespace; `:*`: any tag without one),
-    or either of them behind a minus (`-artist:*`: no tag of that namespace; `-sci-fi`: not that tag)."""
+    """Every selector holds for the comic (see `tagselect.holds` for what a selector is)."""
     names = {t.lower() for t in entry.tags}
-    spaces = {tagging.split_tag(t)[0].lower() for t in entry.tags}
-
-    def holds(selector: str) -> bool:
-        want = not selector.startswith("-") or selector == "-"
-        body = selector[1:] if selector.startswith("-") and selector != "-" else selector
-        found = (body[:-2].lower() in spaces) if body.endswith(":*") else body.lower() in names
-        return found == want
-
-    return all(holds(s) for s in selectors)
+    spaces = {tagging.split_tag(t)[0].lower() for t in names}
+    return all(holds(s, names, spaces) for s in selectors)
 
 
 def _wanted(entry, filter: str) -> bool:
@@ -214,15 +207,17 @@ class Catalogue(TagWrites):
             self.library.add_favourite(p) if on else self.library.remove_favourite(p)
         return on
 
-    def tag_rows(self) -> list[tagging.NamespaceRow]:
-        """The two-level list of tags, counted over the comics the gate lets through (not over every file the explorer tagged)."""
+    def tag_rows(self, entries: list[Entry] | None = None) -> list[tagging.NamespaceRow]:
+        """The tags by namespace, counted over the comics the gate lets through (not over every file the explorer tagged).
+        `entries` are those comics when the caller has read them already."""
+        entries = self.entries() if entries is None else entries
         counts: dict[str, int] = {}
-        for e in self.entries():
+        for e in entries:
             for name in e.tags:
                 counts[name] = counts.get(name, 0) + 1
         groups: dict[str, list[tuple[str, int]]] = {}
         comics: dict[str, set[str]] = {}
-        for e in self.entries():
+        for e in entries:
             for name in e.tags:
                 comics.setdefault(tagging.split_tag(name)[0], set()).add(e.path)
         for name, n in counts.items():

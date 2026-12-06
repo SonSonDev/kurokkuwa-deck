@@ -1,5 +1,4 @@
 {
- "(no namespace)": "(sans espace)",
  "A checks  ·  Left/Right: namespace  ·  B closes": "A coche  ·  Gauche/Droite : espace  ·  B ferme",
  "A collection has this name already": "Une collection porte déjà ce nom",
  "A comic you have started, and not finished, is listed here": "Une BD commencée et non terminée est listée ici",
@@ -19,9 +18,11 @@
  "Bigger covers": "Couvertures plus grandes",
  "Cancel": "Annuler",
  "Carry it with the arrows  ·  A drops it  ·  B puts it back": "Déplacez-la avec les flèches  ·  A la dépose  ·  B la remet",
+ "Choose a tag first": "Choisissez d’abord un tag",
  "Choose a tag to merge": "Choisissez un tag à fusionner",
  "Choose the folders that hold them with the Actions menu": "Choisissez les dossiers qui les contiennent avec le menu Actions",
  "Choose the folders…": "Choisir les dossiers…",
+ "Clear the choice": "Effacer le choix",
  "Collection": "Collection",
  "Collection made": "Collection créée",
  "Collections": "Collections",
@@ -59,6 +60,7 @@
   "other": "Il est retiré de {n} BD."
  },
  "Its name": "Son nom",
+ "Leave the tag out": "Exclure le tag",
  "Library": "Bibliothèque",
  "Look for new comics": "Chercher de nouvelles BD",
  "Looking for comics…": "Recherche des BD…",
@@ -88,6 +90,7 @@
  "Nothing read yet": "Rien de lu pour l'instant",
  "Nothing to continue": "Rien à reprendre",
  "Only a .zip, .rar, .7z, .cbr or .cb7 can be converted": "Seuls un .zip, .rar, .7z, .cbr ou .cb7 peuvent être convertis",
+ "Only a tag, or all the tags of a namespace, can be left out": "Seul un tag, ou tous les tags d’un espace de noms, peut être exclu",
  "Open the Tags or Collections view first (V)": "Ouvrez d'abord la vue Tags ou Collections (V)",
  "Open the Tags view first (V)": "Ouvrez d'abord la vue Tags (V)",
  "Order of the shelf": "Ordre de l'étagère",
@@ -124,6 +127,10 @@
  "Show in Files": "Montrer dans l'explorateur",
  "Show only a tag…": "Montrer un seul tag…",
  "Show only the comics tagged": "Montrer seulement les BD portant le tag",
+ "Show {n} comic": {
+  "one": "Voir {n} comic",
+  "other": "Voir {n} comics"
+ },
  "Smaller covers": "Couvertures plus petites",
  "Sort by…": "Trier par…",
  "Start of the tag, or artist:mimo": "Début du tag, ou artist:mimo",

@@ -96,12 +96,10 @@ class ShelfActions:
         if s.view == "collections" and s.collection is None:
             self._open_collection_row()
             return
-        if s.view == "tags":
-            selector = s.browser.open()                      # a namespace opens; a tag shows its comics on the shelf
-            if selector:
-                s.tags = [selector]
-                s.show_view("library")
-                self.refresh()
+        if s.view == "tags" and s.is_list:
+            if s.browser.open() == "show":                   # the comics a choice finds open in this view; Esc comes back to the choice
+                s.zone = "grid"
+            self.refresh()
             return
         e = s.current
         if e is not None:
@@ -138,7 +136,7 @@ class ShelfActions:
         if s.selected:
             s.selected.clear()
         elif s.view == "tags" and s.browser.back():
-            return
+            self.refresh()
         elif s.view == "collections" and s.collection is not None:
             s.close_collection()
             self.refresh()

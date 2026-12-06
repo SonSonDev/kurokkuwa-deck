@@ -296,14 +296,14 @@ class StateTests(unittest.TestCase):
         s.move("nav.down")
         self.assertIsNone(s.current)
 
-    def test_lists_ignore_left_and_right_so_that_nothing_is_left_by_accident(self):
+    def test_left_and_right_turn_the_strip_of_a_list_and_never_leave_it(self):
         s = self.state()
         s.view = "tags"
         s.browser.set_data([tagging.NamespaceRow("artist", (("artist:mimo", 2),), 2)], {}, total=3)
-        s.browser.open()                                                      # inside the namespace
-        s.move("nav.left")
-        s.move("nav.right")
+        s.move("nav.right")                                                   # they turn the strip of namespaces, nothing more
         self.assertEqual((s.zone, s.browser.space), ("grid", "artist"))
+        s.move("nav.left")
+        self.assertEqual((s.zone, s.browser.space), ("grid", None))
         s.rail = True
         s.move("nav.left")
         self.assertEqual(s.zone, "grid")
@@ -722,44 +722,79 @@ class ShelfTests(AppCase):
         self.go(app, "tags")
         self.assertEqual(app.state.view, "tags")
 
-    def test_the_tags_view_lists_namespaces_then_tags_then_shows_the_comics(self):
+    def chip(self, app, space):
+        """Step the strip of namespaces until it is on `space` (None: every tag)."""
+        for _ in range(12):
+            if app.state.browser.space == space:
+                return
+            self.press(app, "right")
+        self.fail(f"no chip {space!r}")
+
+    def choose(self, app, name, key="enter"):
+        b = app.state.browser
+        b.cursor = [r.name for r in b.rows()].index(name)
+        self.press(app, key)
+
+    def test_the_tags_view_lists_the_tags_chooses_several_and_shows_the_comics_inside_the_view(self):
         app = self.make()
         self.settle(app)
         self.tagged_library(app)
         self.open_tags(app)
-        self.assertEqual([r.name for r in app.state.browser.rows()], ["artist", "serie", ""])
-        self.press(app, "down", "enter")                                      # the serie namespace
-        self.assertEqual([r.label for r in app.state.browser.rows()], ["All of serie", "berserk", "vinland", "No serie"])
-        self.assertEqual(app._crumbs(), ("Tags", "serie"))
-        self.press(app, "down", "enter")                                      # serie:berserk: back to the shelf, filtered
-        self.assertEqual((app.state.view, app.state.tags), ("library", ["serie:berserk"]))
-        self.assertEqual([e.title for e in app.state.entries], ["Series 01", "Series 02", "Series 03"])
-        self.assertEqual(app._crumbs()[-1], "#serie:berserk")
+        self.assertEqual([r.name for r in app.state.browser.rows()], ["artist:mimo", "serie:berserk", "serie:vinland", "sci-fi"])
+        self.assertEqual(app.state.browser.chips().labels, ("All", "artist", "serie", "none"))
+        self.press(app, "down", "enter")                                      # serie:berserk is chosen; the cursor stays on it
+        self.assertEqual(app.state.browser.current.name, "serie:berserk")
+        self.assertEqual(app.state.browser.rows()[0].label, "Show 3 comics")
+        self.choose(app, "sci-fi")                                            # two tags: the comics that carry both
+        self.assertEqual(app.state.browser.rows()[0].label, "Show 1 comic")
+        self.press(app, "home", "enter")                                      # the row that shows them
+        self.assertEqual((app.state.view, app.state.tags, app.state.browser.results), ("tags", [], True))
+        self.assertEqual([e.title for e in app.state.entries], ["Series 01"])
+        self.assertEqual(app._crumbs(), ("Tags", "#serie:berserk", "#sci-fi"))
+        self.press(app, "escape")                                             # back to the choice, kept
+        self.assertEqual((app.state.view, app.state.browser.results, app.state.browser.selection.wanted), ("tags", False, ["serie:berserk", "sci-fi"]))
+        self.assertEqual(app.state.browser.cursor, 0)
+        self.press(app, "escape")
+        self.assertEqual(app.state.zone, "rail")                              # the next Escape goes to the menu; the choice is still there
+        self.assertTrue(app.state.browser.selection)
+
+    def test_the_library_filter_is_not_touched_by_the_tags_view(self):
+        app = self.make()
+        self.settle(app)
+        self.tagged_library(app)
+        self.open_tags(app)
+        self.choose(app, "serie:berserk")
+        self.press(app, "home", "enter", "escape", "escape")
+        self.go(app, "library")
+        self.assertEqual((app.state.tags, len(app.state.entries)), ([], 6))
 
     def test_the_none_row_shows_the_comics_without_any_tag_of_the_namespace(self):
         app = self.make()
         self.settle(app)
         self.tagged_library(app)                                              # serie on four of the six comics
         self.open_tags(app)
-        self.press(app, "down", "enter", "end")                               # the last row of the serie namespace
+        self.chip(app, "serie")
+        self.press(app, "end")                                                # nothing is chosen yet: the none row is the last
         row = app.state.browser.current
         self.assertEqual((row.kind, row.label, row.hint, row.name), ("none", "No serie", "2 comics", "-serie:*"))
-        self.press(app, "enter")
-        self.assertEqual((app.state.view, app.state.tags), ("library", ["-serie:*"]))
+        self.press(app, "enter", "home", "enter")
+        self.assertEqual((app.state.view, app.state.browser.results), ("tags", True))
         self.assertEqual([e.title for e in app.state.entries], ["Series 05", "Series 06"])
-        self.assertEqual(app._crumbs()[-1], "No serie")
+        self.assertEqual(app._crumbs()[-1], "#-serie:*")
 
     def test_the_none_row_of_the_plain_tags_and_its_limits(self):
         app = self.make()
         self.settle(app)
         self.tagged_library(app)                                              # sci-fi on one comic only
         self.open_tags(app)
-        self.press(app, "end", "enter", "end")                                # (no namespace), then its last row
+        self.chip(app, "")
+        self.press(app, "end")
         self.assertEqual(app.state.browser.current.label, "No plain tag")
-        self.press(app, "enter")
+        self.press(app, "enter", "home", "enter")
         self.assertEqual(len(app.state.entries), 5)
-        self.go(app, "tags")
-        self.press(app, "end", "delete")                                      # back in the Tags view, on the none row: nothing is deleted
+        self.press(app, "escape", "end")                                      # back in the choice: the last row clears it
+        self.assertEqual(app.state.browser.current.kind, "clear")
+        self.press(app, "up", "delete")                                       # on the none row: nothing is deleted
         self.assertFalse(app.layers)
         self.assertIn("no tag here", app._toast)
         self.assertEqual(len(app.catalogue.entries(tags=("serie:berserk",))), 3)
@@ -770,7 +805,7 @@ class ShelfTests(AppCase):
         app.catalogue.tag([e.path for e in app.state.entries], ["all:yes"])
         app.refresh()
         self.open_tags(app)
-        self.press(app, "enter")
+        self.chip(app, "all")
         self.assertEqual([r.kind for r in app.state.browser.rows()], ["all", "tag"])
 
     def test_the_tags_view_is_drawn_even_when_no_comic_is_on_the_shelf(self):
@@ -783,17 +818,20 @@ class ShelfTests(AppCase):
             app.draw()
         self.assertTrue(drawn.called)
 
-    def test_escape_goes_up_a_level_in_the_tags_view(self):
+    def test_escape_leaves_the_comics_found_then_the_view_and_keeps_the_choice(self):
         app = self.make()
         self.settle(app)
         self.tagged_library(app)
         self.open_tags(app)
-        self.press(app, "enter", "escape")
-        self.assertIsNone(app.state.browser.space)
-        self.press(app, "enter", "left")                                      # left does not go up a level: only B and Escape do
-        self.assertEqual(app.state.browser.space, "artist")
+        self.press(app, "enter", "home", "enter")                             # artist:mimo, then the comics it finds
+        self.assertTrue(app.state.browser.results)
         self.press(app, "escape")
-        self.assertIsNone(app.state.browser.space)
+        self.assertEqual((app.state.browser.results, app.state.zone), (False, "grid"))
+        self.press(app, "right", "left")                                      # left and right turn the strip: they never leave the view
+        self.assertEqual((app.state.zone, app.state.browser.space), ("grid", None))
+        self.press(app, "escape")
+        self.assertEqual(app.state.zone, "rail")
+        self.assertEqual(app.state.browser.selection.wanted, ["artist:mimo"])
 
     def test_the_grid_is_entered_with_a_or_right_and_left_only_by_b_or_escape(self):
         app = self.make()
@@ -854,13 +892,15 @@ class ShelfTests(AppCase):
         self.assertTrue(menu.called)
         self.assertEqual(message.call_args.args[2], "Nothing to continue")
 
-    def test_a_whole_namespace_is_a_filter(self):
+    def test_a_whole_namespace_is_chosen_like_a_tag(self):
         app = self.make()
         self.settle(app)
         self.tagged_library(app)
         self.open_tags(app)
-        self.press(app, "enter", "enter")                                     # artist, then « All of artist »
-        self.assertEqual(app.state.tags, ["artist:*"])
+        self.chip(app, "artist")
+        self.press(app, "enter")                                              # « All of artist »
+        self.assertEqual(app.state.browser.selection.wanted, ["artist:*"])
+        self.press(app, "home", "enter")
         self.assertEqual([e.title for e in app.state.entries], ["Series 04"])
 
     def test_the_colour_of_a_namespace_cycles_and_comes_back_to_the_usual_one(self):
@@ -868,13 +908,13 @@ class ShelfTests(AppCase):
         self.settle(app)
         self.tagged_library(app)
         self.open_tags(app)
-        self.press(app, "down")                                               # serie: no chosen colour yet
+        self.press(app, "down")                                               # serie:berserk: no chosen colour yet
         seen = []
         for _ in range(9):
             self.press(app, "c")
             seen.append(app.catalogue.colours().get("serie"))
         self.assertEqual(seen, [0, 1, 2, 3, 4, 5, 6, 7, None])
-        self.press(app, "down", "down", "c")                                  # plain tags have no colour
+        self.press(app, "end", "c")                                           # a plain tag has no colour
         self.assertEqual(app.catalogue.colours(), {})
 
     def test_renaming_a_tag_and_a_namespace_and_merging_on_a_name_that_exists(self):
@@ -882,14 +922,15 @@ class ShelfTests(AppCase):
         self.settle(app)
         self.tagged_library(app)
         self.open_tags(app)
-        self.press(app, "down", "f2")                                         # the namespace serie
+        self.chip(app, "serie")
+        self.press(app, "f2")                                                 # « All of serie »: the namespace
         dialog = app.layers.top
         dialog.field.set("series", select="end")
         dialog.raw_chord("enter")
         app.tick()
-        self.assertEqual(app.state.browser.space, None)
         self.assertEqual({t for e in app.catalogue.entries() for t in e.tags}, {"series:berserk", "series:vinland", "artist:mimo", "sci-fi"})
-        self.press(app, "enter", "down", "f2")                                # series:berserk
+        self.chip(app, "series")
+        self.press(app, "down", "f2")                                         # series:berserk
         dialog = app.layers.top
         dialog.field.set("series:vinland", select="end")                      # a name that exists: the two merge
         dialog.raw_chord("enter")
@@ -903,7 +944,7 @@ class ShelfTests(AppCase):
         self.settle(app)
         self.tagged_library(app)
         self.open_tags(app)
-        self.press(app, "down", "enter", "down", "alt+m")                      # serie:berserk into...
+        self.press(app, "down", "alt+m")                                       # serie:berserk into...
         choice = app.layers.top
         names = [r.label for r in choice._rows()]
         choice.cursor = names.index("serie:vinland")
@@ -936,7 +977,7 @@ class ShelfTests(AppCase):
         app.library.tag([str(self.r / "home" / "Comics" / "Series 01.cbz")], ["open:y"])
         app.refresh()
         self.open_tags(app)
-        self.assertEqual([r.name for r in app.state.browser.rows()], ["open"])
+        self.assertEqual([r.name for r in app.state.browser.rows()], ["open:y"])
 
     def collection_row(self, app, label):
         rows = app.state.clist.rows()
@@ -1167,7 +1208,7 @@ class ShelfTests(AppCase):
         self.go(app, "tags")
         self.assertIn("Tags and collections", self.menu_sections(app))
         self.assertNotIn("Organise", self.menu_sections(app))                  # no comic is under the focus in a list
-        self.assertEqual(self.menu_entries(app, "Tags and collections")[:2], ["Rename…", "Delete or take out…"])
+        self.assertEqual(self.menu_entries(app, "Tags and collections")[:3], ["Leave the tag out", "Rename…", "Delete or take out…"])
         self.assertNotIn("Next filter", self.menu_entries(app, "View"))        # a filter means nothing on a list of tags
 
     def test_the_menu_of_a_collection_offers_to_reorder_it_and_the_help_still_lists_everything(self):
