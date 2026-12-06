@@ -1,6 +1,6 @@
 # File icons (proposal, validated in part)
 
-Status: **proposal**. Decided so far: one icon language per skin (asked for by the owner), and the selection mark as a
+Status: **proposal; step I1 done** (`kurokkuwa_media/file_icons.py`, `icon_of(name, is_dir)`). Decided so far: one icon language per skin (asked for by the owner), and the selection mark as a
 badge on the icon (option B, 2026-12-06). Not started in code. Pictures: the private artifact « Proposition d'icônes de fichiers ».
 
 ## Principle
@@ -37,15 +37,15 @@ colour), never open a file to choose an icon.
 ## Build plan
 | Step | Content | Check |
 |---|---|---|
-| I1 | `filekinds` extended to ≈ 150 extensions, answering an icon id (current answers unchanged) | every extension has an id |
-| I2 | three writings, `icon_style` on skins, loader with cache | 53 kinds × 3 skins × variants |
+| I1 (done) | `file_icons.icon_of` : about 330 extensions and the special folders → one of 51 ids; `filekinds` is untouched | every extension has an id; every extension the viewers know gets a real icon |
+| I2 | three writings, `icon_style` on skins, loader with cache | 51 kinds × 3 skins × variants |
 | I3 | explorer (list, compact, grid, parent, preview) with the states and the badge | `tools/shots.py` + the device |
 | I4 | the other screens | one test per screen |
 | I5 | settings « Icons » (skin's own / none), size, help | ratchet, i18n, docs |
 
 Every step is checked with the pictures of all use cases in every skin (rule 9 of `ETAT-INTERFACES.md`).
 
-## Still to decide
-- Extension label inside the icon (silkscreen band, phosphor text, none in swiss): keep?
-- Special folders with their own symbol, or one folder?
-- Keep the « type » column of the wide list once the icon says it?
+## Decided with the owner (2026-12-06, « ok » to the recommendations)
+- Extension label inside the icon: kept (silkscreen band, phosphor text, none in swiss).
+- Special folders get their own symbol.
+- The « type » column of the wide list stays.
