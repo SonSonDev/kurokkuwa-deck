@@ -120,6 +120,9 @@ class PickerRules(unittest.TestCase):
         self.ask(p, "pick.confirm", b)
         self.assertEqual(read_result(self.result), ["/lib/sub"])
 
+    def test_the_vault_can_be_opened_while_choosing(self):
+        self.assertFalse(self.ask(self.picker(dirs=True), "vault.toggle", FakeBrowser(self.entries)))     # left to the application
+
     def test_escape_goes_up_then_cancels_at_the_start_folder(self):
         p = self.picker()
         self.assertFalse(self.ask(p, "nav.cancel", FakeBrowser(self.entries, path="/lib/sub")))   # up one folder

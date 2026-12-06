@@ -16,7 +16,8 @@ ALLOWED = frozenset({
     "nav.scroll_down", "nav.cancel", "browser.open", "browser.parent", "browser.back", "browser.forward", "browser.goto",
     "browser.search", "browser.refresh", "browser.hidden", "browser.sort", "browser.view", "browser.layout", "browser.places",
     "browser.filter", "browser.show_kind", "select.toggle", "select.extend_up", "select.extend_down", "select.all", "select.none",
-    "select.invert", "app.help", "app.quit", "app.theme", "app.look", "app.scale_up", "app.scale_down", "pane.switch", "pick.confirm"})
+    "select.invert", "app.help", "app.quit", "app.theme", "app.look", "app.scale_up", "app.scale_down", "pane.switch", "pick.confirm",
+    "vault.toggle"})                                      # a held folder is only seen once the vault is open
 _SELECTING = frozenset({"select.toggle", "select.extend_up", "select.extend_down", "select.all", "select.none", "select.invert"})
 
 _ONE = {"": N_("a file"), "comic": N_("a comic"), "image": N_("a picture"), "audio": N_("a sound"), "video": N_("a video")}
