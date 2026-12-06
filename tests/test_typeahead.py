@@ -105,6 +105,20 @@ class Behaviour(unittest.TestCase):
         self.assertEqual((layer.closed, self.model.picked), (False, []))
 
 
+class Refresh(unittest.TestCase):
+    def test_rows_are_read_again_when_the_model_changes_by_itself_and_the_cursor_stays(self):
+        model = Model()
+        layer = TypeAheadLayer("Add", "Type", model)
+        layer.raw_chord("down")
+        model.chip = 1                                   # an answer came in: fewer rows now
+        layer.refresh()
+        self.assertEqual([r.label for r in layer._rows], ["artist:ann", "artist:bob"])
+        self.assertEqual(layer.cursor, 1)
+        model.chip = 2
+        layer.refresh()
+        self.assertEqual(layer.cursor, 0)                # one row left: the cursor is kept inside
+
+
 class Drawing(unittest.TestCase):
     def test_every_skin_draws_it_at_every_size_with_awkward_text(self):
         for key in skin_keys():

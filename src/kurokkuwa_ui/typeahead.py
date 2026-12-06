@@ -62,6 +62,10 @@ class TypeAheadLayer:
         self._rows = self.model.rows(self.field.value)
         self.cursor = min(self.cursor, max(0, len(self._rows) - 1))
 
+    def refresh(self) -> None:
+        """The model's rows changed by themselves (an answer came in): read them again, the cursor stays."""
+        self._refresh()
+
     # --- input
     def _edited(self) -> None:
         self.error, self.cursor = "", 0
