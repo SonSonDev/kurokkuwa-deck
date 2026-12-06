@@ -28,6 +28,7 @@ class Columns:
     date: bool = True
     kind: bool = True
     compact: bool = False     # two-line rows: name, then details
+    marking: bool = False     # something is selected: the rows get a column for their mark (otherwise it is not there at all)
 
 
 @dataclass(frozen=True)
@@ -43,7 +44,6 @@ class RowView:
     meta: str                 # details for compact rows: "3.4 MB · 2026-08-12"
     focused: bool = False
     selected: bool = False
-    marking: bool = False     # something is selected in the list: every row shows whether it is, otherwise none does
     cut: bool = False         # waiting in the clipboard to be moved: shown dimmed
     flag: str = ""            # a country code ("jp") drawn as a small flag at the end of the row; a code with no flag ("he"): a label;
                               # "-": nothing drawn but the room kept, so the columns of a list stay aligned when only some rows have one

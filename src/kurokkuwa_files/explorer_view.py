@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import pygame
 
@@ -133,9 +133,10 @@ def _draw_list(p: Painter, g: PaneGeometry, b: BrowserState, is_active: bool, cu
         last = min(len(b.entries), first + vp.rows * per_row)
         shown = notes([b.entries[i].path for i in range(first, last)])
         views = [row_view(i, b.entries[i], is_active and i == b.cursor, b.entries[i].path in b.selected, b.entries[i].path in cut,
-                          shown.get(b.entries[i].path, ""), bool(b.selected))
+                          shown.get(b.entries[i].path, ""))
                  for i in range(first, last)]
-        draw_pane_items(p, g.inner, views, vp, b.view, b.top, len(b.entries), g.cols)
+        cols = replace(g.cols, marking=bool(b.selected)) if g.cols is not None else None
+        draw_pane_items(p, g.inner, views, vp, b.view, b.top, len(b.entries), cols)
 
 
 def _draw_parent(p: Painter, g: PaneGeometry, b: BrowserState, parent: ParentColumn) -> None:

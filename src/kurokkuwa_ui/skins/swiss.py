@@ -42,7 +42,7 @@ class Swiss(Skin):
     def _cols(self, p: Painter, rect: pygame.Rect, cols: Columns) -> list[tuple[int, int]]:
         m = p.m
         widths = {"kind": 56, "size": 70, "date": 84}
-        fixed = [m.px(39), 0] + [m.px(widths[n]) for n in data_columns(cols)]
+        fixed = [m.px(39 if cols.marking else 0), 0] + [m.px(widths[n]) for n in data_columns(cols)]
         return split_columns(rect, m.px(self.margin_u), fixed, 1)
 
     def paint_header(self, p: Painter, rect: pygame.Rect, v: HeaderView) -> None:
@@ -70,7 +70,7 @@ class Swiss(Skin):
         c = self._cols(p, rect, cols)
         cy, r = rect.centery, m.px(7.5)
         mark = (c[0][0] + r, cy)
-        if v.selected or v.marking:                        # nothing selected: no empty circles
+        if cols.marking:                                   # nothing selected: no column, no empty circles
             pygame.draw.circle(p.surface, pal.accent if v.selected else pal.dim, mark, r, 0 if v.selected else max(1, m.px(1.1)))
         if v.selected:
             p.tick(mark, m.px(4), pal.on_accent)

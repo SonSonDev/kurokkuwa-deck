@@ -4,6 +4,7 @@ import unittest
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
+from dataclasses import replace
 
 from kurokkuwa_ui.fonts import has_glyphs, load_font
 from kurokkuwa_ui.metrics import make_metrics
@@ -131,6 +132,8 @@ class SkinContract(unittest.TestCase):
         p, surface = self.painter(skin)
         rect = pygame.Rect(0, 200, 1280, skin.layout(p.m).row_h)
         skin.paint_background(p)
+        if state.get("selected"):
+            cols = replace(cols, marking=True)           # the explorer shows the mark column as soon as something is selected
         skin.paint_row(p, rect, row(**state), cols)
         return pygame.surfarray.array3d(surface.subsurface(rect)).astype(int)
 
@@ -145,13 +148,18 @@ class SkinContract(unittest.TestCase):
                 self.assertGreater(changed(focus, both), 20, "selection must still show on the focused row")
         self.for_each_skin(check)
 
-    def test_a_row_shows_whether_it_is_selected_only_when_something_is(self):
+    def test_the_mark_column_exists_only_when_something_is_selected(self):
         def check(skin):
-            plain = self.row_pixels(skin)
-            self.assertEqual(changed(plain, self.row_pixels(skin, marking=False)), 0)
+            p, _ = self.painter(skin)
+            rect = pygame.Rect(0, 0, 1280, skin.layout(p.m).row_h)
+            for compact in (False, True):
+                name_x = lambda marking: skin._cols(p, rect, Columns(compact=compact, marking=marking))[1][0]
+                self.assertLessEqual(name_x(False), name_x(True))
+                if skin.key in ("swiss", "phosphor"):
+                    self.assertLess(name_x(False), name_x(True), "no empty column on the left when nothing is selected")
+            off, on = self.row_pixels(skin, Columns()), self.row_pixels(skin, Columns(marking=True))
             if skin.key == "swiss":
-                self.assertGreater(changed(plain, self.row_pixels(skin, marking=True)), 20, "the empty circles appear with a selection")
-                self.assertEqual(changed(self.row_pixels(skin, marking=True, selected=True), self.row_pixels(skin, selected=True)), 0)
+                self.assertGreater(changed(off, on), 20, "the empty circles appear with a selection")
         self.for_each_skin(check)
 
     def test_a_cut_item_looks_different_in_list_and_grid(self):

@@ -57,7 +57,7 @@ class Phosphor(Skin):
     def _cols(self, p: Painter, rect: pygame.Rect, cols: Columns) -> list[tuple[int, int]]:
         m = p.m
         widths = {"kind": 60, "size": 76, "date": 82}
-        fixed = [m.px(35), 0] + [m.px(widths[n]) for n in data_columns(cols)]
+        fixed = [m.px(35 if cols.marking else 18), 0] + [m.px(widths[n]) for n in data_columns(cols)]
         return split_columns(rect, m.px(self.margin_u), fixed, 1)
 
     def paint_header(self, p: Painter, rect: pygame.Rect, v: HeaderView) -> None:
