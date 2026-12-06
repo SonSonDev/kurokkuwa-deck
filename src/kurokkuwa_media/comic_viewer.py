@@ -23,6 +23,7 @@ from .viewer_menu import ComicMenu
 from .viewing import Loaded, PageLoader
 
 LAYOUTS = ("single", "double", "scroll", "strip")
+TURNED_LAYOUTS = ("single", "scroll")      # a double page or a horizontal strip does not fit a narrow screen
 NOTICE_SECONDS = 2.5
 STRIP_MAX_SIDE = 2048           # a strip page is never shown larger than the window
 BALL_EASE = 0.1                  # seconds: the longest a scroll driven by the ball takes to settle
@@ -31,7 +32,7 @@ SPEEDS = {"quick": 0.18, "normal": 0.3, "slow": 0.5}      # seconds a smooth scr
 
 class ComicViewerLayer(ComicMenu, StripView, ImageViewerLayer):
     context = "comic"
-    turned = False                # the reading view turned for a device held sideways: one page at a time, never remembered
+    turned = False                # the reading view turned for a device held sideways: its own preferences, never remembered
     _notice, _notice_until = "", 0.0
     loader_workers = 1            # a book read over a network (EH) sets 2 or more: pages are fetched in parallel
 
@@ -78,10 +79,22 @@ class ComicViewerLayer(ComicMenu, StripView, ImageViewerLayer):
         page = self._current_page()                       # before the layout changes: it depends on it
         self.turned = not self.turned
         if self.turned:
-            self._upright_layout, self.layout = self.layout, "single"
+            self._upright = (self.layout, self.rtl)
+            layout = self.get("general.turn_layout")
+            if layout == "same":
+                layout = self.layout if self.layout in TURNED_LAYOUTS else "single"
+            self.layout = layout
+            direction = self.get("general.turn_direction")
+            self.rtl = self.rtl if direction == "same" else direction == "rtl"
         else:
-            self.layout = self._upright_layout
+            self.layout, self.rtl = self._upright
         self._rebuild(page)
+
+    def _apply_default_mode(self) -> None:
+        super()._apply_default_mode()
+        fit = self.get("general.turn_fit") if self.turned else "same"
+        if fit != "same":
+            self.state.set_mode(fit)
 
     def _say(self, text: str) -> None:
         self._notice, self._notice_until = text, time.monotonic() + NOTICE_SECONDS
@@ -235,15 +248,18 @@ class ComicViewerLayer(ComicMenu, StripView, ImageViewerLayer):
                 self.on_pages(self)
         elif action == "comic.turn":
             self._toggle_turn()
-        elif action in ("comic.layout", "comic.pairing") and self.turned:
+        elif action == "comic.pairing" and self.turned:
             self._say(tr("The turned view shows one page at a time"))
         elif action == "comic.layout":
-            self.layout = LAYOUTS[(LAYOUTS.index(self.layout) + 1) % len(LAYOUTS)]
-            self._remember("comics.layout", self.layout)
+            choices = TURNED_LAYOUTS if self.turned else LAYOUTS     # turned: for this reading only, never remembered
+            self.layout = choices[(choices.index(self.layout) + 1) % len(choices)] if self.layout in choices else choices[0]
+            if not self.turned:
+                self._remember("comics.layout", self.layout)
             self._rebuild()
         elif action == "comic.direction":
             self.rtl = not self.rtl
-            self._remember("comics.direction", "rtl" if self.rtl else "ltr")
+            if not self.turned:
+                self._remember("comics.direction", "rtl" if self.rtl else "ltr")
             if self.layout != "single":
                 self._rebuild()
         elif action == "comic.pairing":

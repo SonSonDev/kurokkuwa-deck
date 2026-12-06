@@ -67,22 +67,48 @@ class Reader(unittest.TestCase):
             self.assertEqual(reader._turn_seconds() > 0, turned)
             reader.handle("comic.turn")
 
-    def test_every_layout_becomes_one_page_and_comes_back_on_the_same_page(self):
-        for layout in ("single", "double", "scroll", "strip"):
+    def test_a_layout_that_fits_stays_and_the_others_become_one_page_and_it_comes_back_on_the_same_page(self):
+        for layout, turned in (("single", "single"), ("double", "single"), ("scroll", "scroll"), ("strip", "single")):
             app, reader = self.open_reader(layout)
             reader.go_to_page(2)
             page = reader.current_page()
             self.press(app, "o")
             app.render()
-            self.assertEqual((reader.layout, reader.current_page(), reader.turn), ("single", page, "left"), layout)
+            self.assertEqual((reader.layout, reader.current_page(), reader.turn), (turned, page, "left"), layout)
             self.assertEqual((app.metrics.width < app.metrics.height, reader.viewport.size), (True, (720, 1280)), layout)
-            self.press(app, "l", "c")                                          # no other layout while turned
-            self.assertEqual((reader.layout, app.settings_store.get("comics.layout")), ("single", layout))
+            self.press(app, "c")
+            self.assertEqual(reader.layout, turned)                            # pairing means nothing here
             self.press(app, "o")
             app.render()
             self.assertEqual((reader.layout, reader.current_page(), reader.viewport.size), (layout, page, (1280, 720)), layout)
             self.press(app, "escape")
             app.tick()
+
+    def test_the_turned_preferences_apply_while_turned_and_nothing_is_remembered(self):
+        app, reader = self.open_reader("double")
+        for key, value in (("turn_layout", "scroll"), ("turn_fit", "width"), ("turn_direction", "rtl")):
+            app.settings_store.set("general." + key, value)
+        self.press(app, "o")
+        app.render()
+        self.assertEqual((reader.layout, reader.state.mode, reader.rtl), ("scroll", "width", True))
+        self.press(app, "l")                                                   # for this reading only
+        self.assertEqual((reader.layout, app.settings_store.get("comics.layout")), ("single", "double"))
+        self.press(app, "d")
+        self.assertEqual(app.settings_store.get("comics.direction"), "ltr")
+        self.press(app, "o")
+        app.render()
+        self.assertEqual((reader.layout, reader.rtl), ("double", False))       # upright as it was
+
+    def test_one_page_is_forced_when_asked_and_upright_wins_when_the_choice_is_as_upright(self):
+        app, reader = self.open_reader("scroll")
+        app.settings_store.set("general.turn_layout", "single")
+        self.press(app, "o")
+        self.assertEqual((reader.layout, reader.rtl), ("single", False))
+        self.press(app, "o")
+        app.settings_store.set("general.turn_layout", "same")
+        app.settings_store.set("general.turn_direction", "same")
+        self.press(app, "o")
+        self.assertEqual(reader.layout, "scroll")
 
     def test_the_arrows_follow_the_page_and_the_side_is_a_setting(self):
         app, reader = self.open_reader()

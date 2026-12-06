@@ -26,8 +26,7 @@ class PictureMenu:
 class ComicMenu(PictureMenu):
     def menu_sections(self) -> list[tuple[str, list[str]]]:
         reading = ["comic.turn"]
-        if not self.turned:                                   # the turned view has one page only
-            reading.append("comic.layout")
+        reading.append("comic.layout")
         reading.append("comic.direction")
         if self.layout == "double":
             reading.append("comic.pairing")

@@ -101,3 +101,21 @@ REGISTRY.add(S(_Library + "backup_keep", "choice", N_("Keep the copies for"),
 REGISTRY.rename("comic_edit.confirm", "comics_library.confirm")
 REGISTRY.rename("comic_edit.backup", "comics_library.backup")
 REGISTRY.rename("comic_edit.backup_keep", "comics_library.backup_keep")
+
+# the turned reading view (its other settings are with the interface ones)
+REGISTRY.add(S("general.turn_layout", "choice", N_("Layout when turned"),
+               N_("How pages are laid out in the turned reading view; a double page does not fit a narrow screen."), "same", (
+                   C("same", N_("As upright"), N_("The upright layout, a double page showing one page.")),
+                   C("single", N_("One page"), N_("One page at a time.")),
+                   C("scroll", N_("Vertical strip"), N_("Pages one under another, scrolled with the ball or the arrows."))),
+               section=N_("Turned view")))
+REGISTRY.add(S("general.turn_fit", "choice", N_("Page fit when turned"),
+               N_("How a page fills the screen in the turned reading view."), "same", (
+                   C("same", N_("As upright"), N_("The page fit chosen for reading upright.")),
+                   C("fit", N_("Whole page"), N_("The whole page is on screen.")),
+                   C("width", N_("Width"), N_("The page fills the width and is scrolled down."))), section=N_("Turned view")))
+REGISTRY.add(S("general.turn_direction", "choice", N_("Reading direction when turned"),
+               N_("Which way pages follow each other in the turned reading view."), "same", (
+                   C("same", N_("As upright"), N_("The reading direction of the book upright.")),
+                   C("ltr", N_("Left to right"), N_("Western books.")),
+                   C("rtl", N_("Right to left"), N_("Manga."))), section=N_("Turned view")))

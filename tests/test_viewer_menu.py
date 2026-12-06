@@ -42,7 +42,7 @@ class Menu(unittest.TestCase):
         self.press(app, "l")                                           # a strip
         self.assertNotIn("viewer.rotate", self.ids(reader))
         self.press(app, "o")
-        self.assertNotIn("comic.layout", self.ids(reader))
+        self.assertIn("comic.layout", self.ids(reader))                  # turned: one page or a strip
         for action in self.ids(reader):
             self.assertIn(action, app.keymap.actions)
 

@@ -1,5 +1,9 @@
 # Decisions (newest first)
 
+## 2026-12-06 — Reading preferences of the turned view
+- Choice (approved by the owner): three settings, `general.turn_layout`, `general.turn_fit`, `general.turn_direction`, each defaulting to *As upright*; registered in `settings_defs_comics.py` (the interface file is at its size limit). Turned layouts are one page or the vertical strip; `L` cycles between them and `D` flips the direction for this reading, never remembered. Before, the turned view forced one page.
+- Back: remove the three settings, restore the forced `single` in `_toggle_turn`.
+
 ## 2026-12-06 — The ball in the readers: one roll, one page; strips follow the ball
 - Problem (measured with a simulated roll at 125 Hz): in page by page reading every step turned a page (120 counts = 3 pages, 600 = 22); a strip jumped 20 % of the window per step; the horizontal strip ignored the ball (horizontal rolling is off by default).
 - Choice (the owner approved each point): a layer with `ball_motion(dx, dy, t)` takes the movements itself (`TrackballInput.sink`, set by `AppShell`), through `TrackballEngine.motion` (dead zone, boost, direction, lock and typing guard still apply). `PageGesture` (pure) turns one page per roll, then waits for the ball to rest; strips scroll `counts × share of the window` with a 0.1 s easing; a zoomed page follows the ball and only what cannot move it (the edge) feeds the page gesture. New settings `trackball.scroll_speed` and `trackball.page_distance` (section Reading); the rest period is fixed at 250 ms (the group is at its limit of 14 settings). The picture viewer shares the code (`kurokkuwa_media/ball_reading.py`). Lists and grids keep steps.
