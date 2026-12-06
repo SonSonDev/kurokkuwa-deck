@@ -20,6 +20,8 @@ from kurokkuwa_ui.skin import Skin
 from kurokkuwa_ui.views import Columns, FooterView, HeaderView, PreviewView
 
 from .browser import BrowserState
+from kurokkuwa_media.file_icons import icon_of
+
 from .browser_screen import SORT_NAMES, crumbs_of, row_view
 from .listing import Listing, SortSpec, list_dir
 from kurokkuwa_core.i18n import tr_var, trn
@@ -109,9 +111,10 @@ def draw_explorer(p: Painter, geoms: list[PaneGeometry], browsers: list[BrowserS
         if g.spec.kind in ("list", "list2"):
             _draw_list(p, g, browsers[g.browser], g.browser == active, cut, notes, icons)
         elif g.spec.kind == "parent":
-            _draw_parent(p, g, b, parent)
+            _draw_parent(p, g, b, parent, icons)
         else:
-            skin.paint_preview(p, g.inner, preview)
+            cur = browsers[active].current
+            skin.paint_preview(p, g.inner, replace(preview, icon_id=icon_of(cur.name, cur.is_dir)) if icons and cur and preview.kind != "empty" else preview)
     arrow = "↓" if b.sort.reverse else "↑"
     status = tr("sort: {key} {arrow}", key=tr_var(SORT_NAMES[b.sort.key.value]), arrow=arrow) + (("  ·  " + tr("hidden shown")) if b.show_hidden else "")
     status = f"{playing}  ·  {status}" if playing else status
@@ -139,7 +142,7 @@ def _draw_list(p: Painter, g: PaneGeometry, b: BrowserState, is_active: bool, cu
         draw_pane_items(p, g.inner, views, vp, b.view, b.top, len(b.entries), cols)
 
 
-def _draw_parent(p: Painter, g: PaneGeometry, b: BrowserState, parent: ParentColumn) -> None:
+def _draw_parent(p: Painter, g: PaneGeometry, b: BrowserState, parent: ParentColumn, icons: bool = True) -> None:
     skin = p.skin
     path, entries = parent.entries(b.path, b.show_hidden, b.sort, b.shown)
     if not entries:
@@ -148,5 +151,5 @@ def _draw_parent(p: Painter, g: PaneGeometry, b: BrowserState, parent: ParentCol
     name = os.path.basename(b.path.rstrip("/"))
     current = next((i for i, e in enumerate(entries) if e.name == name), 0)
     parent.top = scroll_to(parent.top, current, g.vp.rows, len(entries))
-    rows = [row_view(i, entries[i], i == current, False) for i in range(parent.top, min(len(entries), parent.top + g.vp.rows))]
-    draw_pane_items(p, g.inner, rows, g.vp, "list", parent.top, len(entries), g.cols)
+    rows = [row_view(i, entries[i], i == current, False, icons=icons) for i in range(parent.top, min(len(entries), parent.top + g.vp.rows))]
+    draw_pane_items(p, g.inner, rows, g.vp, "list", parent.top, len(entries), replace(g.cols, icons=icons))

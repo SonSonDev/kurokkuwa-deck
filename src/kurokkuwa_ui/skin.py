@@ -162,8 +162,7 @@ class Skin(MediaHooks, TabHooks, PanelHooks):
         return mix(color, bg or self.palette.bg, 0.55) if getattr(v, "cut", False) else color
 
     def selected_colors(self) -> tuple[Color | None, Color]:
-        p = self.palette
-        return mix(p.bg, p.accent, 0.16), p.text
+        return mix(self.palette.bg, self.palette.accent, 0.16), self.palette.text
 
     # --- whole-screen hooks
     def paint_background(self, p: "Painter") -> None:
@@ -250,7 +249,8 @@ class Skin(MediaHooks, TabHooks, PanelHooks):
 
     def _preview_title(self, p: "Painter", inner: pygame.Rect, v: PreviewView) -> int:
         """The title, on one line shortened in the middle or on up to `title_lines` lines; returns the y below it."""
-        pal, m = self.palette, p.m
+        from .skins._icons import title_icon                      # (the skins import this module)
+        pal, m, inner = self.palette, p.m, title_icon(self, p, v.icon_id, inner)
         if v.title_lines <= 1:
             return p.text(v.title, "body", pal.text, (inner.x, inner.y), bold=True, max_w=inner.w, mode="middle").bottom + m.px(2)
         y = inner.y

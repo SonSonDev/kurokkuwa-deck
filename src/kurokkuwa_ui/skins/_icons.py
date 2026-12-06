@@ -27,7 +27,8 @@ def _fit(skin: Skin, px: int) -> int:
 
 def icon_px(skin: Skin, m, compact: bool) -> int:
     """The icon of a list row, 0 when the rows are too low for one."""
-    return _fit(skin, round(m.px(skin.row_u * (1.25 if compact else 1)) * LIST_SCALE))
+    row = m.px(skin.row_u * (1.25 if compact else 1))
+    return _fit(skin, max(round(row * LIST_SCALE), MIN_PX if row >= MIN_PX + 4 else 0))   # the smallest icon fits a row of 18
 
 
 def icon_room(skin: Skin, m, cols: Columns) -> int:
@@ -72,12 +73,19 @@ def _arrow(p: Painter, center: tuple[int, int], r: int, c: IconColors) -> None:
     pygame.draw.lines(p.surface, c.ink, False, [(x - 1, y - k), (x + k, y - k), (x + k, y + 1)], width)
 
 
-def _draw(skin: Skin, p: Painter, v: RowView, px: int, center: tuple[int, int], colors: IconColors, marking: bool) -> None:
-    surface = icon_surface(style_of(skin), v.icon_id, px, colors, dim=v.cut or v.hidden)
+def _draw_icon(skin: Skin, p: Painter, icon_id: str, px: int, center: tuple[int, int], colors: IconColors, dim: bool = False):
+    surface = icon_surface(style_of(skin), icon_id, px, colors, dim=dim)
     if surface is None:
-        return
+        return None
     box = surface.get_rect(center=center)
     p.surface.blit(surface, box)
+    return box
+
+
+def _draw(skin: Skin, p: Painter, v: RowView, px: int, center: tuple[int, int], colors: IconColors, marking: bool) -> None:
+    box = _draw_icon(skin, p, v.icon_id, px, center, colors, v.cut or v.hidden)
+    if box is None:
+        return
     r = max(4, round(box.w * 0.2))
     if v.link:
         _arrow(p, (box.x + r, box.bottom - r), r, colors)
@@ -101,3 +109,13 @@ def paint_tile_icon(skin: Skin, p: Painter, v: RowView, cell: pygame.Rect, cy: i
         return False
     _draw(skin, p, v, px, (cell.centerx, cy), icon_colors(skin, bg, fg), False)
     return True
+
+
+def title_icon(skin: Skin, p: Painter, icon_id: str, inner: pygame.Rect) -> pygame.Rect:
+    """Draw the icon before a title (the preview's), as tall as two text lines; returns the room left for the text."""
+    px = _fit(skin, round(p.line_h("body") * 1.8)) if icon_id else 0
+    if not px:
+        return inner
+    _draw_icon(skin, p, icon_id, px, (inner.x + px // 2, inner.y + px // 2), icon_colors(skin, None, skin.palette.text))
+    shift = px + p.m.px(GAP_U)
+    return pygame.Rect(inner.x + shift, inner.y, inner.w - shift, inner.h)

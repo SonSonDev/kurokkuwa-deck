@@ -51,7 +51,7 @@ class RowIcons(unittest.TestCase):
 
     def test_a_row_too_low_for_an_icon_keeps_its_column(self):
         for skin in self.skins():
-            p = Painter(self.screen, skin, make_metrics(1920, 1080, 60))      # a big, low-density screen: rows of a few pixels
+            p = Painter(self.screen, skin, make_metrics(1920, 1080, 30))      # a huge, low-density screen: rows of a few pixels
             rect = pygame.Rect(0, 0, 700, skin.layout(p.m).row_h)
             self.assertEqual(skin._cols(p, rect, replace(COLS, icons=True)), skin._cols(p, rect, COLS), skin.key)
 
