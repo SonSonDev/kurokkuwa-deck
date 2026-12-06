@@ -22,6 +22,7 @@ class Silkscreen(Skin):
     # printed look: near-true colours, a defined edge, calmer when the row is not selected
     flag_style = FlagStyle(share=0.34, saturation=0.9, tint=0.0, radius=1, fade=0.25, edge=0.7)
     key = "silkscreen"
+    icon_style = "silk"                           # file icons: hairlines and an engraved band (docs/ICONS.md)
     label = "Silkscreen"
     variants = {"orange": _pal("#FF5A1F"), "mint": _pal("#2EE6A8"), "blue": _pal("#4DA3FF"), "yellow": _pal("#F5D90A")}
     default_variant = "orange"

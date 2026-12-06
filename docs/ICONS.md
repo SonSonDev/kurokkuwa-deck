@@ -1,6 +1,6 @@
 # File icons (proposal, validated in part)
 
-Status: **proposal; step I1 done** (`kurokkuwa_media/file_icons.py`, `icon_of(name, is_dir)`). Decided so far: one icon language per skin (asked for by the owner), and the selection mark as a
+Status: **proposal; steps I1 and I2 done** (ids: `kurokkuwa_media/file_icons.py`; drawing: `kurokkuwa_ui/fileicons.py`, `iconshapes.py`). Nothing shows in the explorer before I3. Decided so far: one icon language per skin (asked for by the owner), and the selection mark as a
 badge on the icon (option B, 2026-12-06). Not started in code. Pictures: the private artifact « Proposition d'icônes de fichiers ».
 
 ## Principle
@@ -38,7 +38,7 @@ colour), never open a file to choose an icon.
 | Step | Content | Check |
 |---|---|---|
 | I1 (done) | `file_icons.icon_of` : about 330 extensions and the special folders → one of 51 ids; `filekinds` is untouched | every extension has an id; every extension the viewers know gets a real icon |
-| I2 | three writings, `icon_style` on skins, loader with cache | 51 kinds × 3 skins × variants |
+| I2 (done) | three writings (`silk`, `pix`, `solid`), `icon_style` on the skins, cached `skin_icon(skin, id, px)`; none under 14 px (under 16 for pixels); the engraved letters from 28 px, the written types of phosphor from 32 px (drawn as bitmaps below) | 51 kinds × 3 skins × variants × 7 sizes, none blank, none alike |
 | I3 | explorer (list, compact, grid, parent, preview) with the states and the badge | `tools/shots.py` + the device |
 | I4 | the other screens | one test per screen |
 | I5 | settings « Icons » (skin's own / none), size, help | ratchet, i18n, docs |

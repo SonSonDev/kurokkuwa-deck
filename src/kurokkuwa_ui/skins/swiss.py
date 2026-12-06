@@ -17,6 +17,7 @@ class Swiss(Skin):
     # editorial and flat: true but softened colours, slightly rounded, a hairline edge
     flag_style = FlagStyle(share=0.34, saturation=0.8, tint=0.0, radius=1, fade=0.15, edge=0.5)
     key = "swiss"
+    icon_style = "solid"                          # file icons: filled pictograms (docs/ICONS.md)
     label = "Swiss"
     variants = {
         "light": Palette.from_hex(bg="#F3F0E8", surface="#ECE8DD", surface_alt="#E3DDCC", text="#14130F", dim="#5F5B52",

@@ -28,6 +28,7 @@ src/
     flags.py              small national flags drawn by the program (no flag characters in the fonts) and a neutral label for the rest, cached; `RowView.flag` shows one at the end of a list row
     itemview.py homeview.py   lay out and draw a list/grid of RowViews, or the home grid of AppViews, through the skin
     icons.py              application icons from the system themes
+    fileicons.py iconshapes.py   icons of files and folders in the writing of the skin (`icon_style`: silk, pix, solid), cached; the drawings are data (docs/ICONS.md)
     dialogs.py            text input and choice dialogs (compact frame)
     settings_layer.py     the settings screen generated from the registry
     trackball_reader.py trackball_input.py   reads the ball (evdev thread), engine + settings + routing to actions
