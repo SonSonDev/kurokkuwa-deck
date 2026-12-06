@@ -245,6 +245,54 @@ class OpeningKeyTests(unittest.TestCase):
         self.assertEqual(self.capture.typed, ["c"])
 
 
+class BallFollowTests(unittest.TestCase):
+    """A layer with `ball_motion` follows the ball itself; any other layer gets steps through the keymap as before."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.app = Bare(Path(tmp.name))
+        store = SettingsStore(None)
+        for k, v in (("dead_zone", 0), ("typing_guard", 0), ("acceleration", "off")):
+            store.set("trackball." + k, v)
+        from kurokkuwa_ui.trackball_input import TrackballInput
+        self.app.ball = TrackballInput(store)
+        self.got = []
+
+        class Follower:
+            context, wants_raw_keys, accepts_text, closed = "screen", False, False, False
+
+            def ball_motion(inner, dx, dy, t):
+                self.got.append((round(dx), round(dy)))
+
+            def handle(self, action):
+                return None
+
+            def draw(self, p):
+                pass
+        self.follower = Follower()
+
+    def test_the_top_layer_that_follows_the_ball_gets_counts_and_nothing_else_does(self):
+        self.assertTrue(self.app._layer_follows_ball([(1.0, 0, 30)], frozenset()) is False)       # no layer: steps as usual
+        self.app.layers.append(self.follower)
+        self.assertTrue(self.app._layer_follows_ball([(1.0, 0, 30)], frozenset()))
+        self.assertEqual(self.got, [(0, 30)])
+        self.app.layers.append(MenuLayer("m", []))                                                # a menu above: steps again
+        self.assertFalse(self.app._layer_follows_ball([(2.0, 0, 30)], frozenset()))
+
+    def test_a_layer_that_reads_keys_never_follows_and_the_ball_setting_off_gives_it_nothing(self):
+        self.follower.wants_raw_keys = True
+        self.app.layers.append(self.follower)
+        self.assertFalse(self.app._layer_follows_ball([(1.0, 0, 30)], frozenset()))
+        self.follower.wants_raw_keys = False
+        self.app.ball.engine.config = type(self.app.ball.engine.config)(enabled=False)
+        self.assertTrue(self.app._layer_follows_ball([(2.0, 0, 30)], frozenset()))
+        self.assertEqual(self.got, [])                                                            # taken, but the ball is off: nothing moved
+
+    def test_the_shell_gives_every_ball_its_sink(self):
+        self.assertEqual(self.app.ball.sink, self.app._layer_follows_ball)
+
+
 class SharedActionTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

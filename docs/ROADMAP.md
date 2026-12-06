@@ -115,7 +115,7 @@ Images (Pillow): crop, rotate, resize, light and colour, filters, hide a zone, r
 - **Settings consolidation**: move the app-specific options (explorer view and sort, launcher background limit, language, appearance) into the registry so there is one Settings screen with groups; add a language row when French is ready.
 - **French**: translate the catalogs once the texts settle (about 250 now, `tools/i18n.py missing fr`), then the language selector.
 - **Performance on the CM4**: big folders (listing in a worker, incremental rendering), thumbnails and previews off the UI thread, redraw only when needed; measured, not guessed (notes in `DECISIONS.md`).
-- **Trackball**: tune the defaults on the device; later, optional system-wide modes in `gamepad-keys` for third-party programs.
+- **Trackball** (readers done 2026-12-06: a roll turns one page, strips and zoomed pages follow the ball, see SPEC): tune the defaults on the device; later, optional system-wide modes in `gamepad-keys` for third-party programs.
 - **Launcher**: shortcuts to the explorer's places, a recent files section, widgets built on the chart/stat components (battery, storage, temperature).
 - **Skins**: the pixel skin (direction B), a preview of each skin in the Appearance menu, per-app skin override if wanted.
 - **Quality**: the contract tests extend to every new skin hook; architecture tests keep the three layers apart; screenshots reviewed at four sizes per skin.

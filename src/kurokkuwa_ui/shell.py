@@ -49,7 +49,7 @@ class AppShell(VaultActions):
     _toast_until = 0.0
     dirty = True
     running = True
-    ball = None                  # the trackball reader, when the app has one
+    _ball = None
     settings_store = None        # the app's settings, when it has a Settings screen
     settings_groups: tuple[str, ...] = ()    # the setting groups that are this app's own
     settings_title = ""                      # its name, the heading above them
@@ -262,6 +262,32 @@ class AppShell(VaultActions):
             self.vault_activity()
             self.layers.type_text(text)
             self.dirty = True
+
+    @property
+    def ball(self):
+        """The trackball reader, when the app has one."""
+        return self._ball
+
+    @ball.setter
+    def ball(self, ball) -> None:
+        self._ball = ball
+        if ball is not None:
+            ball.sink = self._layer_follows_ball
+
+    def _layer_follows_ball(self, moves, held) -> bool:
+        """A layer with `ball_motion(dx, dy, t)` (a strip, a zoomed page) takes the movements instead of the steps: it follows the
+        ball continuously. True when it did."""
+        top = self.layers.top if self.layers else None
+        follow = getattr(top, "ball_motion", None)
+        if self.door is not None or follow is None or getattr(top, "wants_raw_keys", False):
+            return False
+        for t, dx, dy in moves:
+            got = self.ball.motion(dx, dy, t, held)
+            if got is not None:
+                self.vault_activity()
+                follow(got[0], got[1], t)
+                self.dirty = True
+        return True
 
     def on_ball(self, steps) -> None:
         """Trackball steps become actions through the keymap (so they are remappable and depend on the context)."""

@@ -19,6 +19,7 @@ _STATES = {"idle": N_("waiting"), "dead zone": N_("inside the dead zone"), "roll
 
 class TrackballInput:
     turn = ""                    # the side of a turned view (set by the application's shell)
+    sink: Callable[[list, frozenset], bool] | None = None   # the shell: a layer that follows the ball itself takes the movements
 
     def __init__(self, store: SettingsStore, reader=None, clock: Callable[[], float] = time.monotonic):
         self.store, self.reader, self.clock = store, reader, clock
@@ -54,11 +55,18 @@ class TrackballInput:
         """Steps for the movements read since the last frame; movements are dropped while the window is not in use."""
         if not self.reader:
             return []
+        read = self.reader.drain()                       # always read: what came while the window was not in use is dropped
+        moves = [(t, *turned_motion(dx, dy, self.turn)) for t, dx, dy in read] if active else []
+        if moves and self.sink is not None and self.sink(moves, held):
+            return []                                    # a strip or a zoomed page follows the ball: no steps
         steps: list[BallStep] = []
-        for t, dx, dy in self.reader.drain():
-            if active:
-                steps += self.engine.feed(*turned_motion(dx, dy, self.turn), t, held)
+        for t, dx, dy in moves:
+            steps += self.engine.feed(dx, dy, t, held)
         return steps
+
+    def motion(self, dx: int, dy: int, t: float, held: frozenset = frozenset()):
+        """What a layer that follows the ball continuously gets for a movement: counts, or None (see `TrackballEngine.motion`)."""
+        return self.engine.motion(dx, dy, t, held)
 
 
 MAX_REPEAT = 12  # a very fast roll never triggers more than this many repeats of an action at once

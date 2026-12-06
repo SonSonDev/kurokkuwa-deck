@@ -17,6 +17,7 @@ from kurokkuwa_ui.painter import Painter
 
 from .glide import Glide
 from .prescale import Prescaler
+from .ball_reading import BallReading
 from .viewer_menu import PictureMenu
 from .viewing import Loaded, PageLoader, PageSource, ViewState
 
@@ -28,7 +29,7 @@ KEEP_PIECES = 3         # pages whose picture is kept scaled while they slide (t
 MAX_TURN = 3.0          # pages: a turn that would slide further than this (keys far ahead of the pictures) shows the place at once
 
 
-class ImageViewerLayer(PictureMenu):
+class ImageViewerLayer(BallReading, PictureMenu):
     context = "viewer"
     wants_raw_keys = False
 

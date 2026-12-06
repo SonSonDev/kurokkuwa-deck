@@ -165,6 +165,24 @@ class InputTests(unittest.TestCase):
         self.assertEqual(ball.poll(active=False), [])
         self.assertEqual(TrackballInput(store).poll(), [])        # no reader: nothing, no error
 
+    def test_a_sink_that_takes_the_movements_keeps_them_from_the_steps(self):
+        store = SettingsStore(None)
+        for k, v in (("dead_zone", 0), ("typing_guard", 0), ("acceleration", "off")):
+            store.set("trackball." + k, v)
+        ball = TrackballInput(store, FakeReader([(1.0, 0, 40)]))
+        taken = []
+        ball.sink = lambda moves, held: (taken.append(moves), True)[1]
+        self.assertEqual(ball.poll(), [])
+        self.assertEqual(taken, [[(1.0, 0, 40)]])
+        ball.sink = lambda moves, held: False                          # declined: the steps come as before
+        ball.reader.moves = [(2.0, 0, 40)]
+        self.assertEqual(ball.poll(), [BallStep("ball+down", 1)])
+        ball.reader.moves = [(3.0, 0, 40)]
+        taken.clear()
+        ball.sink = lambda moves, held: taken.append(1) or True
+        ball.poll(active=False)                                        # not in use: dropped, the layer is not bothered
+        self.assertEqual(taken, [])
+
     def test_a_setting_change_applies_at_once(self):
         store = SettingsStore(None)
         for k, v in (("dead_zone", 0), ("typing_guard", 0), ("acceleration", "off")):

@@ -73,6 +73,16 @@ REGISTRY.add(S(_Trackball + "acceleration", "choice", N_("Speed boost"),
                    C("off", N_("None"), N_("Every roll counts the same, whatever its speed.")),
                    C("mild", N_("Mild"), N_("A fast flick moves up to two or three times further.")),
                    C("strong", N_("Strong"), N_("A fast flick moves much further: good for long lists."))), section=N_("Feel")))
+REGISTRY.add(S(_Trackball + "scroll_speed", "choice", N_("Scrolling a long page"),
+               N_("How far the ball scrolls a strip or a zoomed page: the view follows the ball, not one step at a time."), "normal", (
+                   C("slow", N_("Slow"), N_("A roll of 100 counts scrolls about one seventh of the window.")),
+                   C("normal", N_("Normal"), N_("A roll of 100 counts scrolls about a third of the window.")),
+                   C("fast", N_("Fast"), N_("A roll of 100 counts scrolls about half of the window."))), section=N_("Reading")))
+REGISTRY.add(S(_Trackball + "page_distance", "choice", N_("Roll to turn a page"),
+               N_("In page by page reading one roll turns one page; how far the ball must roll for it."), "normal", (
+                   C("short", N_("Short"), N_("A light roll turns the page.")),
+                   C("normal", N_("Normal"), N_("A balanced start.")),
+                   C("long", N_("Long"), N_("A long roll: no page turned by accident."))), section=N_("Reading")))
 REGISTRY.add(S(_Trackball + "test", "action", N_("Test the trackball…"),
                N_("Shows what the ball reports and which steps it produces, to tune the settings above."), action="trackball.test", section=N_("Feel")))
 REGISTRY.add(S(_Trackball + "dead_zone", "number", N_("Dead zone"),

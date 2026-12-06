@@ -10,6 +10,7 @@ from kurokkuwa_core.i18n import tr
 from kurokkuwa_ui.painter import Painter
 
 from .comic_strip import Strip
+from .ball_reading import px_per_count
 from .image_viewer import ZOOM_STEP
 from .viewing import Loaded
 
@@ -122,6 +123,27 @@ class StripView:
         self._rough = self._rough or (quick and not self._lag.active)
         smooth = self.get("pictures.smooth") and (sx != 1 or sy != 1) and not quick
         p.surface.blit(pygame.transform.smoothscale(piece, visible.size) if smooth else pygame.transform.scale(piece, visible.size), visible.topleft)
+
+    # --- the ball
+    def ball_motion(self, dx: float, dy: float, now: float) -> None:
+        """A strip follows the ball continuously: pixels in proportion to the roll, not a step at a time."""
+        g = self.strip
+        if g is None:
+            super().ball_motion(dx, dy, now)                          # one page or two: the picture viewer's way
+            return
+        vw, vh = self.viewport.w, self.viewport.h
+        if g.vertical:
+            along, across = dy, -dx
+        else:
+            along = dx if abs(dx) >= abs(dy) else dy                    # a strip across the screen is rolled with either direction
+            along *= -1 if g.reverse else 1
+            across = 0.0
+        if across and g.zoom > 1:
+            g.pan_cross(across * px_per_count(self.get, vw if g.vertical else vh), vw, vh)
+        if along:
+            self._slide_strip(g.scroll(along * px_per_count(self.get, g.main(vw, vh)), vw, vh), follow=True)
+        self._want_strip()
+        self._note(self._current_page())
 
     # --- keys
     def _step_base(self, g: Strip, vw: int, vh: int) -> float:

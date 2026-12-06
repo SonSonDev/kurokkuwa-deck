@@ -25,6 +25,7 @@ from .viewing import Loaded, PageLoader
 LAYOUTS = ("single", "double", "scroll", "strip")
 NOTICE_SECONDS = 2.5
 STRIP_MAX_SIDE = 2048           # a strip page is never shown larger than the window
+BALL_EASE = 0.1                  # seconds: the longest a scroll driven by the ball takes to settle
 SPEEDS = {"quick": 0.18, "normal": 0.3, "slow": 0.5}      # seconds a smooth scroll or page turn takes to settle
 
 
@@ -109,9 +110,12 @@ class ComicViewerLayer(ComicMenu, StripView, ImageViewerLayer):
     def animating(self) -> bool:
         return super().animating or self._lag.active
 
-    def _slide_strip(self, moved: float) -> None:
-        """The reading place moved by `moved` pixels: the picture follows, easing, from where it is now."""
+    def _slide_strip(self, moved: float, follow: bool = False) -> None:
+        """The reading place moved by `moved` pixels: the picture follows, easing, from where it is now. `follow`: the ball drives it
+        a little at a time, so the easing is short and the picture stays under the hand."""
         self._lag.duration = self._seconds("comics.smooth_scroll")
+        if follow:
+            self._lag.duration = min(self._lag.duration, BALL_EASE)
         self._lag.push(moved, self._now())
 
     def current_page(self) -> int:
