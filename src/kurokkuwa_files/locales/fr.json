@@ -284,7 +284,7 @@
  "Restored to {path}": "Restauré vers {path}",
  "Reverse order": "Ordre inverse",
  "Right opens · Enter chooses · Left or Esc goes back": "Droite entre · Entrée choisit · Gauche ou Échap revient",
- "Right opens · Enter ticks a folder · Pause confirms · Esc goes back": "Droite entre · Entrée coche un dossier · Pause valide · Échap revient",
+ "Right opens · Enter ticks a folder · Start confirms · Esc goes back": "Droite entre · Entrée coche un dossier · Start valide · Échap revient",
  "Rotate left": "Pivoter à gauche",
  "Rotate right": "Pivoter à droite",
  "Save": "Enregistrer",

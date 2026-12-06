@@ -24,6 +24,8 @@ BUTTONS = ["A", "B", "X", "Y", "L", "R", "SELECT", "START"]  # L/R are the mouse
 _CHORD = r"KEY_[A-Z0-9_]+(\+KEY_[A-Z0-9_]+)*"
 # keys held together; chords sent one after the other (","); or a text typed at a console ("TYPE:…", program views)
 BINDING_RE = re.compile(rf"^({_CHORD}(,{_CHORD}){{0,7}}|TYPE:[^\x00-\x1f]{{1,200}})$")
+PICKER_APP_ID, PICKER_CONTEXT = "kurokkuwa-picker", "picker"        # the explorer asked to choose for another app
+CONFIRM_KEYS = "KEY_LEFTCTRL+KEY_ENTER"                                                  # what `pick.confirm` listens to
 SPARSE = ("app:", "program:")           # views that keep only their changes over a parent
 HOME_KEYS = "KEY_LEFTCTRL+KEY_LEFTALT+KEY_H"
 CLOSE_KEYS = "KEY_LEFTALT+KEY_F4"                                                        # the home's compositor closes the app
@@ -209,6 +211,9 @@ class PadStore:
 
     def profile_for(self, ctx: str, family: str = "default") -> dict:
         """What is published for a context: 'launcher', a family, 'app:<Name>' (over the app's family) or 'program:<name>'."""
+        if ctx == PICKER_CONTEXT:                  # a picker: its family's buttons, Start confirms the choice instead of going home
+            prof = self.profile_for("kurokkuwa")
+            return {**prof, "base": {**prof["base"], "START": CONFIRM_KEYS}}
         if not ctx.startswith(SPARSE) and ctx not in self.profiles:
             ctx = family if family in self.profiles else "default"
         return {**self.effective(ctx, family if ctx.startswith("app:") else None), "long_ms": self.long_ms}

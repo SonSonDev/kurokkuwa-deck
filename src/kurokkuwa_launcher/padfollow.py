@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Collection, Mapping
 
 from .desktop import AppEntry
-from .pad import DEFAULT_PAD, PadPublisher, PadStore, family_of
+from .pad import DEFAULT_PAD, PICKER_APP_ID, PICKER_CONTEXT, PadPublisher, PadStore, family_of
 from .paths import Paths
 from .running import Running
 from .windows import Windows
@@ -61,6 +61,8 @@ class PadFollower:
         app_id = entry.app if entry else (window or ("", ""))[0]
         if name is None and app_id:
             name = next((a.name for a in self.apps.values() if a.wm_class == app_id), None)
+        if app_id == PICKER_APP_ID:
+            return PICKER_CONTEXT, "kurokkuwa", False
         app = self.apps.get(name) if name else None
         family = family_of(app_id or (app.wm_class if app else ""), bool(app and app.terminal))
         return "app:" + name if name else family, family, bool(name and name in self.raw_apps)

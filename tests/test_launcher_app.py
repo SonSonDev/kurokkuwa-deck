@@ -288,6 +288,14 @@ class LauncherAppTests(unittest.TestCase):
         self.app.poll()
         self.assertEqual(self.app.pad.context, "launcher")
 
+    def test_in_a_picker_start_confirms_the_choice_instead_of_going_home(self):
+        self.app.focused = False
+        self.win.wins.append(("kurokkuwa-picker", "Choose"))
+        self.win.active = "kurokkuwa-picker"
+        self.app.poll()
+        base = self.state()["profile"]["base"]
+        self.assertEqual((self.state()["context"], base["START"], base["A"]), ("picker", "KEY_LEFTCTRL+KEY_ENTER", "KEY_ENTER"))
+
     def test_a_browser_gets_no_keys_on_its_clicks(self):
         self.app.focused = False
         self.win.wins.append(("firefox", "Mozilla Firefox"))

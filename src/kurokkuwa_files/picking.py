@@ -43,7 +43,7 @@ class Picker:
     def hint(self) -> str:
         r = self.request
         if r.dirs and r.multiple:
-            return tr("Right opens · Enter ticks a folder · Pause confirms · Esc goes back")
+            return tr("Right opens · Enter ticks a folder · Start confirms · Esc goes back")
         if r.dirs:
             return tr("Right opens · Enter chooses · Left or Esc goes back")
         if r.multiple:

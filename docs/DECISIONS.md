@@ -3,7 +3,7 @@
 ## 2026-12-06 — Choosing a folder for another app: Enter chooses, Right goes in
 - Choice: in the picker's folder mode, Enter chooses the folder under the cursor (the current folder when it is empty), Right goes in, Left or Esc goes back; with several folders, Enter ticks and `Pause` / `Ctrl+Enter` confirms.
 - Why: the gamepad's Start sends `Ctrl+Alt+H` (the home, taken by the compositor) in every Kurokkuwa window, so « Start chooses » closed the picker from the user's point of view. A pad profile for pickers was left aside: it touches the profile versions and the editor.
-- Left: choosing several *files* still says « Start confirms » in its hint; it needs the same answer (a pad family for pickers, or a button bound to `Ctrl+Enter`).
+- Also: in a picker window (class `kurokkuwa-picker`) the launcher publishes the Kurokkuwa profile with Start = `Ctrl+Enter` (`pick.confirm`) instead of the home; no new family, no file migration, the editor is untouched. Several files or folders are therefore confirmed with Start.
 - Revert: `git revert` of the commit.
 
 ## 2026-12-05 — Vault in the explorer: one filter in the browser, open work is veiled
