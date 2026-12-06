@@ -145,6 +145,15 @@ class SkinContract(unittest.TestCase):
                 self.assertGreater(changed(focus, both), 20, "selection must still show on the focused row")
         self.for_each_skin(check)
 
+    def test_a_row_shows_whether_it_is_selected_only_when_something_is(self):
+        def check(skin):
+            plain = self.row_pixels(skin)
+            self.assertEqual(changed(plain, self.row_pixels(skin, marking=False)), 0)
+            if skin.key == "swiss":
+                self.assertGreater(changed(plain, self.row_pixels(skin, marking=True)), 20, "the empty circles appear with a selection")
+                self.assertEqual(changed(self.row_pixels(skin, marking=True, selected=True), self.row_pixels(skin, selected=True)), 0)
+        self.for_each_skin(check)
+
     def test_a_cut_item_looks_different_in_list_and_grid(self):
         def check(skin):
             for focused in (False, True):

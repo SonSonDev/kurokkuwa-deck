@@ -70,7 +70,8 @@ class Swiss(Skin):
         c = self._cols(p, rect, cols)
         cy, r = rect.centery, m.px(7.5)
         mark = (c[0][0] + r, cy)
-        pygame.draw.circle(p.surface, pal.accent if v.selected else pal.dim, mark, r, 0 if v.selected else max(1, m.px(1.1)))
+        if v.selected or v.marking:                        # nothing selected: no empty circles
+            pygame.draw.circle(p.surface, pal.accent if v.selected else pal.dim, mark, r, 0 if v.selected else max(1, m.px(1.1)))
         if v.selected:
             p.tick(mark, m.px(4), pal.on_accent)
         nx, nw = c[1]

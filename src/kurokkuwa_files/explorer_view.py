@@ -133,7 +133,7 @@ def _draw_list(p: Painter, g: PaneGeometry, b: BrowserState, is_active: bool, cu
         last = min(len(b.entries), first + vp.rows * per_row)
         shown = notes([b.entries[i].path for i in range(first, last)])
         views = [row_view(i, b.entries[i], is_active and i == b.cursor, b.entries[i].path in b.selected, b.entries[i].path in cut,
-                          shown.get(b.entries[i].path, ""))
+                          shown.get(b.entries[i].path, ""), bool(b.selected))
                  for i in range(first, last)]
         draw_pane_items(p, g.inner, views, vp, b.view, b.top, len(b.entries), g.cols)
 
