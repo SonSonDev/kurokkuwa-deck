@@ -1,5 +1,11 @@
 # Decisions (newest first)
 
+## 2026-12-06 — File icons: one writing per skin; selection mark as a badge on the icon
+- Choice: each skin draws its own icon language (see `docs/ICONS.md`); once something is selected, every row shows a badge on the corner of its icon (ring / disc with a tick); with nothing selected there is no mark and no empty column (`Columns.marking`, done).
+- Why: the three skins share nothing, so one recoloured drawing would be foreign in two of them; a badge keeps names still and the icon visible, where a mark column makes every row jump on the first tick.
+- Rejected: a mark column that slides in (option A); an icon replaced by a tick disc.
+- Revert: not started in code except the mark column (`git revert 30f7bdd`).
+
 ## 2026-12-06 — Choosing a folder for another app: Enter chooses, Right goes in
 - Choice: in the picker's folder mode, Enter chooses the folder under the cursor (the current folder when it is empty), Right goes in, Left or Esc goes back; with several folders, Enter ticks and `Pause` / `Ctrl+Enter` confirms.
 - Why: the gamepad's Start sends `Ctrl+Alt+H` (the home, taken by the compositor) in every Kurokkuwa window, so « Start chooses » closed the picker from the user's point of view. A pad profile for pickers was left aside: it touches the profile versions and the editor.
