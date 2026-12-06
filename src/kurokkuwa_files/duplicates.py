@@ -75,7 +75,7 @@ def find_duplicates(roots: list[str], *, is_excluded: Callable[[str], bool] = la
                             continue
                         if de.is_dir(follow_symlinks=False):
                             stack.append(de.path)
-                        elif de.is_file(follow_symlinks=False):
+                        elif de.is_file(follow_symlinks=False) and not is_excluded(de.path):
                             st = de.stat(follow_symlinks=False)
                             key = (st.st_dev, st.st_ino)
                             if st.st_size >= min_size and key not in seen:    # hard links to one file are not duplicates

@@ -103,7 +103,8 @@ documentation, the repository and the vault file itself still show that the feat
 - Moves and renames made in the explorer carry the path rules along. `kurokkuwa FILE` of a held file asks the code.
 - Every folder scan (search, kinds of files, the picture wall, the Gallery app) skips what is held, through links too; the
   trash screen does not list an item whose original place is held (emptying it still empties it, silently).
-- **Left**: the duplicates finder, extracted archives, the lists of tag names; the discreet mark. Copying, moving, deleting or archiving a folder that contains held things is **not** refused: the owner chose to let it happen silently (2026-12-06).
+- The duplicates finder skips what is held, folders and single files.
+- **Left**: extracted archives, the lists of tag names; the discreet mark. Copying, moving, deleting or archiving a folder that contains held things is **not** refused: the owner chose to let it happen silently (2026-12-06).
 
 ## 5. Where a protected thing can leak (inventory)
 | Place | What leaks | Treatment |

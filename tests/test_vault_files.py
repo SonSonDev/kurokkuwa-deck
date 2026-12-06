@@ -15,6 +15,7 @@ from kurokkuwa_files.app import App
 from kurokkuwa_files.navigation import check_path, complete_path
 from kurokkuwa_files.preview import PreviewLimits, build_preview
 from kurokkuwa_files.text_editor import TextEditorLayer
+from kurokkuwa_files.duplicates import find_duplicates
 from kurokkuwa_files.search import ScanSource, kind_predicate
 from kurokkuwa_files.trash import Trash
 from kurokkuwa_files.trash_screen import listed
@@ -235,6 +236,20 @@ class FilesVaultTests(unittest.TestCase):
         self.assertEqual(sorted(e.name for e in listed(self.app.trash)), ["open", "secret"])
         self.lock()
         self.assertEqual([e.name for e in listed(self.app.trash)], ["open"])
+
+    def test_the_duplicates_finder_ignores_what_is_held_while_locked(self):
+        (self.home / "secret" / "copy.dat").write_text("same")
+        (self.home / "open" / "copy.dat").write_text("same")
+        (self.home / "copy.dat").write_text("same")
+        self.put("secret")
+
+        def groups():
+            scan = find_duplicates([str(self.home)], is_excluded=self.app.org.excluder())
+            return sorted(len(g.paths) for g in scan.groups if g.paths[0].endswith("copy.dat"))
+
+        self.assertEqual(groups(), [3])
+        self.lock()
+        self.assertEqual(groups(), [2])
 
 
 class RulesForgetTests(unittest.TestCase):

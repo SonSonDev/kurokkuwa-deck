@@ -48,7 +48,7 @@ class VaultFiles:
         self.files.on_deleted = self._vault_forget
         self.trash.shown = lambda original: gate.shown(str(original), True)
         scan_excluder = self.nav.excluder
-        self.nav.excluder = lambda: self._scan_filter(scan_excluder())
+        self.nav.excluder = self.org.excluder = lambda: self._scan_filter(scan_excluder())
         self.trash.on_purged = lambda originals: self._vault_forget([str(o) for o in originals])
         self._seen_vault = (gate.open, gate.rules)
         if not gate.open and gate.holds_something:

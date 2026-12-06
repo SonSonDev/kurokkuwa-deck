@@ -30,6 +30,8 @@ def tag_note(tags: list[str], favourite: bool) -> str:
 
 
 class OrganisationController:
+    excluder = None             # the application sets it: what a scan leaves out (the folders left out, the vault)
+
     def __init__(self, active: Callable[[], BrowserState], library: Library, store, host, notify, files,
                  export_path: Callable[[], Path]):
         """`files` is the FileController (its jobs run the duplicate scan, its trash removes the copies)."""
@@ -135,7 +137,7 @@ class OrganisationController:
         root = self.browser.path
         mode = self.store.get("organisation.duplicates")
         include_hidden = self.browser.show_hidden
-        excluded = self.library.excluder()
+        excluded = (self.excluder or self.library.excluder)()
 
         def work(ctx: JobContext) -> OpResult:
             def progress(phase: str, n: int) -> None:
