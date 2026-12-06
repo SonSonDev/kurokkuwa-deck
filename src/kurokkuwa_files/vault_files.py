@@ -117,6 +117,12 @@ class VaultFiles:
                 notes[path] = (notes[path] + " " if path in notes else "") + tr("vault")
         return notes
 
+    def leave_vault(self) -> None:
+        """A window that only chooses for another app is not an app being closed: it must not lock the vault under it (the
+        app waiting for the choice would drop what it was doing, the choice with it)."""
+        if self.picker is None:
+            super().leave_vault()
+
     def _scan_filter(self, excluded):
         """The test every folder scan (search, picture wall, kinds of files) asks: what is held is not found."""
         shown = self.vault_gate.shown

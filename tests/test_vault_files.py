@@ -275,6 +275,18 @@ class FilesVaultTests(unittest.TestCase):
         self.app.settings_store.set("vault.mark", False)
         self.assertEqual(self.app.row_notes(paths), {})
 
+    def test_closing_a_picker_does_not_lock_the_vault_even_when_closing_an_app_does(self):
+        from kurokkuwa_media.pick import PickRequest
+        self.app.settings_store.set("vault.lock_on_close", True)
+        picker = App(self.screen, start_dir=str(self.home), cfg_dir=self.cfg, shared_dir=self.cfg / "shared", ppi=295,
+                     use_default_keys=True, cache_dir=self.root / "cache", trash=Trash(self.root / "trash"),
+                     pick=PickRequest(dirs=True), pick_result=self.root / "r.json")
+        self.addCleanup(picker.shutdown)
+        picker.leave_vault()
+        self.assertTrue(self.app.vault.unlocked())
+        self.app.leave_vault()
+        self.assertFalse(self.app.vault.unlocked())
+
 
 class RulesForgetTests(unittest.TestCase):
     def test_only_what_was_deleted_and_is_gone_loses_its_rule(self):
