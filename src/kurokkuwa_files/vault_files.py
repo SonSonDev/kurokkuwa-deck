@@ -46,6 +46,7 @@ class VaultFiles:
             browser.shown = gate.shown
         self.files.on_moved = self._vault_follow
         self.files.on_deleted = self._vault_forget
+        self.org.gate = gate
         self.trash.shown = lambda original: gate.shown(str(original), True)
         scan_excluder = self.nav.excluder
         self.nav.excluder = self.org.excluder = lambda: self._scan_filter(scan_excluder())
@@ -89,6 +90,7 @@ class VaultFiles:
                 if close:
                     close()
             self.layers.clear()
+            self.arch.prune_temp(-1)         # what was unpacked to be opened may come from a held archive: all of it goes
         playing = self.background
         if playing is not None and not all(gate.shown(p, True) for p in playing.playlist):
             self._stop_background()
@@ -106,6 +108,14 @@ class VaultFiles:
         except OSError as exc:
             log.warning("the vault could not follow a move: %s", exc)
             self.toast(tr("The vault could not be changed: {error}", error=exc))
+
+    def row_notes(self, paths: list[str]) -> dict[str, str]:
+        """The notes beside the rows (tags, star), and the discreet mark of what the open vault holds (a setting)."""
+        notes = dict(self._notes(paths))
+        for path in paths:
+            if self.vault_gate.marked(path):
+                notes[path] = (notes[path] + " " if path in notes else "") + tr("vault")
+        return notes
 
     def _scan_filter(self, excluded):
         """The test every folder scan (search, picture wall, kinds of files) asks: what is held is not found."""

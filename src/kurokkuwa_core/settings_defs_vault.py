@@ -24,4 +24,4 @@ REGISTRY.add(S("vault.reading", "choice", N_("Reading when it locks"),
                    C("finish", N_("Finish reading"), N_("It stays on screen; it is gone once you leave it.")),
                    C("close", N_("Close at once"), N_("The reader closes as the vault locks.")))))
 REGISTRY.add(S("vault.mark", "toggle", N_("Mark what is in the vault"),
-               N_("While open, comics held by the vault say so under their cover."), True))
+               N_("While open, what the vault holds says so: under the cover of a comic, beside a file or folder."), True))

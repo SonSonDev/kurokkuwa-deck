@@ -251,6 +251,30 @@ class FilesVaultTests(unittest.TestCase):
         self.lock()
         self.assertEqual(groups(), [2])
 
+    def test_what_was_unpacked_to_be_opened_goes_when_the_vault_closes(self):
+        unpacked = self.root / "cache" / "archive-open" / "abc" / "page.png"
+        unpacked.parent.mkdir(parents=True)
+        unpacked.write_text("x")
+        self.put("secret")
+        self.lock()
+        self.assertFalse(unpacked.exists())
+
+    def test_the_list_of_tags_does_not_give_away_a_held_tag_or_a_held_file(self):
+        lib = self.app.library
+        lib.tag([str(self.home / "note.txt"), str(self.home / "secret" / "a.cbz")], ["shared"])
+        lib.tag([str(self.home / "secret" / "a.cbz")], ["private"])
+        self.put("secret")
+        self.assertEqual(dict(self.app.org.listed_tags()), {"shared": 2, "private": 1})
+        self.lock()
+        self.assertEqual(dict(self.app.org.listed_tags()), {"shared": 1})
+
+    def test_what_the_open_vault_holds_wears_a_discreet_mark(self):
+        self.put("secret")
+        paths = [str(self.home / "secret"), str(self.home / "open")]
+        self.assertEqual(self.app.row_notes(paths), {paths[0]: "vault"})
+        self.app.settings_store.set("vault.mark", False)
+        self.assertEqual(self.app.row_notes(paths), {})
+
 
 class RulesForgetTests(unittest.TestCase):
     def test_only_what_was_deleted_and_is_gone_loses_its_rule(self):

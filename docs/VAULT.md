@@ -104,7 +104,10 @@ documentation, the repository and the vault file itself still show that the feat
 - Every folder scan (search, kinds of files, the picture wall, the Gallery app) skips what is held, through links too; the
   trash screen does not list an item whose original place is held (emptying it still empties it, silently).
 - The duplicates finder skips what is held, folders and single files.
-- **Left**: extracted archives, the lists of tag names; the discreet mark. Copying, moving, deleting or archiving a folder that contains held things is **not** refused: the owner chose to let it happen silently (2026-12-06).
+- What was unpacked from an archive to be opened (`archive-open` cache) is removed when the vault closes (unless work is
+  open: then nothing is closed). The list of tags leaves out held tags and does not count held files. Open, held things
+  carry a discreet mark beside the row (`vault.mark`, already a setting).
+- Nothing is left of V4; V5 is the trial on the device. Copying, moving, deleting or archiving a folder that contains held things is **not** refused: the owner chose to let it happen silently (2026-12-06).
 
 ## 5. Where a protected thing can leak (inventory)
 | Place | What leaks | Treatment |
@@ -155,11 +158,11 @@ documentation, the repository and the vault file itself still show that the feat
 | V1, done | core module, prompt, settings, lock by the same shortcut | a code that opens and closes, nothing protected yet |
 | V2, done but backups | Comics: gate, rules, caches, backups, `comics FILE` | comics, tags, collections, folders can be hidden |
 | V3, done but the log filter | launcher and `kurokkuwa` log filter; whole applications | applications can be hidden |
-| V4, first part done | explorer: listing, search, preview, completion, putting in and out; left: wall, trash, archives, duplicates, file operations (4d) | folders can be hidden from the explorer |
+| V4, done | explorer: listing, search, preview, completion, putting in and out, wall, trash, duplicates, archives, tags, mark (4d) | no way round through the explorer |
 | V5 | trials on the device | |
 | V6 | level 2, separate proposal | |
 
-Until the second part of V4 is done, the views listed in 4d still show held files.
+From V4 on, the explorer hides what Comics hides.
 
 ## 9. Level 2 (notes for later)
 The card is not encrypted; neither `gocryptfs` nor `fscrypt` is installed; the processor reports no AES instructions, so

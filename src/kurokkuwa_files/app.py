@@ -485,7 +485,7 @@ class App(VaultFiles, AppShell):
         keys = self.keymap.keys_for("app.help")
         draw_explorer(p, geoms, self.browsers, self.active, self.parent_column, self._preview_view(geoms),
                       hint_key=format_chord(keys[0]) if keys else "–", toast=self._toast,
-                      playing=self._bg_label if self.background is not None else "", notes=self._notes,
+                      playing=self._bg_label if self.background is not None else "", notes=self.row_notes,
                       cut=self.files.cut_paths | (self.picker.dimmed(self.browser.entries) if self.picker else frozenset()),
                       title=self.picker.banner() if self.picker else "", hint=self.picker.hint() if self.picker else "")
         for layer in self.layers:

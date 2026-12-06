@@ -90,7 +90,7 @@ class ArchiveController:
         if entry.size > MAX_OPEN_BYTES:
             self.notify(tr("This file is too big to open from the archive; extract it instead"))
             return
-        self._prune_temp()
+        self.prune_temp()
         folder = self.cache_dir / "archive-open" / hashlib.sha1(f"{site.file}\0{name}".encode()).hexdigest()[:16]
         target = folder / entry.name
 
@@ -123,7 +123,7 @@ class ArchiveController:
 
         self.files.run_job(tr("Opening “{name}”", name=entry.name), work, done)
 
-    def _prune_temp(self, max_age: float = 24 * 3600) -> None:
+    def prune_temp(self, max_age: float = 24 * 3600) -> None:
         root = self.cache_dir / "archive-open"
         if not root.is_dir():
             return
@@ -132,7 +132,7 @@ class ArchiveController:
                 if time.time() - d.stat().st_mtime > max_age:
                     shutil.rmtree(d, ignore_errors=True)
             except OSError as exc:
-                log.debug("_prune_temp: ignored %s", exc)
+                log.debug("prune_temp: ignored %s", exc)
 
     # --- extracting
     def _extract(self) -> None:

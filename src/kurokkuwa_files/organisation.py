@@ -31,6 +31,7 @@ def tag_note(tags: list[str], favourite: bool) -> str:
 
 class OrganisationController:
     excluder = None             # the application sets it: what a scan leaves out (the folders left out, the vault)
+    gate = None                 # the vault's gate (the application sets it): hides tags and counts that would give it away
 
     def __init__(self, active: Callable[[], BrowserState], library: Library, store, host, notify, files,
                  export_path: Callable[[], Path]):
@@ -90,8 +91,16 @@ class OrganisationController:
         self.host.push(TextInputLayer(tr("Tags"), trn("Add tags to {n} item", "Add tags to {n} items", len(targets)), "", submit,
                                       select="all", hint=hint))
 
+    def listed_tags(self) -> list[tuple[str, int]]:
+        """The tags with their counts, without what a closed vault holds: held tags, and held files in the counts."""
+        tags, gate = self.library.all_tags(), self.gate
+        if gate is None or gate.open or not gate.holds_something:
+            return tags
+        counts = ((n, sum(1 for p in self.library.paths_with(n) if gate.shown(p, True))) for n, _ in tags if gate.visible_tag(n))
+        return [(n, c) for n, c in counts if c]
+
     def _browser_tags(self) -> None:
-        tags = self.library.all_tags()
+        tags = self.listed_tags()
         if not tags:
             self.notify(tr("No tags yet"))
             return
