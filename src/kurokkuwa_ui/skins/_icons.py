@@ -112,10 +112,11 @@ def paint_tile_icon(skin: Skin, p: Painter, v: RowView, cell: pygame.Rect, cy: i
 
 
 def title_icon(skin: Skin, p: Painter, icon_id: str, inner: pygame.Rect) -> pygame.Rect:
-    """Draw the icon before a title (the preview's), as tall as two text lines; returns the room left for the text."""
-    px = _fit(skin, round(p.line_h("body") * 1.8)) if icon_id else 0
+    """Draw the icon before a title (the preview's), no taller than its line so it never touches what is below; returns the room left."""
+    line = p.line_h("body")
+    px = _fit(skin, line) if icon_id else 0
     if not px:
         return inner
-    _draw_icon(skin, p, icon_id, px, (inner.x + px // 2, inner.y + px // 2), icon_colors(skin, None, skin.palette.text))
+    _draw_icon(skin, p, icon_id, px, (inner.x + px // 2, inner.y + line // 2), icon_colors(skin, None, skin.palette.text))
     shift = px + p.m.px(GAP_U)
     return pygame.Rect(inner.x + shift, inner.y, inner.w - shift, inner.h)

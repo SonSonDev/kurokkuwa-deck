@@ -58,3 +58,24 @@ class RowIcons(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PreviewIcon(unittest.TestCase):
+    def test_the_icon_of_a_title_stays_within_its_line(self):
+        from kurokkuwa_ui.skins._icons import title_icon
+        pygame.display.init()
+        pygame.font.init()
+        screen = pygame.display.set_mode((1280, 720))
+        for key in skin_keys():
+            skin = make_skin(key, None)
+            for ppi in (295, 150, 60):
+                p = Painter(screen, skin, make_metrics(1280, 720, ppi))
+                inner = pygame.Rect(50, 50, 500, 300)
+                screen.fill((0, 0, 0))
+                rest = title_icon(skin, p, "pdf", inner)
+                lit = [(x, y) for x in range(50, 50 + 200) for y in range(50, 350) if screen.get_at((x, y))[:3] != (0, 0, 0)]
+                if rest == inner:
+                    self.assertEqual(lit, [], key)
+                    continue
+                self.assertLessEqual(max(y for _, y in lit), 50 + p.line_h("body"), (key, ppi))
+                self.assertGreater(rest.x, inner.x)
