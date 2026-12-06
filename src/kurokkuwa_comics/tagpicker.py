@@ -118,6 +118,10 @@ class TagPicker:
             self.counts[name] = len(self.paths) if on else 0
         self.known.update(names)
         self.on_change()
+        if len(names) > 1:                                    # a bulk change: say how to take it back
+            self.host.toast(trn("{n} tag added · Ctrl+Z undoes (once the list is closed)",
+                                "{n} tags added · Ctrl+Z undoes (once the list is closed)", len(names)) if on
+                            else tr("Tags taken off · Ctrl+Z undoes (once the list is closed)"))
 
     def set_tag(self, name: str, on: bool) -> None:
         self.set_tags([name], on)

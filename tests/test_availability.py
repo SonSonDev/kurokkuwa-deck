@@ -7,7 +7,7 @@ from kurokkuwa_comics.state import ShelfState
 from kurokkuwa_media import tagging
 from kurokkuwa_media.collections import Collection
 
-ACTS = ("shelf.open", "shelf.read_now", "shelf.mark", "shelf.select", "shelf.select_all", "shelf.tag", "shelf.favourite", "shelf.collect",
+ACTS = ("shelf.undo_tags", "shelf.open", "shelf.read_now", "shelf.mark", "shelf.select", "shelf.select_all", "shelf.tag", "shelf.favourite", "shelf.collect",
         "shelf.reorder", "shelf.convert", "shelf.vault", "manage.rename", "manage.delete", "tags.merge", "tags.colour", "shelf.filter_next", "shelf.filter_prev",
         "shelf.filter_tags", "shelf.bigger", "shelf.smaller", "shelf.view_next", "shelf.sort", "shelf.folders", "shelf.rescan")
 

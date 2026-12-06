@@ -13,9 +13,11 @@ from kurokkuwa_core.sorting import natural_key
 from kurokkuwa_media import collections as col
 from kurokkuwa_media import tagging
 from kurokkuwa_media.index import Item
-from kurokkuwa_media.library import Library, normalize_tag
+from kurokkuwa_media.library import Library
 from kurokkuwa_media.scanner import ARCHIVE_EXTENSIONS
 from kurokkuwa_media.progress import ProgressStore
+
+from .tagwrites import TagWrites
 
 FILTERS = ("all", "unread", "reading", "finished")
 SORTS = ("title", "added", "read")        # "read": the ones read most recently first
@@ -118,7 +120,7 @@ def _wanted(entry, filter: str) -> bool:
     return filter == "all" or entry.status == {"unread": "new"}.get(filter, filter)
 
 
-class Catalogue:
+class Catalogue(TagWrites):
     def __init__(self, store: ProgressStore, gate: Gate | None = None, library: Library | None = None):
         self.store, self.gate, self.library = store, gate or OpenGate(), library
 
@@ -202,16 +204,6 @@ class Catalogue:
     def tags_of(self, path: str) -> list[str]:
         return self.library.tags_of(path) if self.library is not None and self.gate.visible(path) else []
 
-    def tag(self, paths: list[str], add: list[str], remove: list[str] = ()) -> None:
-        if self.library is None:
-            return
-        paths = [p for p in paths if self.gate.visible(p)]
-        if add:
-            self.library.tag(paths, add)
-        if remove:
-            self.library.untag(paths, remove)
-        self.gate.reload()
-
     def toggle_favourite(self, paths: list[str]) -> bool | None:
         """Every one a favourite, or the missing ones become favourites; returns the new state (None: nothing to do)."""
         paths = [p for p in paths if self.gate.visible(p)]
@@ -262,31 +254,6 @@ class Catalogue:
     def set_colour(self, namespace: str, slot: int | None) -> None:
         if self.library is not None:
             self.library.set_colour(namespace, slot)
-
-    def rename_tag(self, old: str, new: str) -> None:
-        """Rename a tag; when `new` exists already the two merge."""
-        if self.library is not None and tagging.merge_tag(self.library, old, new):
-            self.gate.renamed("tags", old, normalize_tag(new))
-            self.gate.reload()
-
-    def rename_namespace(self, old: str, new: str) -> bool:
-        """False when it cannot be done now."""
-        if self.library is None or not self.gate.namespace_free(old):
-            return False
-        names = [t for t, _ in self.library.all_tags() if tagging.split_tag(t)[0].lower() == old.strip().lower()]
-        if tagging.rename_namespace(self.library, old, new):
-            for name in names:
-                self.gate.renamed("tags", name, normalize_tag(f"{new}:{tagging.split_tag(name)[1]}"))
-            self.gate.reload()
-        return True
-
-    def delete_tags(self, names: list[str]) -> None:
-        if self.library is not None:
-            for name in names:
-                if self.gate.visible_tag(name):
-                    self.library.delete_tag(name)
-                    self.gate.removed("tags", name)
-            self.gate.reload()
 
     # --- collections: named reading lists in an order the owner chose (through the gate, like everything)
     def collection_rows(self) -> list[col.Collection]:

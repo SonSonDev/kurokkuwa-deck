@@ -38,8 +38,14 @@ class FakeCatalogue:
 
 
 class Host:
+    def __init__(self):
+        self.toasts = []
+
     def push(self, layer):
         self.layer = layer
+
+    def toast(self, text):
+        self.toasts.append(text)
 
 
 class Reading(unittest.TestCase):

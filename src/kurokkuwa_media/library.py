@@ -94,6 +94,27 @@ class Library:
     def close(self) -> None:
         self.db.close()
 
+    def snapshot(self, keep: int = 3, min_age: float = 600) -> Path | None:
+        """A consistent copy of the file in `library-backups/` beside it, before a change that touches many tags. The newest
+        `keep` copies are kept; none is made when the last one is younger than `min_age` seconds (a run of changes needs one) or
+        for a library in memory. Returns the copy made, or None."""
+        if self.path == ":memory:":
+            return None
+        folder = Path(self.path).parent / "library-backups"
+        copies = sorted(folder.glob("library-*.db")) if folder.is_dir() else []
+        if copies and time.time() - copies[-1].stat().st_mtime < min_age:
+            return None
+        folder.mkdir(exist_ok=True)
+        target = folder / time.strftime("library-%Y%m%d-%H%M%S.db")
+        copy = sqlite3.connect(target)
+        try:
+            self.db.backup(copy)
+        finally:
+            copy.close()
+        for old in sorted(folder.glob("library-*.db"))[:-keep]:
+            old.unlink()
+        return target
+
     # --- migrations
     @property
     def version(self) -> int:

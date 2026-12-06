@@ -1,5 +1,11 @@
 # Decisions (newest first)
 
+## 2026-12-06 — Tag changes are protected: copies of `library.db` and one step of undo (T0)
+- Choice: before a change that touches many tags (several comics or several tags at once, a rename, a merge, a delete) `Library.snapshot` copies the file to `library-backups/` beside it (SQLite's own backup, three kept, at most one every ten minutes). A copy that fails is logged and never stops the change. `Ctrl+Z` (« Undo the last tag change ») takes back the last tag given to or taken off comics, exactly (a tag a comic already had is not removed by the undo); one step only. A rename, a merge or a delete forgets that step, because the names it remembers may be gone: those rely on the copy and, for a delete, on its confirmation.
+- Why: the tags in `library.db` are the owner's own data and the tag lists are about to change; a mistake must be cheap. Undo of a merge or a delete would have to go through the vault gate and the colours too; not worth the risk for now.
+- Where: `kurokkuwa_comics/tagwrites.py` (mixin of `Catalogue`, split out to keep `catalogue.py` under 400 lines).
+- Back: remove the `_protect()` calls and `undo_tags`; the copies can be deleted by hand.
+
 ## 2026-12-06 — The tag checklist of Comics: namespace filter, tags of the file, one-line new tags
 - Choice: (1) Left and Right narrow the checklist to one namespace (every tag, each namespace, no namespace), so a long run of artists never hides the rest. (2) The tags written in the archive's `ComicInfo.xml` (`Tags`, comma separated, spelled by `normalize_tag`) come first, marked « in the file », after a row that takes them all (those in view); the order does not change while ticking. (3) Inside a namespace the most used tag comes first. (4) A new tag is one typed line (prefilled with the namespace in view, Tab completes) instead of a namespace list then a value; `artist:` with no value is refused.
 - Why: the old list was a flat alphabetical wall and a new tag took two steps; any archive made by another tool already carries its tags, which were retyped by hand. Reading the file is generic (`comics.file_tags`), Comics knows nothing about who wrote it. At most 40 archives are opened per dialog.

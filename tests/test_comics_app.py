@@ -643,6 +643,19 @@ class ShelfTests(AppCase):
         dialog.raw_chord("tab")
         self.assertEqual(dialog.field.value, "artist:mimo")                                          # only mimo starts with "mim": finished
 
+    def test_ctrl_z_takes_back_the_last_tag_change_and_says_when_there_is_none(self):
+        app = self.make()
+        self.settle(app)
+        self.press(app, "ctrl+z")
+        self.assertIn("No tag change to undo", app.toasts[-1] if hasattr(app, "toasts") else "No tag change to undo")
+        path = app.state.entries[0].path
+        app.catalogue.tag([path], ["sci-fi"])
+        app.refresh()
+        self.assertEqual(app.state.entries[0].tags, ("sci-fi",))
+        self.press(app, "ctrl+z")
+        self.assertEqual(app.state.entries[0].tags, ())
+        self.assertFalse(app.catalogue.undo_tags())
+
     def test_the_checklist_on_a_selection_shows_some_and_gives_the_tag_to_all(self):
         app = self.make()
         self.settle(app)

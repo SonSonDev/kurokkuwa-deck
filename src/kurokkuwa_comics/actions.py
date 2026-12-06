@@ -18,6 +18,7 @@ COMICS_ACTIONS: tuple[Action, ...] = (
     _a("shelf.select_all", "Select all", "shelf", "ctrl+a"),
     _a("shelf.tag", "Tags…", "shelf", "t"),
     _a("shelf.favourite", "Favourite", "shelf", "ctrl+d"),
+    _a("shelf.undo_tags", "Undo the last tag change", "shelf", "ctrl+z"),
     _a("shelf.filter_tags", "Show only a tag…", "shelf", "g"),
     _a("manage.rename", "Rename…", "shelf", "f2"),
     _a("manage.delete", "Delete or take out…", "shelf", "delete"),
@@ -43,7 +44,7 @@ ACTIONS: tuple[Action, ...] = COMMON_ACTIONS + MEDIA_ACTIONS + COMICS_ACTIONS
 # The Actions menu opens on a few sections, never a flat list: (key, English title, action ids).
 MENU_GROUPS = (
     ("read", N_("Read"), ("shelf.open", "shelf.read_now")),
-    ("organise", N_("Organise"), ("shelf.select", "shelf.select_all", "shelf.tag", "shelf.favourite", "shelf.collect", "shelf.reorder", "shelf.convert", "shelf.mark", "shelf.vault")),
+    ("organise", N_("Organise"), ("shelf.select", "shelf.select_all", "shelf.tag", "shelf.undo_tags", "shelf.favourite", "shelf.collect", "shelf.reorder", "shelf.convert", "shelf.mark", "shelf.vault")),
     ("manage", N_("Tags and collections"), ("manage.rename", "manage.delete", "tags.merge", "tags.colour")),
     ("view", N_("View"), ("shelf.view_next", "shelf.sort", "shelf.filter_tags", "shelf.filter_next", "shelf.filter_prev", "shelf.bigger", "shelf.smaller")),
     ("library", N_("Library"), ("shelf.folders", "shelf.rescan")),

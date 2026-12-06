@@ -80,6 +80,7 @@
  "No comics yet": "Aucune BD pour l'instant",
  "No favourite yet": "Aucun favori pour l'instant",
  "No plain tag": "Sans tag simple",
+ "No tag change to undo": "Aucun changement de tag à annuler",
  "No tags yet": "Aucun tag pour l'instant",
  "No {namespace}": "Sans {namespace}",
  "Not read yet": "Pas encore lue",
@@ -131,6 +132,7 @@
  "Tags": "Tags",
  "Tags and collections": "Tags et collections",
  "Tags are unavailable": "Les tags sont indisponibles",
+ "Tags taken off · Ctrl+Z undoes (once the list is closed)": "Tags retirés · Ctrl+Z annule (une fois la liste fermée)",
  "Tags · {n} comic": {
   "one": "Tags · {n} BD",
   "other": "Tags · {n} BD"
@@ -146,6 +148,7 @@
  },
  "The Library view is ordered by…": "La vue Bibliothèque est triée par…",
  "The comics themselves stay in the library.": "Les BD elles-mêmes restent dans la bibliothèque.",
+ "The last tag change is undone": "Le dernier changement de tags est annulé",
  "The tag": "Le tag",
  "The tags without a namespace are renamed one by one": "Les tags sans espace se renomment un par un",
  "The tags without a namespace have no colour": "Les tags sans espace n'ont pas de couleur",
@@ -159,6 +162,7 @@
  "Title": "Titre",
  "Type a name": "Saisissez un nom",
  "Type the tag, such as artist:mimo": "Écrivez le tag, par exemple artist:mimo",
+ "Undo the last tag change": "Annuler le dernier changement de tags",
  "Unread": "Non lues",
  "Usual colour": "Couleur habituelle",
  "Vault": "Coffre",
@@ -197,6 +201,10 @@
  "{n} tag": {
   "one": "{n} tag",
   "other": "{n} tags"
+ },
+ "{n} tag added · Ctrl+Z undoes (once the list is closed)": {
+  "one": "{n} tag ajouté · Ctrl+Z annule (une fois la liste fermée)",
+  "other": "{n} tags ajoutés · Ctrl+Z annule (une fois la liste fermée)"
  },
  "“{name}” goes into the tag you choose": "« {name} » rejoint le tag que vous choisissez"
 }

@@ -62,6 +62,8 @@ class ShelfActions:
             self._ask_tags(self._targets())
         elif action == "shelf.favourite":
             self._favourite(self._targets())
+        elif action == "shelf.undo_tags":
+            self._undo_tags()
         elif action == "shelf.filter_tags":
             self._ask_tag_filter()
         elif action == "shelf.vault":
@@ -216,6 +218,13 @@ class ShelfActions:
         layer = TagPicker(self.catalogue, paths, self, self.refresh).layer()
         layer.after_close = self.state.selected.clear
         self.push(layer)
+
+    def _undo_tags(self) -> None:
+        if self.catalogue.undo_tags():
+            self.refresh()
+            self.toast(tr("The last tag change is undone"))
+        else:
+            self.toast(tr("No tag change to undo"))
 
     def _favourite(self, paths: list[str]) -> None:
         on = self.catalogue.toggle_favourite(paths)

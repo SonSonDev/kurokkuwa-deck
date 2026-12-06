@@ -23,6 +23,8 @@ def available(s: ShelfState, action: str, collections_ok: bool = True) -> bool:
         return not s.is_list
     if action in ("shelf.filter_next", "shelf.filter_prev"):
         return not s.is_list and s.view != "continue"                 # « Continue reading » is a filter of its own
+    if action == "shelf.undo_tags":
+        return collections_ok and _acts_on_comics(s)
     if action == "shelf.filter_tags":
         return not s.is_list and s.view != "continue" and collections_ok
     if action == "shelf.open":
