@@ -590,15 +590,11 @@ class ShelfTests(AppCase):
                         app.draw()
 
     def new_tag(self, app, space, text):
-        """From the tag list on top: the last row, the namespace from the list ("" = none), then the value typed."""
+        """From the tag list on top: the last row opens one line, typed whole ("namespace:value" or a plain tag)."""
         picker = app.layers.top
         picker.cursor = len(picker._rows()) - 1
         self.press(app, "enter")
-        choice = app.layers.top
-        options = [r.label for r in choice._rows()]
-        choice.cursor = options.index(space) if space else len(options) - 2                  # "No namespace"
-        self.press(app, "enter")
-        app.layers.top.type_text(text)
+        app.layers.top.type_text(f"{space}:{text}" if space else text)
         app.layers.top.raw_chord("enter")
         app.tick()
         self.assertIs(app.layers.top, picker)
@@ -639,16 +635,13 @@ class ShelfTests(AppCase):
         picker = app.layers.top
         picker.cursor = len(picker._rows()) - 1
         self.press(app, "enter")
-        choice = app.layers.top
-        choice.cursor = [r.label for r in choice._rows()].index("artist")
-        self.press(app, "enter")
         dialog = app.layers.top
-        dialog.type_text("mi")
+        dialog.type_text("artist:mi")
         dialog.raw_chord("tab")
-        self.assertEqual(dialog.field.value, "mi")                                            # mimo and minato: nothing more in common
+        self.assertEqual(dialog.field.value, "artist:mi")                                     # mimo and minato: nothing more in common
         dialog.type_text("m")
         dialog.raw_chord("tab")
-        self.assertEqual(dialog.field.value, "mimo")                                          # only mimo starts with "mim": finished
+        self.assertEqual(dialog.field.value, "artist:mimo")                                          # only mimo starts with "mim": finished
 
     def test_the_checklist_on_a_selection_shows_some_and_gives_the_tag_to_all(self):
         app = self.make()

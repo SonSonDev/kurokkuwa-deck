@@ -17,6 +17,7 @@ from pathlib import Path, PurePosixPath
 from kurokkuwa_core.i18n import N_
 from kurokkuwa_core.sorting import natural_key
 
+from .library import normalize_tag
 from .progress import ProgressStore, default_store
 from .viewing import Loaded, PageSource, load_picture
 
@@ -52,6 +53,25 @@ def comic_info(xml: str) -> tuple[tuple[str, str], ...]:
         if m and m.group(1):
             out.append((tag, html.unescape(m.group(1))[:200]))
     return tuple(out)
+
+
+def info_tags(xml: str) -> list[str]:
+    """The tags a `ComicInfo.xml` lists in its `Tags` element (separated by commas), spelled as the library spells them."""
+    m = re.search(r"<Tags>\s*(.*?)\s*</Tags>", xml, re.S)
+    names = (normalize_tag(t) for t in html.unescape(m.group(1)).split(",")) if m else ()
+    return list(dict.fromkeys(n for n in names if n))
+
+
+def file_tags(path: str | Path) -> list[str]:
+    """The tags written inside a comic archive (CBZ only; none for the others or for a file that cannot be read)."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            info = next((i for i in z.infolist() if PurePosixPath(i.filename).name.lower() == "comicinfo.xml"), None)
+            if info is None or info.file_size > 256 * 1024:
+                return []
+            return info_tags(z.read(info).decode("utf-8", "replace"))
+    except (OSError, zipfile.BadZipFile, ValueError, RuntimeError):
+        return []
 
 
 class CbzSource(PageSource):

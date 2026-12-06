@@ -1,26 +1,37 @@
 """Adding and removing tags with the buttons: a checklist of the tags that exist, applied at once to the comics aimed at.
 
-A checks or unchecks a tag for all of them (a tag some of them have shows « some »: A then gives it to all), the last row
-makes a new tag in two steps (the namespace from a list, then the value typed, with Tab to complete). Nothing is typed unless
-a tag is new. Built on the toolkit's action list, so every skin draws it; the data goes through the `Catalogue` (and its gate)."""
+A checks or unchecks a tag for all of them (a tag some of them have shows « some »: A then gives it to all). Left and right
+narrow the list to one namespace, so a long run of artists never hides the other tags. The tags written inside the archives
+(a `ComicInfo.xml` made by a downloader, for instance) come first, and the first row takes them all. The last row makes a new tag
+in one line (`artist:mimo`, Tab completes). Built on the toolkit's action list, so every skin draws it; the data goes through the
+`Catalogue` (and its gate)."""
 from __future__ import annotations
 
 import os
 from collections.abc import Callable
 
 from kurokkuwa_core.i18n import tr, trn
-from kurokkuwa_media import tagging
+from kurokkuwa_media import comics, tagging
 from kurokkuwa_media.library import normalize_tag
-from kurokkuwa_ui.dialogs import TextInputLayer, choice_layer
+from kurokkuwa_ui.dialogs import TextInputLayer
 from kurokkuwa_ui.layers import CLOSE, ActionListLayer
 from kurokkuwa_ui.views import MenuRow
 
 from .catalogue import Catalogue
 
+MAX_FILES = 40                                   # archives opened to read their tags: more would make the dialog wait
+EVERY = None                                     # the namespace filter that lets every tag through
+
 
 def _order(name: str) -> tuple:
     space, value = tagging.split_tag(name)
     return (space == "", space.lower(), value.lower())
+
+
+def _rank(name: str, uses: dict[str, int]) -> tuple:
+    """Namespaces in order, the most used tag first inside each, the others by name."""
+    space, value = tagging.split_tag(name)
+    return (space == "", space.lower(), -uses.get(name, 0), value.lower())
 
 
 class TagPicker:
@@ -30,81 +41,104 @@ class TagPicker:
         for p in self.paths:
             for name in catalogue.tags_of(p):
                 self.counts[name] = self.counts.get(name, 0) + 1
-        self.known = {name for row in catalogue.tag_rows() for name, _ in row.tags} | set(self.counts)
+        self.in_files: set[str] = set()                      # tags written inside the archives
+        for p in self.paths[:MAX_FILES]:
+            self.in_files.update(comics.file_tags(p))
+        self.space: str | None = EVERY                       # a namespace ("" none) to narrow the list to
+        self.first = set(self.missing())                     # kept from the start so that ticking a tag does not move it
+        self.uses = {name: n for row in catalogue.tag_rows() for name, n in row.tags}
+        self.known = set(self.uses) | set(self.counts) | self.in_files
         self._layer: ActionListLayer | None = None
 
     # --- the list
+    def spaces(self) -> list[str | None]:
+        """The filters Left and Right go through: every tag, each namespace in use, the tags without one."""
+        named = sorted({tagging.split_tag(n)[0] for n in self.known} - {""}, key=str.lower)
+        return [EVERY, *named, *([""] if any(":" not in n for n in self.known) else [])]
+
+    def step_space(self, step: int) -> None:
+        spaces = self.spaces()
+        at = spaces.index(self.space) if self.space in spaces else 0
+        self.space = spaces[(at + step) % len(spaces)]
+        if self._layer is not None:
+            self._layer.cursor = 0
+
+    def missing(self) -> list[str]:
+        """The tags of the archives that not every comic aimed at carries yet (within the namespace in view)."""
+        return sorted((n for n in self.in_files if self._in_view(n) and self.counts.get(n, 0) < len(self.paths)), key=_order)
+
+    def _in_view(self, name: str) -> bool:
+        return self.space is EVERY or tagging.split_tag(name)[0] == self.space
+
     def names(self) -> list[str]:
-        return sorted(self.known, key=_order)
+        """The tags shown: those of the archives first, then the others, the most used first within a namespace."""
+        wanted = [n for n in self.known if self._in_view(n)]
+        return sorted(wanted, key=lambda n: (n not in self.first, *_rank(n, self.uses)))
+
+    def entries(self) -> list[tuple[str, str]]:
+        """(kind, tag): the row that takes every tag of the archives, the tags, the row for a new one."""
+        out = [("all", "")] if self.missing() else []
+        return out + [("tag", n) for n in self.names()] + [("new", "")]
 
     def rows(self) -> list[MenuRow]:
-        n = len(self.paths)
-        out = []
-        for name in self.names():
-            have = self.counts.get(name, 0)
-            out.append(MenuRow(name, tr("some of them") if 0 < have < n else "", have == n))
-        return out + [MenuRow(tr("New tag…"))]
+        n, gap, out = len(self.paths), set(self.missing()), []
+        for kind, name in self.entries():
+            if kind == "all":
+                out.append(MenuRow(tr("Add the tags of the file"), str(len(gap))))
+            elif kind == "new":
+                out.append(MenuRow(tr("New tag…")))
+            else:
+                have = self.counts.get(name, 0)
+                hint = tr("in the file") if name in gap else tr("some of them") if 0 < have < n else ""
+                out.append(MenuRow(name, hint, have == n))
+        return out
 
     def on_action(self, action: str, cursor: int) -> str | None:
         if action == "nav.cancel":
             return CLOSE
+        if action in ("nav.left", "nav.right"):
+            self.step_space(1 if action == "nav.right" else -1)
+            return None
         if action not in ("ui.confirm_dialog", "ui.confirm"):
             return None
-        names = self.names()
-        if cursor >= len(names):
+        entries = self.entries()
+        kind, name = entries[min(cursor, len(entries) - 1)]
+        if kind == "all":
+            self.set_tags(self.missing(), True)
+        elif kind == "new":
             self._new_tag()
         else:
-            self.set_tag(names[cursor], self.counts.get(names[cursor], 0) < len(self.paths))
+            self.set_tags([name], self.counts.get(name, 0) < len(self.paths))
         return None
 
-    def set_tag(self, name: str, on: bool) -> None:
-        """Give the tag to all the comics aimed at, or take it from all of them."""
-        self.cat.tag(self.paths, [name]) if on else self.cat.tag(self.paths, [], [name])
-        self.counts[name] = len(self.paths) if on else 0
-        self.known.add(name)
+    def set_tags(self, names: list[str], on: bool) -> None:
+        """Give the tags to all the comics aimed at, or take them from all of them."""
+        self.cat.tag(self.paths, names) if on else self.cat.tag(self.paths, [], names)
+        for name in names:
+            self.counts[name] = len(self.paths) if on else 0
+        self.known.update(names)
         self.on_change()
 
-    # --- a new tag: the namespace, then the value
+    def set_tag(self, name: str, on: bool) -> None:
+        self.set_tags([name], on)
+
+    # --- a new tag, written in one line
     def _new_tag(self) -> None:
-        spaces = sorted({tagging.split_tag(n)[0] for n in self.known if tagging.split_tag(n)[0]} | set(tagging.SUGGESTED),
-                        key=str.lower)
-        options = [*spaces, tr("No namespace"), tr("Another namespace…")]
+        first = f"{self.space}:" if self.space else ""
 
-        def chosen(i: int) -> None:
-            if i < len(spaces):
-                self._ask_value(spaces[i])
-            elif i == len(spaces):
-                self._ask_value("")
-            else:
-                self._ask_namespace()
-
-        self.host.push(choice_layer(tr("New tag"), [tr("In which namespace?")], options, chosen, cancel_index=None))
-
-    def _ask_namespace(self) -> None:
         def submit(value: str) -> str | None:
-            space = normalize_tag(value + ":x").partition(":")[0] if value.strip() else ""
-            if not space or space == "x":
-                return tr("A namespace is a word, such as artist")
-            self._ask_value(space)
-            return None
-
-        self.host.push(TextInputLayer(tr("New namespace"), tr("Its name"), "", submit, select="end", max_len=20))
-
-    def _ask_value(self, space: str) -> None:
-        def submit(value: str) -> str | None:
-            name = normalize_tag(f"{space}:{value}" if space else value)
-            if not name or (space and name == space):
-                return tr("Type the tag")
+            name = normalize_tag(value)
+            if not name or value.strip().endswith(":") or value.strip().startswith(":"):
+                return tr("Type the tag, such as artist:mimo")
             self.set_tag(name, True)
-            if self._layer is not None:
-                self._layer.cursor = self.names().index(name)          # the new tag is under the cursor, ready to be checked off
+            if self._layer is not None and name in self.names():
+                self._layer.cursor = self.entries().index(("tag", name))     # under the cursor, ready to be checked off
             return None
 
         def complete(value: str) -> str:
-            done = tagging.complete(f"{space}:{value}" if space else value, self.cat.library)
-            return done.partition(":")[2].rstrip() if space else done.rstrip()
+            return tagging.complete(value, self.cat.library).rstrip()
 
-        self.host.push(TextInputLayer(tr("New tag"), f"{space}:" if space else tr("The tag"), "", submit, select="end",
+        self.host.push(TextInputLayer(tr("New tag"), tr("The tag"), first, submit, select="end",
                                       complete=complete if self.cat.library is not None else None,
                                       hint=tr("Enter adds it · Tab completes")))
 
@@ -112,7 +146,11 @@ class TagPicker:
     def layer(self) -> ActionListLayer:
         n = len(self.paths)
         title = tr("Tags") if n == 1 else trn("Tags · {n} comic", "Tags · {n} comics", n)
-        name = os.path.basename(self.paths[0]) if n == 1 else ""                   # the file name helps to choose the tags
         self._layer = ActionListLayer(title, "dialog", self.rows, self.on_action,
-                                      lambda: [tr("A checks or unchecks  ·  B closes"), name] if name else tr("A checks or unchecks  ·  B closes"))
+                                      self._banner)
         return self._layer
+
+    def _banner(self) -> list[str]:
+        shown = tr("every tag") if self.space is EVERY else self.space or tr("no namespace")
+        lines = [tr("A checks or unchecks  ·  B closes"), tr("Left and right: < {space} >", space=shown)]
+        return lines + [os.path.basename(self.paths[0])] if len(self.paths) == 1 else lines                 # the file name helps
