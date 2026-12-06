@@ -4,6 +4,7 @@
 - Choice: the gate moved to `kurokkuwa_media.vault_gate` (Comics and Files share it); the browser filters every list it draws; when the vault closes over an editor or a job, the window waits behind the prompt instead of closing it.
 - Why: one place to filter; a lock must never lose unsaved work nor leave a question of a job unanswered.
 - Revert: `git revert` of the commit.
+- Owner, 2026-12-06: a held folder deleted for good loses its rule (`Vault.forget`, hooked to the permanent delete and `Trash.purge`, not to `Library.forget`, which `prune_missing` calls for paths that may be on an unplugged drive).
 - Owner, 2026-12-06: no refusal when a folder holding held things is copied, moved, deleted or archived: it is done silently, hidden things included.
 
 ## 2026-12-04 — Vault, the comics

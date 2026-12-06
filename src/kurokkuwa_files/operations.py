@@ -14,7 +14,6 @@ import subprocess
 import threading
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
 
 from kurokkuwa_core.formatting import format_date, format_size
 from kurokkuwa_core.i18n import N_, tr, tr_var, trn
@@ -27,7 +26,7 @@ from . import fileops
 from .browser import BrowserState
 from .clipboard import Clipboard
 from .fileops import Answer, Decision, OpResult, Transfer
-from .job_layers import JobLayer, conflict_layer, report_layer
+from .job_layers import JobLayer, LayerHost, conflict_layer, report_layer
 from .jobs import Job, JobContext
 from . import archive_write, batch_rename
 from .trash import Trash
@@ -40,11 +39,6 @@ HANDLED = frozenset({"file.undo", "file.zip", "file.copy", "file.cut", "file.pas
 SLOW_AFTER = 1.0  # seconds before the progress layer appears when the setting says "only when it takes time"
 _NAME_PROBLEMS = {"empty": N_("The name cannot be empty"), "invalid": N_("A name cannot contain “/” and cannot be “.” or “..”"),
                   "too long": N_("The name is too long")}
-
-
-class LayerHost(Protocol):
-    def push(self, layer) -> None: ...
-    def remove(self, layer) -> None: ...
 
 
 @dataclass
@@ -321,7 +315,7 @@ class FileController:
         self.notify(trn("{n} item renamed", "{n} items renamed", len(done)))
         return None
 
-    on_moved = staticmethod(lambda pairs: None)        # the application sets it: the vault rules follow too
+    on_moved = on_deleted = staticmethod(lambda paths: None)     # the application sets them: the vault rules follow too
 
     def _follow(self, pairs) -> None:
         pairs = [(str(a), str(b)) for a, b in pairs]
@@ -434,8 +428,10 @@ class FileController:
 
         def done(res: OpResult) -> None:
             self._reload_all()
+            paths = [str(s) for s, _ in res.done]
             if self.library is not None:
-                self.library.forget(str(s) for s, _ in res.done)
+                self.library.forget(paths)
+            self.on_deleted(paths)
             self.notify(trn("{n} item deleted", "{n} items deleted", len(res.done)))
             self._report(tr("Some items were not done"), res.failed)
 

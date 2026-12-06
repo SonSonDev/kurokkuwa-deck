@@ -2,6 +2,7 @@
 import os
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -14,6 +15,8 @@ from kurokkuwa_files.app import App
 from kurokkuwa_files.navigation import check_path, complete_path
 from kurokkuwa_files.preview import PreviewLimits, build_preview
 from kurokkuwa_files.text_editor import TextEditorLayer
+from kurokkuwa_files.trash import Trash
+from kurokkuwa_core.vault_rules import Rules
 from kurokkuwa_media.progress import close_stores
 
 CODE = ["up", "up", "down", "down", "left", "right"]
@@ -40,7 +43,7 @@ class FilesVaultTests(unittest.TestCase):
 
     def make(self, start=None):
         app = App(self.screen, start_dir=str(start or self.home), cfg_dir=self.cfg, shared_dir=self.cfg / "shared", ppi=295,
-                  use_default_keys=True, cache_dir=self.root / "cache")
+                  use_default_keys=True, cache_dir=self.root / "cache", trash=Trash(self.root / "trash"))
         self.addCleanup(close_stores)
         self.addCleanup(app.shutdown)
         return app
@@ -138,6 +141,75 @@ class FilesVaultTests(unittest.TestCase):
         self.app.vault.unlock(CODE, None)
         self.app.watch_vault(force=True)
         self.assertIsNone(self.app.door)
+
+    # --- deleted for good: the rule goes with the folder
+    def rules(self):
+        return set(self.app.vault.rules().paths)
+
+    def delete_for_good(self, path):
+        self.app.files._do_delete([Path(path)])
+        for _ in range(500):
+            self.app.files.tick()
+            if not self.app.files.busy:
+                break
+            time.sleep(0.01)
+
+    def test_a_folder_deleted_for_good_loses_its_rule_even_when_locked(self):
+        self.put("secret")
+        self.put("open")
+        self.lock()
+        self.delete_for_good(self.home / "secret")
+        self.assertEqual(self.rules(), {str(self.home / "open")})
+        os.mkdir(self.home / "secret")
+        self.app.browser.reload()
+        self.assertIn("secret", self.names())               # a new folder of that name is not held
+
+    def test_trashing_keeps_the_rule_and_purging_drops_it(self):
+        self.put("secret")
+        entry = self.app.trash.trash(self.home / "secret")
+        self.app.files._follow([])
+        self.assertEqual(self.rules(), {str(self.home / "secret")})
+        self.app.trash.restore(entry)
+        self.assertEqual(self.rules(), {str(self.home / "secret")})      # back where it was, held again
+        entry = self.app.trash.trash(self.home / "secret")
+        self.app.trash.purge(entry)
+        self.assertEqual(self.rules(), set())
+
+    def test_a_copy_still_in_the_trash_keeps_the_rule(self):
+        self.put("secret")
+        older = self.app.trash.trash(self.home / "secret")
+        os.mkdir(self.home / "secret")
+        newer = self.app.trash.trash(self.home / "secret")
+        self.app.trash.purge(older)
+        self.assertEqual(self.rules(), {str(self.home / "secret")})
+        self.app.trash.purge(newer)
+        self.assertEqual(self.rules(), set())
+
+    def test_emptying_the_trash_drops_every_rule_once(self):
+        self.put("secret")
+        self.put("open")
+        self.app.trash.trash(self.home / "secret")
+        self.app.trash.trash(self.home / "open")
+        calls = []
+        self.app.trash.on_purged, hook = (lambda originals: (calls.append(len(originals)), hook(originals))), self.app.trash.on_purged
+        self.app.trash.empty()
+        self.assertEqual(calls, [2])
+        self.assertEqual(self.rules(), set())
+
+    def test_a_file_deleted_inside_a_held_folder_leaves_the_folder_rule(self):
+        self.put("secret")
+        self.delete_for_good(self.home / "secret" / "a.cbz")
+        self.assertEqual(self.rules(), {str(self.home / "secret")})
+
+
+class RulesForgetTests(unittest.TestCase):
+    def test_only_what_was_deleted_and_is_gone_loses_its_rule(self):
+        rules = Rules().changed("paths", "/d/a", True).changed("paths", "/d/a/b", True).changed("paths", "/usb/c", True)
+        gone = {"/d/a", "/d/a/b"}
+        out = rules.forgotten(["/d/a"], lambda p: p not in gone)
+        self.assertEqual(out.paths, {"/usb/c"})                      # a missing drive is not a deletion
+        self.assertEqual(rules.forgotten(["/d/a"], lambda p: True).paths, rules.paths)      # still there: kept
+        self.assertEqual(rules.forgotten(["/d/a"], lambda p: False, keep=lambda r: r == "/d/a/b").paths, {"/d/a/b", "/usb/c"})
 
 
 if __name__ == "__main__":

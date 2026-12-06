@@ -130,6 +130,7 @@ documentation, the repository and the vault file itself still show that the feat
 | Moved into a protected folder | protected at once |
 | New file in a protected folder | protected from its first appearance (the rule is checked, not stamped on files) |
 | Tag used as a rule: renamed, merged, deleted | needs the vault unlocked |
+| A held folder deleted for good (Delete, « Delete for good » in the trash, emptying it, retention) | its path rule is dropped at once, open or closed, unless a copy of it is still in the trash; only what the app saw deleted, never a path merely missing (a drive may be unplugged). Put in the trash, the rule stays so that a restore is held again. Deleted outside Kurokkuwa: the rule stays |
 | Rules damaged or unreadable while a code exists | everything the vault applies to stays hidden, with a message to repair |
 | Copy, move or delete of a parent folder while locked | **done as usual, silently**, hidden things included (owner, 2026-12-06: no refusal) |
 | Name collision with a hidden file while locked | the usual « name taken » (the file system is the truth) |

@@ -45,6 +45,8 @@ class VaultFiles:
         for browser in self.browsers:
             browser.shown = gate.shown
         self.files.on_moved = self._vault_follow
+        self.files.on_deleted = self._vault_forget
+        self.trash.on_purged = lambda originals: self._vault_forget([str(o) for o in originals])
         self._seen_vault = (gate.open, gate.rules)
         if not gate.open and gate.holds_something:
             self._hide_held()
@@ -101,6 +103,14 @@ class VaultFiles:
         except OSError as exc:
             log.warning("the vault could not follow a move: %s", exc)
             self.toast(tr("The vault could not be changed: {error}", error=exc))
+
+    def _vault_forget(self, paths) -> None:
+        """Deleted for good: the rules of those paths go, unless a copy is still in the trash (it may come back)."""
+        waiting = [str(e.original) for e in self.trash.entries()]
+        try:
+            self.vault_gate.forgotten(paths, lambda rule: any(o == rule or o.startswith(rule + "/") for o in waiting))
+        except OSError as exc:
+            log.warning("the vault could not forget deleted paths: %s", exc)
 
     def vault_hidden_actions(self) -> tuple[str, ...]:
         closed = self.vault.has_code and not self.vault.unlocked()

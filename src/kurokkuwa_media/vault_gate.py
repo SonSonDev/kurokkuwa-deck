@@ -96,6 +96,11 @@ class VaultGate:
         self.vault.follow(pairs)
         self.reload()
 
+    def forgotten(self, deleted, keep: Callable[[str], bool] = lambda rule: False) -> None:
+        """Deleted for good: the rules that pointed at it are dropped (see `Vault.forget`)."""
+        self.vault.forget(deleted, keep)
+        self.reload()
+
     def put(self, kind: str, key: str, inside: bool) -> None:
         """Only while open. Raises OSError or PermissionError."""
         self.vault.set_rule(kind, key, inside)

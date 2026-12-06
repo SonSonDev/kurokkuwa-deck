@@ -29,12 +29,13 @@ def expired(entries: list[TrashEntry], days: int, now: float | None = None) -> l
 def apply_retention(trash: Trash, days: int, now: float | None = None) -> int:
     """Delete for good what is older than `days`; returns how many. Called when the trash screen opens, never in the background."""
     gone = 0
-    for e in expired(trash.entries(), days, now):
-        try:
-            trash.purge(e)
-            gone += 1
-        except OSError as exc:
-            log.debug("apply_retention: ignored %s", exc)
+    with trash.batch():
+        for e in expired(trash.entries(), days, now):
+            try:
+                trash.purge(e)
+                gone += 1
+            except OSError as exc:
+                log.debug("apply_retention: ignored %s", exc)
     return gone
 
 

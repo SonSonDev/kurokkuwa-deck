@@ -1,6 +1,8 @@
 """The windows of a running operation: progress, a name clash to answer, a report of what went wrong."""
 from __future__ import annotations
 
+from typing import Protocol
+
 import pygame
 
 from kurokkuwa_core.formatting import format_date, format_size
@@ -15,6 +17,11 @@ from .jobs import Job
 
 _PHASES = {"scanning": N_("Preparing…"), "copying": N_("Working…"), "verifying": N_("Checking…"), "removing": N_("Removing…"),
            "done": N_("Done")}
+
+
+class LayerHost(Protocol):
+    def push(self, layer) -> None: ...
+    def remove(self, layer) -> None: ...
 
 
 class JobLayer:

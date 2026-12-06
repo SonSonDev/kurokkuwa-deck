@@ -187,6 +187,11 @@ class Vault:
         """Files or folders moved: path rules move along, open or closed."""
         self._change_rules(lambda r: r.moved(pairs), open_only=False)
 
+    def forget(self, deleted, keep=lambda rule: False) -> None:
+        """Files or folders were deleted for good: the path rules that pointed at them go, open or closed (this unhides
+        nothing: those paths are gone). `keep(rule)`: a copy of it is still somewhere, such as the trash."""
+        self._change_rules(lambda r: r.forgotten(deleted, os.path.lexists, keep), open_only=False)
+
     def _change_rules(self, change, *, open_only: bool) -> None:
         with self._exclusive(self.config):
             if open_only and not self.unlocked():

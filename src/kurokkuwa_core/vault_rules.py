@@ -2,7 +2,7 @@
 the case). Pure values; `Vault` stores them."""
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 
 KINDS = ("paths", "tags", "collections")
@@ -57,6 +57,13 @@ class Rules:
 
     def renamed(self, kind: str, old: str, new: str) -> "Rules":
         return self.changed(kind, old, False).changed(kind, new, True) if self.has(kind, old) else self
+
+    def forgotten(self, deleted: Iterable[str], exists: Callable[[str], bool], keep: Callable[[str], bool] = lambda rule: False) -> "Rules":
+        """Without the path rules of what was just deleted: a rule that is, or lies inside, a deleted path, whose path is
+        gone from the disk (`exists`) and that `keep` does not want. Never from a path merely missing: it may be a drive."""
+        gone = [_key("paths", d) for d in deleted]
+        dead = {r for r in self.paths if any(_under(r, d) for d in gone) and not exists(r) and not keep(r)}
+        return replace(self, paths=self.paths - dead)
 
     def moved(self, pairs: Iterable[tuple[str, str]]) -> "Rules":
         """The path rules follow files and folders that moved."""

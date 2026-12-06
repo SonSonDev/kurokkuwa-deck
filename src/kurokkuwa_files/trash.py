@@ -7,6 +7,7 @@ A restore never overwrites: if the original name is taken the item comes back un
 """
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
 import time
@@ -51,6 +52,8 @@ class Trash:
         self.home = Path(home_trash) if home_trash else default_home_trash()
         self.uid = os.getuid() if uid is None else uid
         self._volumes = volumes          # callable: mount points of removable volumes to look into
+        self.on_purged = lambda originals: None       # the application sets it: where deleted items were (the vault)
+        self._batch: list[Path] | None = None
 
     # --- which trash for a path
     def _trash_for(self, path: Path) -> Path:
@@ -163,15 +166,31 @@ class Trash:
         else:
             os.unlink(p)
         self._drop_info(entry)
+        if self._batch is None:
+            self.on_purged([entry.original])
+        else:
+            self._batch.append(entry.original)
+
+    @contextlib.contextmanager
+    def batch(self):
+        """Several purges, one `on_purged` at the end."""
+        outer, self._batch = self._batch, []
+        try:
+            yield
+        finally:
+            done, self._batch = self._batch, outer
+            if done:
+                self.on_purged(done)
 
     def empty(self) -> OpResult:
         res = OpResult()
-        for e in self.entries():
-            try:
-                self.purge(e)
-                res.done.append((e.path, e.path))
-            except OSError as exc:
-                res.failed.append((e.path, exc.strerror or str(exc)))
+        with self.batch():
+            for e in self.entries():
+                try:
+                    self.purge(e)
+                    res.done.append((e.path, e.path))
+                except OSError as exc:
+                    res.failed.append((e.path, exc.strerror or str(exc)))
         return res
 
     @staticmethod
