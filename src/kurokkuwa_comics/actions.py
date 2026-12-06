@@ -13,11 +13,12 @@ CONTEXTS: dict[str, Context] = {
 
 COMICS_ACTIONS: tuple[Action, ...] = (
     _a("shelf.open", "Read", "shelf", "enter"),
-    _a("shelf.read_now", "Read at once", "shelf", "space"),
-    _a("shelf.select", "Select", "shelf", "s"),
+    _a("shelf.read_now", "Read at once", "shelf", "shift+enter"),
+    _a("shelf.select", "Select", "shelf", "space", "insert"),
     _a("shelf.select_all", "Select all", "shelf", "ctrl+a"),
     _a("shelf.tag", "Tags…", "shelf", "t"),
     _a("shelf.favourite", "Favourite", "shelf", "ctrl+d"),
+    _a("tags.show", "Show the comics of the choice", "shelf", "ctrl+enter", "pause"),
     _a("tags.exclude", "Leave the tag out", "shelf", "x"),
     _a("tags.dedupe", "Merge look-alike tags…", "shelf", "alt+d"),
     _a("shelf.undo_tags", "Undo the last tag change", "shelf", "ctrl+z"),
@@ -34,7 +35,7 @@ COMICS_ACTIONS: tuple[Action, ...] = (
     _a("shelf.filter_next", "Next filter", "shelf", "]", "ctrl+right"),
     _a("shelf.filter_prev", "Previous filter", "shelf", "[", "ctrl+left"),
     _a("shelf.view_next", "Next view", "shelf", "v"),
-    _a("shelf.sort", "Sort by…", "shelf", "o"),
+    _a("shelf.sort", "Sort by…", "shelf", "s"),
     _a("shelf.bigger", "Bigger covers", "shelf", "=", "+"),
     _a("shelf.smaller", "Smaller covers", "shelf", "-"),
     _a("shelf.folders", "Choose the folders…", "shelf", "f"),
@@ -47,7 +48,7 @@ ACTIONS: tuple[Action, ...] = COMMON_ACTIONS + MEDIA_ACTIONS + COMICS_ACTIONS
 MENU_GROUPS = (
     ("read", N_("Read"), ("shelf.open", "shelf.read_now")),
     ("organise", N_("Organise"), ("shelf.select", "shelf.select_all", "shelf.tag", "shelf.undo_tags", "shelf.favourite", "shelf.collect", "shelf.reorder", "shelf.convert", "shelf.mark", "shelf.vault")),
-    ("manage", N_("Tags and collections"), ("tags.exclude", "tags.dedupe", "manage.rename", "manage.delete", "tags.merge", "tags.colour")),
+    ("manage", N_("Tags and collections"), ("tags.show", "tags.exclude", "tags.dedupe", "manage.rename", "manage.delete", "tags.merge", "tags.colour")),
     ("view", N_("View"), ("shelf.view_next", "shelf.sort", "shelf.filter_tags", "shelf.filter_next", "shelf.filter_prev", "shelf.bigger", "shelf.smaller")),
     ("library", N_("Library"), ("shelf.folders", "shelf.rescan")),
 )

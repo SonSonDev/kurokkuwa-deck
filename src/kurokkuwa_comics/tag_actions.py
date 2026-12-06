@@ -22,6 +22,13 @@ class TagActions:
         if action == "tags.dedupe":
             self._ask_dedupe()
             return
+        if action == "tags.show":                              # Ctrl+Enter (Start): the choice is made, see what it finds
+            if self.state.view == "tags" and self.state.is_list and b.show():
+                self.state.zone = "grid"
+                self.refresh()
+            else:
+                self.toast(tr("Choose a tag first"))
+            return
         row = b.current
         if self.state.view != "tags" or row is None or not self.state.is_list:
             self.toast(tr("Open the Tags view first (V)") if action.startswith("tags.") else tr("Open the Tags or Collections view first (V)"))

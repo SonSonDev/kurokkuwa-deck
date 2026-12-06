@@ -111,6 +111,7 @@ class MenuLayer(_Scroller):
         self.title, self.items, self.total, self.cursor, self.key = title, items, len(items), cursor, key
         self.after_close: Callable[[], None] | None = None
         self.back = back
+        self.validate: Callable[[], None] | None = None     # a multiple choice: Ctrl+Enter (Start) finishes it from any row
 
     def handle(self, action: str) -> str | None:
         if self.move(action):
@@ -120,6 +121,9 @@ class MenuLayer(_Scroller):
             return CLOSE
         if action == "ui.confirm":
             self.after_close = self.items[self.cursor].run  # not run here: it must reach the layer below
+            return CLOSE
+        if action == "ui.validate" and self.validate is not None:
+            self.after_close = self.validate                # the same way: it reaches the layer below
             return CLOSE
         return None
 

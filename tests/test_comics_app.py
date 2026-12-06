@@ -388,7 +388,7 @@ class ShelfTests(AppCase):
     def test_enter_reads_the_comic_and_closing_records_where_it_was_left(self):
         app = self.make()
         self.settle(app)
-        self.press(app, "right", "space")                                     # Space reads at once, Enter opens the sheet
+        self.press(app, "right", "shift+enter")                               # Shift+Enter reads at once, Enter opens the sheet
         reader = app.layers.top
         self.assertEqual(type(reader).__name__, "ComicViewerLayer")
         self.addCleanup(reader.loader.stop)
@@ -481,13 +481,13 @@ class ShelfTests(AppCase):
     def test_the_sort_menu_changes_and_remembers_the_order(self):
         app = self.make()
         self.settle(app)
-        self.press(app, "o")
+        self.press(app, "s")
         dialog = app.layers.top
         self.assertEqual(dialog.cursor, 0)                                    # Title is the default
         dialog.cursor = 2                                                     # Recently read
         dialog.handle("ui.confirm_dialog")
         self.assertEqual(app.settings_store.get("comics_library.sort"), "read")
-        self.press(app, "o")
+        self.press(app, "s")
         self.assertEqual(app.layers.top.cursor, 2)                            # opens on the current choice
 
     def test_the_rail_is_there_on_the_device_and_not_in_portrait(self):
@@ -661,7 +661,7 @@ class ShelfTests(AppCase):
         self.settle(app)
         app.catalogue.tag([app.state.entries[0].path], ["sci-fi"])
         app.refresh()
-        self.press(app, "s", "s", "t")                                                        # the first two comics
+        self.press(app, "space", "space", "t")                                                        # the first two comics
         picker = app.layers.top
         self.assertEqual([(r.label, r.hint, r.checked) for r in picker._rows()][0], ("sci-fi", "some of them", False))
         picker.cursor = 0
@@ -676,7 +676,7 @@ class ShelfTests(AppCase):
     def test_selecting_several_comics_tags_and_marks_them_together(self):
         app = self.make()
         self.settle(app)
-        self.press(app, "s", "s", "s")                                        # the first three; the focus moves on
+        self.press(app, "space", "space", "space")                                        # the first three; the focus moves on
         self.assertEqual(len(app.state.selected), 3)
         self.press(app, "m")
         self.assertEqual([e.status for e in app.state.entries[:4]], ["finished"] * 3 + ["new"])
@@ -684,7 +684,7 @@ class ShelfTests(AppCase):
         self.press(app, "ctrl+a", "t")
         self.new_tag(app, "", "all")
         self.assertEqual({e.tags for e in app.state.entries}, {("all",)})
-        self.press(app, "escape", "s", "escape")                              # Esc clears a selection before anything else
+        self.press(app, "escape", "space", "escape")                              # Esc clears a selection before anything else
         self.assertEqual(app.state.selected, set())
 
     def test_favourites_are_starred_and_have_their_own_view(self):
@@ -811,6 +811,19 @@ class ShelfTests(AppCase):
         app.on_focus_gained()
         self.settle(app)
         self.assertEqual(len(app.state.entries), 7)
+
+    def test_ctrl_enter_shows_what_the_choice_finds_from_any_row(self):
+        app = self.make()
+        self.settle(app)
+        self.tagged_library(app)
+        self.open_tags(app)
+        self.press(app, "ctrl+enter")
+        self.assertFalse(app.state.browser.results)                           # nothing chosen: nothing to show
+        self.choose(app, "serie:berserk")
+        app.state.browser.cursor = len(app.state.browser.rows()) - 1          # on another row
+        self.press(app, "ctrl+enter")
+        self.assertTrue(app.state.browser.results)
+        self.assertEqual(len(app.state.entries), 3)
 
     def test_the_library_filter_is_not_touched_by_the_tags_view(self):
         app = self.make()
@@ -1060,7 +1073,7 @@ class ShelfTests(AppCase):
         self.assertEqual([(r.kind, r.label, r.hint) for r in app.state.clist.rows()],
                          [("collection", "To read", "0 comics"), ("new", "New collection…", "")])
         self.go(app, "library")
-        self.press(app, "s", "s")                                               # the first two comics
+        self.press(app, "space", "space")                                               # the first two comics
         self.collect(app, "To read")
         self.assertIn("2 comics added", app._toast)
         self.assertEqual(app.state.selected, set())
@@ -1166,7 +1179,7 @@ class ShelfTests(AppCase):
         self.collect(app, "A")
         self.go(app, "collections")
         app.state.clist.cursor = 0
-        self.press(app, "enter", "s", "delete")                                  # inside: Delete takes the selection out
+        self.press(app, "enter", "space", "delete")                                  # inside: Delete takes the selection out
         self.assertEqual(len(app.state.entries), 5)
         self.press(app, "f2")                                                    # inside: rename the collection
         app.layers.top.field.set("Summer", select="end")

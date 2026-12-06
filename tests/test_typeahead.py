@@ -128,6 +128,33 @@ class SetText(unittest.TestCase):
         self.assertEqual((layer.field.value, model.edits[-1]), ("", ""))
 
 
+class Validate(unittest.TestCase):
+    def test_ctrl_enter_and_start_finish_a_multiple_choice_from_any_row_when_the_model_has_one(self):
+        class Checked(Model):
+            def validate(self, text):
+                self.picked.append("validated")
+                return None
+        for chord in ("ctrl+enter", "pause"):
+            model = Checked()
+            layer = TypeAheadLayer("Add", "Type", model)
+            layer.raw_chord("down")
+            layer.raw_chord(chord)
+            self.assertTrue(layer.closed)
+            self.assertEqual(model.picked, ["validated"])
+
+    def test_without_a_validate_the_keys_do_nothing_and_an_error_keeps_the_layer_open(self):
+        layer = TypeAheadLayer("Add", "Type", Model())
+        layer.raw_chord("ctrl+enter")
+        self.assertFalse(layer.closed)
+
+        class Refusing(Model):
+            def validate(self, text):
+                return "Choose something"
+        layer = TypeAheadLayer("Add", "Type", Refusing())
+        layer.raw_chord("ctrl+enter")
+        self.assertEqual((layer.closed, layer.error), (False, "Choose something"))
+
+
 class Drawing(unittest.TestCase):
     def test_every_skin_draws_it_at_every_size_with_awkward_text(self):
         for key in skin_keys():

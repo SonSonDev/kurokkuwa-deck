@@ -39,15 +39,15 @@ FAMILIES = ("default", "kurokkuwa", "terminal")
 DEFAULT_PAD = {
     "launcher": {"base": {**_FACE, **_ONE_HAND, "SELECT": "KEY_F1"},
                  "long": {"SELECT": SETTINGS_KEYS, "START": CLOSE_KEYS}},
-    "kurokkuwa": {"base": {**_FACE, **_ONE_HAND, "SELECT": "KEY_F1", "START": HOME_KEYS},
-               "long": {"B": START_KEYS, "SELECT": SETTINGS_KEYS, "START": CLOSE_KEYS}},
+    "kurokkuwa": {"base": {**_FACE, **_ONE_HAND, "SELECT": HOME_KEYS, "START": CONFIRM_KEYS},      # Select leaves (long: closes), Start validates
+               "long": {"B": START_KEYS, "SELECT": CLOSE_KEYS}},
     "terminal": {"base": {**_FACE, "START": HOME_KEYS}, "long": {"B": "KEY_LEFTCTRL+KEY_C", "START": CLOSE_KEYS}},
     "default": {"base": {**_FACE, "START": HOME_KEYS}, "long": {"START": CLOSE_KEYS}},
 }
 MAPS = ("base", "long")                # a short press (held with the button) and a long one (sent once)
 LONG_MS, LONG_MIN, LONG_MAX, LONG_STEP = 500, 200, 2000, 100
-PAD_VERSION = 6   # 2: L, R, Select, Start; 3: L is A, R is B; 4: families; 5: long presses, no layer, apps keep only changes;
-#                   6: a long B goes back to the start in kurokkuwa apps
+PAD_VERSION = 7   # 2: L, R, Select, Start; 3: L is A, R is B; 4: families; 5: long presses, no layer, apps keep only changes;
+#                   6: a long B goes back to the start in kurokkuwa apps; 7: in kurokkuwa apps Select leaves (long: closes), Start validates
 STATE_VERSION = 2                                                                         # the protocol of gamepad-keys
 TERMINAL_APP_IDS = frozenset({"lxterminal", "foot", "xterm", "xfce4-terminal", "alacritty", "kitty", "qterminal"})
 KUROKKUWA_APP_IDS = frozenset({"launcher-ui", "blackbox-view", "silentfill"})              # plus every "kurokkuwa-*" window
@@ -170,6 +170,7 @@ class PadStore:
                 self.profiles[name] = {m: clean_map(prof.get(m), empty=name.startswith(SPARSE)) for m in MAPS}
         if version < PAD_VERSION:                               # the same format, with newer defaults to add
             pad_migrate.add_defaults(self.profiles, version, DEFAULT_PAD)
+            pad_migrate.move_roles(self.profiles, version)
             self._upgraded(version)
 
     def _migrate(self, data: dict, version: int) -> None:

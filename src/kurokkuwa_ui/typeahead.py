@@ -37,6 +37,8 @@ class TypeAheadModel(Protocol):
 
     def complete(self, text: str) -> str: ...
 
+    # Optional: `validate(text)`, what Ctrl+Enter (Start) does from any row; same answer as `pick`.
+
     def note(self, text: str) -> str:
         """The line under the list (a count, how to go on)."""
 
@@ -95,6 +97,13 @@ class TypeAheadLayer:
         elif chord == "tab":
             self.field.set(self.model.complete(self.field.value), select="end")
             self._edited()
+        elif chord in ("ctrl+enter", "pause"):
+            check = getattr(self.model, "validate", None)      # a model with a multiple choice: the key that finishes it from any row
+            if check is not None:
+                problem = check(self.field.value)
+                self.error = problem or ""
+                self.closed = problem is None
+                self._refresh()
         elif chord == "enter":
             if self._rows:
                 problem = self.model.pick(self.cursor, self.field.value)

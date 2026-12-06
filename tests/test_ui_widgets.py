@@ -122,6 +122,16 @@ class ItemViewTests(unittest.TestCase):
 
 
 class LayerTests(unittest.TestCase):
+    def test_a_menu_with_a_validate_finishes_on_it_from_any_row_and_one_without_ignores_the_key(self):
+        ran = []
+        layer = MenuLayer("T", [MenuItem("a"), MenuItem("b")])
+        self.assertIsNone(layer.handle("ui.validate"))
+        layer.validate = lambda: ran.append("done")
+        layer.cursor = 1
+        self.assertEqual(layer.handle("ui.validate"), CLOSE)
+        layer.after_close()
+        self.assertEqual(ran, ["done"])
+
     def test_menu_navigation_and_after_close(self):
         ran = []
         layer = MenuLayer("T", [MenuItem("a", run=lambda: ran.append("a")), MenuItem("b", run=lambda: ran.append("b"))])

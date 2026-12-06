@@ -36,6 +36,7 @@ COMMON_ACTIONS: tuple[Action, ...] = (
     _a("nav.last", "Last item", "list", "end"),
     _a("nav.cancel", "Back / cancel", "list", "escape"),
     _a("ui.confirm", "Confirm", "menu", "enter"),
+    _a("ui.validate", "Validate the choices", "menu", "ctrl+enter", "pause"),      # Start on the pad: the one key that finishes a multiple choice
     _a("ui.confirm_dialog", "Confirm", "dialog", "enter"),
     _a("ui.confirm_help", "Close", "help", "enter"),
     _a("settings.activate", "Change the setting", "settings", "enter"),

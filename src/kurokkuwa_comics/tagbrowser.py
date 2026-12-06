@@ -198,6 +198,13 @@ class TagBrowser:
         self._follow(row)
         return "chose"
 
+    def show(self) -> bool:
+        """The comics the choice finds, in this view (as the first row does), from any row. False when nothing is chosen."""
+        if not self.selection:
+            return False
+        self.results, self.cursor, self.top = True, 0, 0
+        return True
+
     def _follow(self, row: TagRow) -> None:
         """The rows shift when the first choice adds the row that shows the comics (or the last takes it away): stay on the tag."""
         for i, r in enumerate(self.rows()):

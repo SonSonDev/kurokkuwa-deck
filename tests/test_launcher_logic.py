@@ -151,7 +151,8 @@ class PadTests(TmpCase):
             self.assertEqual((prof["base"]["A"], prof["base"]["B"]), ("KEY_ENTER", "KEY_ESC"), name)
             self.assertFalse({"X", "Y"} & (set(prof["base"]) | set(prof["long"])), name)
             self.assertEqual({"L", "R", "SELECT"} <= set(prof["base"]), name in ("launcher", "kurokkuwa"), name)
-            self.assertEqual(prof["long"]["START"], "KEY_LEFTALT+KEY_F4", name)
+            leaving = "SELECT" if name == "kurokkuwa" else "START"                       # the button that leaves: long, it closes the app
+            self.assertEqual(prof["long"][leaving], "KEY_LEFTALT+KEY_F4", name)
 
     def write(self, data):
         path = self.root / "pad.json"

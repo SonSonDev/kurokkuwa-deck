@@ -1,5 +1,9 @@
 # Decisions (newest first)
 
+## 2026-12-06 — The same gesture, the same key, in every app; Start validates, Select leaves
+- Choice (the owner answered each question): Space ticks an item everywhere (Comics: `S` no longer selects; `Shift+Enter` reads at once, Enter opens the sheet); `S` sorts everywhere (Comics: was `O`); a new action `ui.validate` (Ctrl+Enter, Pause) finishes a multiple choice from any row (`MenuLayer.validate`, `TypeAheadModel.validate`, Comics `tags.show`, the EH lists); on the pad, kurokkuwa apps: Select leaves for the home (long: closes the app), Start sends Ctrl+Enter, the help and settings buttons are left to the owner (Y). `tests/test_key_conventions.py` fails when a gesture's actions carry other keys. Pad profiles version 7; a saved version 6 file follows the new roles where the button still had its old default (`pad_migrate.move_roles`), what the owner set stays; `padcheck` follows.
+- Back: restore the old keys in `comics/actions.py`, `DEFAULT_PAD["kurokkuwa"]` and `MOVED`; the `.v6.bak` file of the pad keeps the old profiles.
+
 ## 2026-12-06 — The key that opens a line to type in does not type itself
 - Problem: SDL sends the key (`KEYDOWN`), then its character (`TEXTINPUT`). A key that opens a text layer (EH: `B` favourites, `/` search) had the layer already on top when the character arrived, so the field started with `b` or `/`.
 - Choice, in `AppShell` for every app: when a key press makes a text layer appear (none was taking text before), the character of that key is dropped once (`_own_text`); every other character, including the same letter typed later, goes through. Keys that are chords (Ctrl+F) have no character and are not affected.

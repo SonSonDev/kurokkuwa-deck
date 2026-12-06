@@ -65,6 +65,8 @@ def available(s: ShelfState, action: str, collections_ok: bool = True) -> bool:
         return row is not None and row.kind == "tag"
     if action == "tags.colour":
         return s.view == "tags" and s.is_list and bool(s.browser.namespace_under_cursor) and s.browser.current.kind not in ("none", "show", "clear")
+    if action == "tags.show":
+        return s.view == "tags" and s.is_list and bool(s.browser.selection)
     if action == "tags.dedupe":
         return s.view == "tags" and s.is_list and bool(s.browser.look_alikes())
     if action == "tags.exclude":

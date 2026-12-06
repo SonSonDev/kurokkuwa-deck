@@ -20,7 +20,7 @@ from kurokkuwa_silentfill import actions as silentfill_actions
 
 HARDWARE = ("A", "B", "X", "Y", "L", "R", "SELECT", "START")            # what the uConsole has (measured, docs/ETAT-INTERFACES.md)
 FREE = ("X", "Y")                                                       # left to the user
-COMPOSITOR = {"START"}                                                  # home, and close (long): taken by labwc
+COMPOSITOR = {"kurokkuwa": {"SELECT"}}                                    # home, and close (long): taken by labwc (Start in the other families)
 APPS = {"explorer": (explorer_actions.ACTIONS, explorer_actions.CONTEXTS),
         "launcher": (launcher_actions.ACTIONS, launcher_actions.CONTEXTS),
         "silentfill": (silentfill_actions.ACTIONS, silentfill_actions.CONTEXTS)}
@@ -36,14 +36,14 @@ def chord_of(binding: str) -> str:
 
 # What a button does where (app, context) -> {button: action}. Only the roles worth pinning; the rest is covered by the rules below.
 ROLES = {
-    ("explorer", "browser"): {"A": "browser.open", "SELECT": "app.help"},
+    ("explorer", "browser"): {"A": "browser.open", "START": "pick.confirm"},
     ("explorer", "viewer"): {"A": "viewer.next", "B": "viewer.close"},
     ("explorer", "comic"): {"A": "viewer.next", "B": "viewer.close"},
     ("explorer", "player"): {"A": "player.toggle", "B": "player.close"},
     ("explorer", "gallery"): {"A": "gallery.open"},
     ("explorer", "folders"): {"A": "folders.toggle"},
-    ("launcher", "home"): {"A": "home.launch", "SELECT": "app.help"},
-    ("silentfill", "items"): {"A": "items.open", "SELECT": "app.help"},
+    ("launcher", "home"): {"A": "home.launch"},
+    ("silentfill", "items"): {"A": "items.open"},
 }
 # (app, button) pairs that have no action anywhere in that app today. Strict both ways: adding an action for one of them, or
 # losing one of the others, fails the test, so the docs are updated on purpose.
@@ -128,10 +128,13 @@ class EveryKeyDoesSomething(unittest.TestCase):
             for button, action in roles.items():
                 self.assertEqual(self.action_for(app, context, button), action, f"{app}/{context}: {button}")
 
-    def test_the_help_button_works_in_every_context_of_every_app(self):
-        for app, (keymap, contexts) in self.keymaps().items():
-            for context in contexts:
-                self.assertEqual(keymap.resolve(context, chord_of(DEFAULT_PAD["kurokkuwa"]["base"]["SELECT"])), "app.help", (app, context))
+    def test_select_leaves_and_a_long_select_closes_and_start_validates(self):
+        base, long = DEFAULT_PAD["kurokkuwa"]["base"], DEFAULT_PAD["kurokkuwa"]["long"]
+        self.assertEqual((base["SELECT"], long["SELECT"], base["START"]), ("KEY_LEFTCTRL+KEY_LEFTALT+KEY_H", "KEY_LEFTALT+KEY_F4", "KEY_LEFTCTRL+KEY_ENTER"))
+        self.assertNotIn("START", long)
+        for app, (keymap, contexts) in self.keymaps().items():                      # in a menu, Start finishes a multiple choice
+            if "menu" in contexts:
+                self.assertEqual(keymap.resolve("menu", chord_of(base["START"])), "ui.validate", app)
 
     def test_the_back_button_does_something_in_every_context_that_is_not_a_bare_parent(self):
         for app, (keymap, contexts) in self.keymaps().items():
@@ -144,21 +147,17 @@ class EveryKeyDoesSomething(unittest.TestCase):
     def test_every_button_that_talks_to_the_app_is_used_somewhere(self):
         for app, (keymap, contexts) in self.keymaps().items():
             for button, binding in DEFAULT_PAD["kurokkuwa"]["base"].items():
-                if button in COMPOSITOR:
+                if button in COMPOSITOR["kurokkuwa"]:
                     continue
                 used = any(keymap.resolve(c, chord_of(binding)) for c in contexts)
                 self.assertEqual(used, (app, button) not in UNUSED,
                                  f"{app}: {button} is {'used' if used else 'unused'}; update UNUSED and the docs on purpose")
 
-    def test_a_long_select_opens_the_settings(self):
-        chord = chord_of(DEFAULT_PAD["kurokkuwa"]["long"]["SELECT"])
-        for app, (keymap, contexts) in self.keymaps().items():
-            self.assertEqual(keymap.resolve(next(iter(contexts)), chord), "app.settings", app)
-
-    def test_only_start_sends_keys_the_compositor_takes(self):
+    def test_only_the_button_that_leaves_sends_keys_the_compositor_takes(self):
         for name, prof in DEFAULT_PAD.items():
+            leaving = COMPOSITOR.get(name, {"START"})
             for button, binding in [*prof["base"].items(), *prof["long"].items()]:
-                self.assertEqual(chord_of(binding) in RESERVED_CHORDS, button in COMPOSITOR, (name, button))
+                self.assertEqual(chord_of(binding) in RESERVED_CHORDS, button in leaving, (name, button))
 
 
 class TheDiagnosisToolFollows(unittest.TestCase):
@@ -203,6 +202,19 @@ class OldFilesStillWork(unittest.TestCase):
                              ({"base": {"B": "KEY_TAB"}, "long": {}}, {})):
             store, _ = self.load({"kurokkuwa": prof}, version=5)
             self.assertEqual(store.profiles["kurokkuwa"]["long"], wanted)
+
+    def test_a_version_6_file_with_the_old_select_and_start_follows_the_new_roles_but_a_choice_stays(self):
+        old = {"base": {"A": "KEY_ENTER", "SELECT": "KEY_F1", "START": "KEY_LEFTCTRL+KEY_LEFTALT+KEY_H"},
+               "long": {"SELECT": "KEY_LEFTCTRL+KEY_COMMA", "START": "KEY_LEFTALT+KEY_F4", "B": "KEY_LEFTCTRL+KEY_ESC"}}
+        store, path = self.load({"kurokkuwa": old}, version=6)
+        got = store.profiles["kurokkuwa"]
+        self.assertEqual((got["base"]["SELECT"], got["base"]["START"]), ("KEY_LEFTCTRL+KEY_LEFTALT+KEY_H", "KEY_LEFTCTRL+KEY_ENTER"))
+        self.assertEqual(got["long"], {"SELECT": "KEY_LEFTALT+KEY_F4", "B": "KEY_LEFTCTRL+KEY_ESC"})
+        self.assertTrue(path.with_name("pad.json.v6.bak").exists())
+        mine = {"base": {"SELECT": "KEY_F2", "START": "KEY_F3"}, "long": {"SELECT": "KEY_F4", "START": "KEY_F5"}}
+        store, _ = self.load({"kurokkuwa": mine}, version=6)
+        self.assertEqual(store.profiles["kurokkuwa"]["base"], mine["base"])          # what the user set stays
+        self.assertEqual(store.profiles["kurokkuwa"]["long"]["START"], "KEY_F5")
 
     def test_a_current_file_is_never_rewritten_just_by_being_read(self):
         store, path = self.load({"default": {"base": {"A": "KEY_ENTER"}, "long": {}}}, version=PAD_VERSION)

@@ -20,6 +20,10 @@ OLD_L, OLD_R = "KEY_LEFTALT+KEY_LEFT", "KEY_LEFTALT+KEY_RIGHT"
 NEW_IN_V2 = ("L", "R", "SELECT", "START")
 LAYOUT_VERSION = 5                                      # files older than this are in another format: see `upgrade`
 NEW_LONG = {6: (("kurokkuwa", "B"),)}                   # long presses given a default by a later version
+_CONFIRM, _CLOSE, _SETTINGS = "KEY_LEFTCTRL+KEY_ENTER", "KEY_LEFTALT+KEY_F4", "KEY_LEFTCTRL+KEY_COMMA"
+# Version 7 moved the roles of Select and Start in kurokkuwa apps: (profile, kind, button) -> (the old default, the new one; "" none).
+MOVED = {7: {("kurokkuwa", "base", "SELECT"): ("KEY_F1", _HOME), ("kurokkuwa", "base", "START"): (_HOME, _CONFIRM),
+             ("kurokkuwa", "long", "SELECT"): (_SETTINGS, _CLOSE), ("kurokkuwa", "long", "START"): (_CLOSE, "")}}
 
 
 def _to_v4(bases: dict[str, dict], version: int, family: Callable[[str], str]) -> dict[str, dict]:
@@ -75,3 +79,17 @@ def add_defaults(profiles: dict[str, dict], version: int, defaults: dict) -> Non
             prof, default = profiles[name], defaults[name]
             if prof["base"].get(button) == default["base"].get(button) and button not in prof["long"]:
                 prof["long"][button] = default["long"][button]
+
+
+def move_roles(profiles: dict[str, dict], version: int) -> None:
+    """Give a saved file the roles newer than it, where the button still does its old default (what the user set stays)."""
+    for since, moves in MOVED.items():
+        if version >= since:
+            continue
+        for (name, kind, button), (old, new) in moves.items():
+            prof = profiles.get(name)
+            if prof is not None and prof.get(kind, {}).get(button) == old:
+                if new:
+                    prof[kind][button] = new
+                else:
+                    prof[kind].pop(button, None)
