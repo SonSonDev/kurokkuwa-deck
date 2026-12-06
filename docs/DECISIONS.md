@@ -1,5 +1,10 @@
 # Decisions (newest first)
 
+## 2026-12-06 — `Library` and `normalize_tag` join the shared surface of `kurokkuwa_media`
+- Choice: any app of the family may add tags to files in the shared library file (the one the explorer and Comics read), through the same class and the same tag spelling.
+- Why: a tag written elsewhere must look exactly like one typed in Comics (`namespace:value`, dashes for spaces, 40 characters), so the rule lives in one place.
+- Back: remove the two names from `kurokkuwa_media/shared.py` and `tests/test_shared.py`.
+
 ## 2026-12-06 — `PickRequest` and `PickWaitLayer` become part of the shared surface of `kurokkuwa_media`
 - Choice: any app of the family may ask the explorer to choose a folder or a file and wait for the answer without freezing its window.
 - Why: generic by nature, and Comics already uses it; the shared list is how other apps are allowed to import it.

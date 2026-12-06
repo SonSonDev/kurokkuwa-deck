@@ -23,7 +23,7 @@ EXPECTED = {
     "place_in_groups", "plan_panes", "scroll_to", "skins", "split_widths", "trackball_test_layer",
     ],
     "kurokkuwa_media": [
-    "ComicViewerLayer", "Loaded", "MEDIA_ACTIONS", "MEDIA_CONTEXTS", "PageBrowserLayer", "PageSource", "PickRequest", "PickWaitLayer", "load_picture",
+    "ComicViewerLayer", "Library", "Loaded", "MEDIA_ACTIONS", "MEDIA_CONTEXTS", "PageBrowserLayer", "PageSource", "PickRequest", "PickWaitLayer", "load_picture", "normalize_tag",
     ],
 }
 
