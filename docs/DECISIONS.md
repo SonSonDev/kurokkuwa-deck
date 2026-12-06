@@ -1,5 +1,10 @@
 # Decisions (newest first)
 
+## 2026-12-06 — A strip of chips and three kinds of mark for the lists of the toolkit (T1)
+- Choice: `ChipsView(labels, active, slots)` and the hook `Skin.paint_chips` draw a strip of chips (the active one filled, in the colour of its namespace when `slots` says so; a window that keeps the active chip in view when they do not all fit). Any layer built on `_Scroller` (`ActionListLayer`, `MenuLayer`) shows one above its rows through `strip()`. A menu row now has a `mark`: `tick` (the first look, no box: every existing list keeps it), `box` (a box with a tick: a state that changes the data, such as adding tags) and `sign` (a box with `+`, or `-` when `excluded`: a criterion of a search). The default look moved to `skins/_menurows.py` (`skin.py` has no room left); no skin overrides it today.
+- Why: the same list serves adding tags and searching by tags; the marks tell the two apart at a glance, and without relying on colour alone. `ActionListLayer` and `ChipsView` join the shared surface of `kurokkuwa_ui` so other apps may use them.
+- Back: stop passing `strip` and `mark`; the defaults draw the former look.
+
 ## 2026-12-06 — Tag changes are protected: copies of `library.db` and one step of undo (T0)
 - Choice: before a change that touches many tags (several comics or several tags at once, a rename, a merge, a delete) `Library.snapshot` copies the file to `library-backups/` beside it (SQLite's own backup, three kept, at most one every ten minutes). A copy that fails is logged and never stops the change. `Ctrl+Z` (« Undo the last tag change ») takes back the last tag given to or taken off comics, exactly (a tag a comic already had is not removed by the undo); one step only. A rename, a merge or a delete forgets that step, because the names it remembers may be gone: those rely on the copy and, for a delete, on its confirmation.
 - Why: the tags in `library.db` are the owner's own data and the tag lists are about to change; a mistake must be cheap. Undo of a merge or a delete would have to go through the vault gate and the colours too; not worth the risk for now.

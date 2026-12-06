@@ -10,7 +10,7 @@ from kurokkuwa_ui.fonts import has_glyphs, load_font
 from kurokkuwa_ui.metrics import make_metrics
 from kurokkuwa_ui.painter import Painter
 from kurokkuwa_ui.skin import TYPE_ROLES, contrast_ratio, make_skin, skin_class, skin_keys
-from kurokkuwa_ui.views import AppView, Columns, FooterView, HeaderView, HelpRow, HomeHeaderView, MenuRow, RowView
+from kurokkuwa_ui.views import AppView, ChipsView, Columns, FooterView, HeaderView, HelpRow, HomeHeaderView, MenuRow, RowView
 
 SIZES = ((1280, 720, 295), (720, 1280, 295), (800, 480, 160), (1920, 1080, 96), (320, 240, 96))
 LONG = "a-very-long-file-name-" * 8 + "end.tar.gz"
@@ -296,6 +296,9 @@ class SkinContract(unittest.TestCase):
                     for focused in (True, False):
                         skin.paint_tile(p, tile, row(name=text or "x", selected=True, focused=focused))
                     skin.paint_menu_row(p, pygame.Rect(0, 0, w, 40), MenuRow(text, text, True, True))
+                    for mark, checked, excluded in (("box", True, False), ("box", False, False), ("sign", True, False), ("sign", True, True), ("sign", False, False)):
+                        skin.paint_menu_row(p, pygame.Rect(0, 0, w, 40), MenuRow(text, text, checked, mark != "box", mark, excluded))
+                    skin.paint_chips(p, pygame.Rect(0, 0, w, 40), ChipsView((text, "artist", "female", text), 3, (None, 0, 1, None)))
                     skin.paint_help_row(p, pygame.Rect(0, 0, w, 40), HelpRow("action", text, text, True, True))
                     skin.paint_help_row(p, pygame.Rect(0, 0, w, 40), HelpRow("header", text))
                     skin.paint_banner(p, pygame.Rect(0, 0, w, 40), text, True)
@@ -305,6 +308,54 @@ class SkinContract(unittest.TestCase):
                 skin.paint_scrollbar(p, lay.body, 3, 5, 50)
                 skin.paint_foreground(p)
         self.for_each_skin(check)
+
+
+class ChipsAndMarks(unittest.TestCase):
+    """The strip of chips and the box and sign marks: drawn by every skin, readable, and the active chip always in view."""
+
+    def paint(self, key, view, rect_w=600, row=None):
+        skin = make_skin(key)
+        surface = pygame.Surface((rect_w, 60))
+        p = Painter(surface, skin, make_metrics(rect_w, 60, 160))
+        surface.fill(skin.palette.bg)
+        if view is not None:
+            skin.paint_chips(p, pygame.Rect(0, 0, rect_w, 40), view)
+        if row is not None:
+            skin.paint_menu_row(p, pygame.Rect(0, 0, rect_w, 40), row)
+        return surface
+
+    def test_the_strip_draws_something_in_every_skin(self):
+        blank = {k: pygame.image.tostring(self.paint(k, None), "RGB") for k in skin_keys()}
+        for key in skin_keys():
+            with self.subTest(skin=key):
+                view = ChipsView(("All", "artist", "female", "group"), 1)
+                self.assertNotEqual(pygame.image.tostring(self.paint(key, view), "RGB"), blank[key])
+
+    def test_the_active_chip_is_drawn_in_the_accent_and_the_others_are_not(self):
+        for key in skin_keys():
+            with self.subTest(skin=key):
+                skin = make_skin(key)
+                first = self.paint(key, ChipsView(("All", "artist", "female"), 0))
+                last = self.paint(key, ChipsView(("All", "artist", "female"), 2))
+                self.assertNotEqual(pygame.image.tostring(first, "RGB"), pygame.image.tostring(last, "RGB"))
+                self.assertTrue(any(first.get_at((x, 20))[:3] == tuple(skin.palette.accent) for x in range(60)))
+
+    def test_a_long_strip_keeps_the_active_chip_in_view(self):
+        view = ChipsView(tuple(f"namespace-{i}" for i in range(30)), 25)
+        for key in skin_keys():
+            with self.subTest(skin=key):
+                surface = self.paint(key, view, rect_w=320)
+                accent = tuple(make_skin(key).palette.accent)
+                self.assertTrue(any(surface.get_at((x, 20))[:3] == accent for x in range(320)))
+
+    def test_the_marks_of_a_row_differ_by_state(self):
+        for key in skin_keys():
+            with self.subTest(skin=key):
+                look = lambda **kw: pygame.image.tostring(self.paint(key, None, row=MenuRow("tag", **kw)), "RGB")
+                self.assertNotEqual(look(checked=True, mark="box"), look(checked=False, mark="box"))
+                self.assertNotEqual(look(checked=True, mark="sign"), look(checked=True, mark="sign", excluded=True))
+                self.assertNotEqual(look(checked=True, mark="sign"), look(checked=False, mark="sign"))
+                self.assertNotEqual(look(checked=True, mark="box"), look(checked=True, mark="sign"))
 
 
 if __name__ == "__main__":

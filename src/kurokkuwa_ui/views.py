@@ -59,6 +59,17 @@ class MenuRow:
     hint: str = ""
     checked: bool | None = None  # None: no check mark
     focused: bool = False
+    mark: str = "tick"           # how `checked` is drawn: "tick" (a tick, no box), "box" (a box with a tick: a state that changes the
+                                 # data), "sign" (a box with a plus, or a minus when `excluded`: a criterion of a search)
+    excluded: bool = False       # with mark "sign": the criterion is excluded
+
+
+@dataclass(frozen=True)
+class ChipsView:
+    """A strip of chips (the namespaces of a tag list), one of them active; Left and Right move the active one."""
+    labels: tuple[str, ...]
+    active: int = 0
+    slots: tuple[int | None, ...] = ()   # the palette slot of each chip's namespace (Skin.tag_colour); () or None: the accent
 
 
 @dataclass(frozen=True)

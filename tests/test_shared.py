@@ -16,7 +16,7 @@ EXPECTED = {
     "setup_log", "shared_config_dir", "status_text", "ticks", "time_step", "tr", "tr_var", "trn", "use_language",
     ],
     "kurokkuwa_ui": [
-    "AppShell", "CLOSE", "ChartSeries", "ChartView", "Columns", "FooterView", "HeaderView", "LayerStack", "MenuItem",
+    "ActionListLayer", "AppShell", "CLOSE", "ChartSeries", "ChartView", "ChipsView", "Columns", "FooterView", "HeaderView", "LayerStack", "MenuItem",
     "MenuLayer", "MenuRow", "Metrics", "NO_FLAG", "Painter", "PaneSpec", "PreviewView", "RowView", "Skin",
     "StatView", "TextInputLayer", "TrackballInput", "Viewport", "actions_menu", "choice_layer", "columns_for_width",
     "detect_ppi", "dialog_frame", "draw_pane_items", "frame_rate", "held_modifiers", "open_window", "pane_viewport",

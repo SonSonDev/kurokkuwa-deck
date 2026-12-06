@@ -22,7 +22,7 @@ from .metrics import Metrics
 from .skin_media import MediaHooks
 from .skin_panels import PanelHooks
 from .skin_tabs import TabHooks
-from .views import (AppView, ChartView, Columns, FooterView, HeaderView, HelpRow, HomeHeaderView, HomeLayout, MenuRow, PreviewView,
+from .views import (AppView, ChartView, ChipsView, Columns, FooterView, HeaderView, HelpRow, HomeHeaderView, HomeLayout, MenuRow, PreviewView,
                     RowView, StatView)
 
 if TYPE_CHECKING:
@@ -379,19 +379,12 @@ class Skin(MediaHooks, TabHooks, PanelHooks):
 
     # --- layers (menus, help, shortcut editor): defaults built on the palette, skins override to differ
     def paint_menu_row(self, p: "Painter", rect: pygame.Rect, v: MenuRow) -> None:
-        pal, pad = self.palette, p.m.px(self.margin_u)
-        bg, fg = self.focus_colors() if v.focused else (None, pal.text)
-        if bg:
-            p.fill(rect, bg)
-        right = rect.right - pad
-        if v.hint:
-            right = p.text(v.hint, "cell", fg if v.focused else pal.dim, (right, rect.centery), anchor="midright").left - pad
-        x = rect.x + pad
-        if v.checked is not None:
-            if v.checked:
-                p.tick((x + p.m.px(5), rect.centery), p.m.px(5), fg)
-            x += p.m.px(16)
-        p.text(v.label, "body", fg, (x, rect.centery), anchor="midleft", bold=v.focused, max_w=right - x)
+        from .skins._menurows import draw_menu_row            # (the skins import this module)
+        draw_menu_row(p, self, rect, v)
+
+    def paint_chips(self, p: "Painter", rect: pygame.Rect, v: ChipsView) -> None:
+        from .skins._menurows import draw_chips
+        draw_chips(p, self, rect, v)
 
     def paint_help_row(self, p: "Painter", rect: pygame.Rect, v: HelpRow) -> None:
         pal, pad = self.palette, p.m.px(self.margin_u)

@@ -24,7 +24,7 @@ Stored in `~/.config/kurokkuwa/appearance.json` (`{"skin": "swiss", "variant": "
 ## Add a new look with code
 1. Create `src/kurokkuwa_ui/skins/<name>.py`, subclass `Skin`, decorate with `@register`, and import it in `skins/__init__.py`.
 2. Fill `key`, `label`, `variants` (palettes), `default_variant`, `fonts` (logical family → bundled family), `type` (roles `small label body cell title display`), the unit sizes (`header_u`, `col_head_u`, `footer_u`, `row_u`, `tile_u`, `margin_u`, `layer_row_u`), `inverse_focus`, and `required_glyphs` if you draw characters beyond `…·—↑↓`.
-3. Implement `paint_header`, `paint_footer`, `paint_row`, `paint_tile` (and `paint_col_heads` if `col_head_u` > 0). Override `paint_panel`, `paint_menu_row`, `paint_help_row`, `paint_banner`, `paint_message`, `paint_scrollbar`, `paint_background`, `paint_foreground` only when the defaults do not suit.
+3. Implement `paint_header`, `paint_footer`, `paint_row`, `paint_tile` (and `paint_col_heads` if `col_head_u` > 0). Override `paint_panel`, `paint_menu_row`, `paint_chips`, `paint_help_row`, `paint_banner`, `paint_message`, `paint_scrollbar`, `paint_background`, `paint_foreground` only when the defaults do not suit.
 4. Draw only through the `Painter` (`p.text`, `p.fill`, `p.border`, `p.hline`, `p.tick`…) with sizes in **units** (`p.m.px(n)`), never raw pixels, and never a colour that is not in the palette.
 5. Run `PYTHONPATH=src python3 -m unittest discover -s tests`: the contract tests check your skin and every variant (contrast, a visible focus and selection, long names that never reach the edge, glyphs present in the fonts, everything drawing at five window sizes). Then `python3 tools/shots.py OUT yourskin` and look at the pictures.
 

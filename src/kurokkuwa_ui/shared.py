@@ -9,7 +9,7 @@ from .display import detect_ppi, open_window
 from .framerate import frame_rate
 from .input import held_modifiers
 from .itemview import NO_FLAG, columns_for_width, draw_pane_items, pane_viewport
-from .layers import CLOSE, MenuItem, MenuLayer, _dialog_frame as dialog_frame
+from .layers import CLOSE, ActionListLayer, MenuItem, MenuLayer, _dialog_frame as dialog_frame
 from .layerstack import LayerStack
 from .metrics import Metrics, Viewport, scroll_to
 from .painter import Painter
@@ -17,14 +17,16 @@ from .panes import PaneSpec, plan as plan_panes, split_widths
 from .shell import AppShell
 from .skin import Skin
 from .trackball_input import TrackballInput, trackball_test_layer
-from .views import ChartSeries, ChartView, Columns, FooterView, HeaderView, MenuRow, PreviewView, RowView, StatView
+from .views import ChartSeries, ChartView, ChipsView, Columns, FooterView, HeaderView, MenuRow, PreviewView, RowView, StatView
 from . import skins  # importing registers the built-in skins and the user's JSON ones
 
 __all__ = [
+    "ActionListLayer",
     "AppShell",
     "CLOSE",
     "ChartSeries",
     "ChartView",
+    "ChipsView",
     "Columns",
     "FooterView",
     "HeaderView",

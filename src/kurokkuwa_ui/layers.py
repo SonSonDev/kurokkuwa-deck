@@ -18,7 +18,7 @@ from kurokkuwa_core.keymap_editor import KeymapEditor
 from .layerstack import CLOSE
 from .metrics import scroll_to
 from .painter import Painter
-from .views import HelpRow, MenuRow
+from .views import ChipsView, HelpRow, MenuRow
 
 _STEPS = {"nav.up": -1, "nav.down": 1, "nav.scroll_up": -1, "nav.scroll_down": 1, "nav.first": -10 ** 9, "nav.last": 10 ** 9}
 
@@ -62,11 +62,21 @@ def _dialog_frame(p: Painter, title: str, rows: int) -> tuple[pygame.Rect, int]:
 
 
 class _Scroller:
-    """Cursor and scroll position over a list of rows."""
+    """Cursor and scroll position over a list of rows. A layer may show a strip of chips (`strip()` returns what to draw, or
+    None) above its rows."""
     cursor = 0
     top = 0
     visible = 8
     total = 0
+    strip: Callable[[], ChipsView | None] | None = None
+
+    def _under_strip(self, p: Painter, content: pygame.Rect, row_h: int) -> pygame.Rect:
+        """Draw the strip at the top of `content`; the rest is what is left for the rows."""
+        view = self.strip() if self.strip else None
+        if view is None:
+            return content
+        p.skin.paint_chips(p, pygame.Rect(content.x, content.y, content.w, row_h), view)
+        return pygame.Rect(content.x, content.y + row_h, content.w, content.h - row_h)
 
     def move(self, action: str) -> bool:
         step = _STEPS.get(action)
@@ -86,6 +96,8 @@ class MenuItem:
     hint: str = ""
     checked: bool | None = None  # None: no check mark
     run: Callable[[], None] | None = None
+    mark: str = "tick"           # see MenuRow
+    excluded: bool = False
 
 
 class MenuLayer(_Scroller):
@@ -112,6 +124,8 @@ class MenuLayer(_Scroller):
 
     def draw(self, p: Painter) -> None:
         content, row_h, self.visible = _drawer_frame(p, self.title)
+        content = self._under_strip(p, content, row_h)
+        self.visible = max(1, content.h // row_h)
         self.top = scroll_to(self.top, self.cursor, self.visible, self.total)
         for i in range(self.visible):
             idx = self.top + i
@@ -119,7 +133,7 @@ class MenuLayer(_Scroller):
                 break
             it = self.items[idx]
             p.skin.paint_menu_row(p, pygame.Rect(content.x, content.y + i * row_h, content.w, row_h),
-                                  MenuRow(it.label, it.hint, it.checked, idx == self.cursor))
+                                  MenuRow(it.label, it.hint, it.checked, idx == self.cursor, it.mark, it.excluded))
         p.skin.paint_scrollbar(p, content, self.top, self.visible, self.total)
 
 
@@ -134,8 +148,10 @@ class ActionListLayer(_Scroller):
     def __init__(self, title: str, context: str, rows: Callable[[], list[MenuRow]],
                  on_action: Callable[[str, int], str | None], banner: Callable[[], str | list[str]] | None = None,
                  raw: tuple[Callable[[], bool], Callable[[str], None]] | None = None, compact: bool = False,
-                 menu: Callable[[], list[tuple[str, list[str]]]] | None = None):
+                 menu: Callable[[], list[tuple[str, list[str]]]] | None = None,
+                 strip: Callable[[], ChipsView | None] | None = None):
         """`compact`: a small centred dialog sized to its rows and text lines instead of the full-height panel."""
+        self.strip = strip
         self.title, self.context, self._rows, self._on_action, self._banner, self._raw = title, context, rows, on_action, banner, raw
         self.compact = compact
         if menu:
@@ -172,6 +188,7 @@ class ActionListLayer(_Scroller):
                 p.skin.paint_banner(p, pygame.Rect(content.x, content.bottom - (len(lines) - i) * row_h, content.w, row_h), line,
                                     self.wants_raw_keys or i == 0)
             content = pygame.Rect(content.x, content.y, content.w, content.h - len(lines) * row_h)
+        content = self._under_strip(p, content, row_h)
         self.visible = max(1, content.h // row_h)
         self.top = scroll_to(self.top, self.cursor, self.visible, self.total)
         if not rows:
