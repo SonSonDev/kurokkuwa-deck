@@ -81,6 +81,9 @@ REGISTRY.add(S(_Library + "tag_match", "choice", N_("Comics found by several tag
                N_("In the Tags view, what a comic must carry to be found; tags left out with X always apply."), "all", (
                    C("all", N_("All the chosen tags"), N_("A comic must carry every tag chosen: each one narrows the search.")),
                    C("any", N_("Any of the chosen tags"), N_("One of the tags is enough: each one widens the search."))), section=N_("Shelf")))
+REGISTRY.add(S(_Library + "rescan_on_focus", "toggle", N_("Look for new comics on return"),
+               N_("When the window comes back to the front, new comics are looked for: one made by another app appears at once."), True,
+               section=N_("Shelf")))
 REGISTRY.add(S(_Library + "folders", "action", N_("Comics folders…"),
                N_("The folders whose comics make up the shelf."), action="shelf.folders", section=N_("Shelf")))
 REGISTRY.add(S(_Library + "confirm", "toggle", N_("Confirm before removing pages"),

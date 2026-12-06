@@ -4,6 +4,7 @@ rename a whole namespace). A tag stays one string in the library, so old tags an
 from __future__ import annotations
 
 import zlib
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from .library import Library, normalize_tag
@@ -69,6 +70,20 @@ def paths_matching(lib: Library, selector: str) -> set[str]:
         space = selector[:-2].lower()
         return {p for name, _ in lib.all_tags() if split_tag(name)[0].lower() == space for p in lib.paths_with(name)}
     return set(lib.paths_with(selector))
+
+
+def look_alikes(tags: Iterable[tuple[str, int]]) -> list[tuple[str, list[str]]]:
+    """Tags that differ only by case, underscores or dashes (`artist:mizuryu_kei`, `artist:mizuryu-kei`): for each set, (the one to
+    keep, those that would go into it). The most used is kept; on a tie the dashed spelling, the one `normalize_tag` writes."""
+    groups: dict[str, list[tuple[str, int]]] = {}
+    for name, count in tags:
+        groups.setdefault(name.casefold().replace("_", "-"), []).append((name, count))
+    out = []
+    for members in groups.values():
+        if len(members) > 1:
+            keep = max(members, key=lambda m: (m[1], "_" not in m[0], m[0]))[0]
+            out.append((keep, sorted(n for n, _ in members if n != keep)))
+    return sorted(out)
 
 
 def complete(text: str, lib: Library) -> str:

@@ -133,3 +133,13 @@ class OnALibrary(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LookAlikes(unittest.TestCase):
+    def test_tags_that_differ_by_case_or_underscore_or_dash_are_grouped_the_most_used_is_kept(self):
+        got = t.look_alikes([("artist:mizuryu_kei", 2), ("artist:mizuryu-kei", 5), ("artist:santa", 1), ("Holiday", 1), ("holiday", 1)])
+        self.assertEqual(got, [("artist:mizuryu-kei", ["artist:mizuryu_kei"]), ("holiday", ["Holiday"])])
+
+    def test_a_tie_keeps_the_dashed_spelling_and_distinct_tags_are_left_alone(self):
+        self.assertEqual(t.look_alikes([("a_b", 1), ("a-b", 1)]), [("a-b", ["a_b"])])
+        self.assertEqual(t.look_alikes([("a", 1), ("b", 1), ("a-b", 1)]), [])

@@ -163,6 +163,10 @@ class TagBrowser:
     def title(self) -> str:
         return ""
 
+    def look_alikes(self) -> list[tuple[str, list[str]]]:
+        """The tags that differ only by case, underscores or dashes: (the one to keep, those that go into it)."""
+        return tagging.look_alikes(t for g in self.groups for t in g.tags)
+
     def labels(self) -> tuple[str, ...]:
         return self.selection.labels()
 

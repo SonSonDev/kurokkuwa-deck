@@ -164,6 +164,10 @@ class App(VaultShelf, ConvertActions, CollectionActions, TagActions, ShelfAction
         """Start looking for comics in the chosen folders, and reading what the archives say about themselves."""
         self.jobs.start()
 
+    def on_focus_gained(self) -> None:
+        if self.settings_store.get("comics_library.rescan_on_focus") and not self.jobs.busy:
+            self.rescan()
+
     def _poll_background(self) -> None:
         moves = self.jobs.take_moves()
         if moves:                                              # files moved outside the explorer: their tags and lists follow

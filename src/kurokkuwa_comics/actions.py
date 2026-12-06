@@ -19,6 +19,7 @@ COMICS_ACTIONS: tuple[Action, ...] = (
     _a("shelf.tag", "Tags…", "shelf", "t"),
     _a("shelf.favourite", "Favourite", "shelf", "ctrl+d"),
     _a("tags.exclude", "Leave the tag out", "shelf", "x"),
+    _a("tags.dedupe", "Merge look-alike tags…", "shelf", "alt+d"),
     _a("shelf.undo_tags", "Undo the last tag change", "shelf", "ctrl+z"),
     _a("shelf.filter_tags", "Show only a tag…", "shelf", "g"),
     _a("manage.rename", "Rename…", "shelf", "f2"),
@@ -46,7 +47,7 @@ ACTIONS: tuple[Action, ...] = COMMON_ACTIONS + MEDIA_ACTIONS + COMICS_ACTIONS
 MENU_GROUPS = (
     ("read", N_("Read"), ("shelf.open", "shelf.read_now")),
     ("organise", N_("Organise"), ("shelf.select", "shelf.select_all", "shelf.tag", "shelf.undo_tags", "shelf.favourite", "shelf.collect", "shelf.reorder", "shelf.convert", "shelf.mark", "shelf.vault")),
-    ("manage", N_("Tags and collections"), ("tags.exclude", "manage.rename", "manage.delete", "tags.merge", "tags.colour")),
+    ("manage", N_("Tags and collections"), ("tags.exclude", "tags.dedupe", "manage.rename", "manage.delete", "tags.merge", "tags.colour")),
     ("view", N_("View"), ("shelf.view_next", "shelf.sort", "shelf.filter_tags", "shelf.filter_next", "shelf.filter_prev", "shelf.bigger", "shelf.smaller")),
     ("library", N_("Library"), ("shelf.folders", "shelf.rescan")),
 )

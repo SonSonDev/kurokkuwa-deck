@@ -775,6 +775,43 @@ class ShelfTests(AppCase):
         app._on_setting("comics_library.tag_match")
         self.assertEqual(app.state.browser.rows()[0].label, "Show 1 comic")
 
+    def test_look_alike_tags_are_merged_after_asking(self):
+        app = self.make()
+        self.settle(app)
+        e = app.state.entries
+        app.catalogue.tag([e[0].path, e[1].path], ["artist:mizuryu-kei"])
+        app.catalogue.tag([e[2].path], ["artist:mizuryu_kei"])
+        app.refresh()
+        self.open_tags(app)
+        self.press(app, "alt+d")
+        choice = app.layers.top
+        self.assertEqual(choice.cursor, 0)                                    # Cancel is the default
+        self.press(app, "escape")
+        self.assertEqual(len(app.catalogue.entries(tags=("artist:mizuryu_kei",))), 1)
+        self.press(app, "alt+d")
+        app.layers.top.cursor = 1
+        self.press(app, "enter")
+        self.assertEqual(len(app.catalogue.entries(tags=("artist:mizuryu-kei",))), 3)
+        self.assertEqual(app.catalogue.entries(tags=("artist:mizuryu_kei",)), [])
+        self.press(app, "alt+d")
+        self.assertIn("look-alike", app._toast)                               # nothing left to merge
+        self.assertFalse(app.layers)
+
+    def test_the_window_coming_back_looks_for_new_comics_unless_the_setting_is_off(self):
+        import shutil
+        app = self.make()
+        self.settle(app)
+        folder = self.r / "home" / "Comics"
+        shutil.copy(folder / "Series 01.cbz", folder / "Series 07.cbz")
+        app.settings_store.set("comics_library.rescan_on_focus", False)
+        app.on_focus_gained()
+        self.assertFalse(app.jobs.busy)
+        self.assertEqual(len(app.state.entries), 6)
+        app.settings_store.set("comics_library.rescan_on_focus", True)
+        app.on_focus_gained()
+        self.settle(app)
+        self.assertEqual(len(app.state.entries), 7)
+
     def test_the_library_filter_is_not_touched_by_the_tags_view(self):
         app = self.make()
         self.settle(app)

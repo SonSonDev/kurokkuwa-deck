@@ -19,6 +19,9 @@ class TagActions:
         if action in ("manage.rename", "manage.delete") and self.state.view == "collections":
             self.run_collection_action(action)               # the same two keys manage the collections
             return
+        if action == "tags.dedupe":
+            self._ask_dedupe()
+            return
         row = b.current
         if self.state.view != "tags" or row is None or not self.state.is_list:
             self.toast(tr("Open the Tags view first (V)") if action.startswith("tags.") else tr("Open the Tags or Collections view first (V)"))
@@ -87,6 +90,26 @@ class TagActions:
 
         self.push(choice_layer(tr("Merge into…"), [tr("“{name}” goes into the tag you choose", name=row.name)], targets, chosen,
                                cancel_index=None))
+
+    # --- the tags that differ by a character only (mizuryu_kei, mizuryu-kei)
+    def _ask_dedupe(self) -> None:
+        pairs = self.state.browser.look_alikes() if self.state.view == "tags" and self.state.is_list else []
+        if not pairs:
+            self.toast(tr("No look-alike tags") if self.state.view == "tags" else tr("Open the Tags view first (V)"))
+            return
+        n = sum(len(old) for _, old in pairs)
+        shown = [f"{old} → {keep}" for keep, olds in pairs[:3] for old in olds[:1]]
+        lines = [trn("{n} tag goes into the look-alike that is used most:", "{n} tags go into the look-alike that is used most:", n),
+                 *shown, *([tr("…")] if n > len(shown) else [])]
+
+        def chosen(i: int) -> None:
+            if i == 1:
+                for keep, olds in pairs:
+                    for old in olds:
+                        self.catalogue.rename_tag(old, keep)
+                self._changed(trn("Merged {n} tag", "Merged {n} tags", n))
+
+        self.push(choice_layer(tr("Merge look-alike tags"), lines, [tr("Cancel"), tr("Merge")], chosen, cancel_index=0, default=0))
 
     # --- delete: a tag, or all the tags of a namespace
     def _ask_delete(self, row: TagRow) -> None:

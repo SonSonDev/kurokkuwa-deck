@@ -70,9 +70,16 @@
  "Mark as unread": "Marquer comme non lue",
  "Marked as read": "Marquée comme lue",
  "Marked as unread": "Marquée comme non lue",
+ "Merge": "Fusionner",
  "Merge into another tag…": "Fusionner dans un autre tag…",
  "Merge into…": "Fusionner dans…",
+ "Merge look-alike tags": "Fusionner les tags semblables",
+ "Merge look-alike tags…": "Fusionner les tags semblables…",
  "Merged into {name}": "Fusionné dans {name}",
+ "Merged {n} tag": {
+  "one": "{n} tag fusionné",
+  "other": "{n} tags fusionnés"
+ },
  "New collection…": "Nouvelle collection…",
  "New tag": "Nouveau tag",
  "New tag…": "Nouveau tag…",
@@ -81,6 +88,7 @@
  "Next view": "Vue suivante",
  "No comics yet": "Aucune BD pour l'instant",
  "No favourite yet": "Aucun favori pour l'instant",
+ "No look-alike tags": "Aucun tag semblable",
  "No plain tag": "Sans tag simple",
  "No tag change to undo": "Aucun changement de tag à annuler",
  "No tags yet": "Aucun tag pour l'instant",
@@ -213,5 +221,10 @@
   "one": "{n} tag ajouté · Ctrl+Z annule (une fois la liste fermée)",
   "other": "{n} tags ajoutés · Ctrl+Z annule (une fois la liste fermée)"
  },
- "“{name}” goes into the tag you choose": "« {name} » rejoint le tag que vous choisissez"
+ "{n} tag goes into the look-alike that is used most:": {
+  "one": "{n} tag rejoint son semblable le plus utilisé :",
+  "other": "{n} tags rejoignent leur semblable le plus utilisé :"
+ },
+ "“{name}” goes into the tag you choose": "« {name} » rejoint le tag que vous choisissez",
+ "…": "…"
 }

@@ -1,5 +1,10 @@
 # Decisions (newest first)
 
+## 2026-12-06 — Look for new comics on return, and merge look-alike tags (T6)
+- Choice: `Shell.on_focus_gained` (a no-op hook, called on `WINDOWFOCUSGAINED`) lets an app look at what changed while another program was in front; Comics rescans then, unless a scan is running or `comics_library.rescan_on_focus` is off. `tagging.look_alikes` groups the tags that differ only by case, underscore or dash and keeps the most used (the dashed spelling on a tie); `Alt+D` in the Tags view lists what would be merged, asks (Cancel is the default) and merges through the usual rename, which copies the library first.
+- Why: a comic made by another app was visible only after F5; the library held `artist:mizuryu-kei` and `artist:mizuryu_kei` side by side.
+- Back: remove the hook call and the action; the setting can go.
+
 ## 2026-12-06 — Counts that narrow, and « all » or « any » of the chosen tags (T3b)
 - Choice: with a choice made, every other row shows `count → remaining` (the comics that carry it, and how many of the found ones would remain), faded when it would find none (`MenuRow.dim`, drawn by the default look). One pass over the comics gives every count; the rows are made once per state (`TagBrowser.rows` caches by data version, choice, mode and chip). The setting `comics_library.tag_match` (default « all ») decides whether a comic must carry every chosen tag or any of them; tags left out always apply. In « any » the counts do not narrow (a tag widens), so only the plain count is shown.
 - Why: combinations that find nothing were discovered only by opening them; the mode was a guess, so it is a setting (options over guesses).

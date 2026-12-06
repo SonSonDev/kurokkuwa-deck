@@ -192,10 +192,15 @@ class AppShell(VaultActions):
             self._apply_appearance()
         elif ev.type == pygame.TEXTINPUT:
             self.on_text(ev.text)
+        elif ev.type == pygame.WINDOWFOCUSGAINED:
+            self.on_focus_gained()
         elif ev.type == pygame.MOUSEWHEEL:
             self.on_wheel(ev)
         elif ev.type in (pygame.KEYDOWN, pygame.KEYUP):
             self._key_event(ev)
+
+    def on_focus_gained(self) -> None:
+        """The window came back to the front (another program was in front): an app may look at what changed meanwhile."""
 
     def on_quit_request(self, reason: str = "") -> None:
         """The app was asked to end: the window closed (Alt+F4, or the display went away) or `app.quit`. `reason` is for the log."""
