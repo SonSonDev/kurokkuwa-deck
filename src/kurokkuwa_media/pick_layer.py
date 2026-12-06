@@ -6,12 +6,14 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-
 from kurokkuwa_core.i18n import tr
+from kurokkuwa_core.log import get as get_logger
 from kurokkuwa_ui.layers import CLOSE
 from kurokkuwa_ui.painter import Painter
 
 from .pick import PickProcess, PickRequest
+
+log = get_logger(__name__)
 
 
 class PickWaitLayer:
@@ -36,6 +38,7 @@ class PickWaitLayer:
         if state == "waiting":
             return state
         self.closed = True
+        log.info("the explorer ended: %s %s", state, self.process.paths)
         if state == "chosen":
             self._on_chosen(self.process.paths)
         elif state == "failed":

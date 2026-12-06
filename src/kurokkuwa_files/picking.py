@@ -9,7 +9,10 @@ from collections.abc import Callable
 from pathlib import Path
 
 from kurokkuwa_core.i18n import N_, tr, tr_var
+from kurokkuwa_core.log import get as get_logger
 from kurokkuwa_media.pick import EXIT_CANCELLED, EXIT_CHOSEN, PickRequest, write_result
+
+log = get_logger(__name__)
 
 ALLOWED = frozenset({
     "nav.up", "nav.down", "nav.left", "nav.right", "nav.page_up", "nav.page_down", "nav.first", "nav.last", "nav.scroll_up",
@@ -116,6 +119,7 @@ class Picker:
             toast(tr("Nothing to choose here"))
 
     def choose(self, paths: list[str]) -> None:
+        log.info("chosen: %s", paths)
         write_result(self.result, paths)
         self.paths, self.outcome, self.exit_code = list(paths), "chosen", EXIT_CHOSEN
 
