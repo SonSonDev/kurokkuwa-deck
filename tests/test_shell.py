@@ -212,6 +212,39 @@ class EventTests(unittest.TestCase):
         self.app.ball.note_key.assert_called_once()
 
 
+class OpeningKeyTests(unittest.TestCase):
+    """A key that opens a line to type in (`b`, `/`) must not leave its own letter in that line: SDL sends the key, then its character."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.app = Bare(Path(tmp.name))
+        self.capture = Capturing()
+        self.app.run_action = lambda action: self.app.layers.append(self.capture)
+        self.app.keymap.resolve = lambda context, chord: "s.open" if chord == "b" else None
+
+    def press(self, ch):
+        key = {"b": pygame.K_b, "c": pygame.K_c}[ch]
+        self.app.handle_event(pygame.event.Event(pygame.KEYDOWN, key=key, mod=0, unicode=ch, scancode=0))
+        self.app.handle_event(pygame.event.Event(pygame.TEXTINPUT, text=ch))
+
+    def test_the_letter_of_the_opening_key_is_not_typed_but_the_next_ones_are(self):
+        self.press("b")
+        self.assertEqual(self.capture.typed, [])
+        self.app.layers.clear()
+        self.press("b")
+        self.assertEqual(self.capture.typed, [])                         # the same key again opens it again
+        self.capture.chords.clear()
+        self.app.layers.append(self.capture)
+        self.app.handle_event(pygame.event.Event(pygame.TEXTINPUT, text="b"))
+        self.assertEqual(self.capture.typed, ["b"])                      # a letter typed later is kept, even the same one
+
+    def test_a_layer_that_was_already_taking_text_gets_every_letter(self):
+        self.app.layers.append(self.capture)
+        self.press("c")
+        self.assertEqual(self.capture.typed, ["c"])
+
+
 class SharedActionTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

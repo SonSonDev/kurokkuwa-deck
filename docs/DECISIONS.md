@@ -1,5 +1,10 @@
 # Decisions (newest first)
 
+## 2026-12-06 — The key that opens a line to type in does not type itself
+- Problem: SDL sends the key (`KEYDOWN`), then its character (`TEXTINPUT`). A key that opens a text layer (EH: `B` favourites, `/` search) had the layer already on top when the character arrived, so the field started with `b` or `/`.
+- Choice, in `AppShell` for every app: when a key press makes a text layer appear (none was taking text before), the character of that key is dropped once (`_own_text`); every other character, including the same letter typed later, goes through. Keys that are chords (Ctrl+F) have no character and are not affected.
+- Back: remove `_own_text` in `shell.py`.
+
 ## 2026-12-06 — Look for new comics on return, and merge look-alike tags (T6)
 - Choice: `Shell.on_focus_gained` (a no-op hook, called on `WINDOWFOCUSGAINED`) lets an app look at what changed while another program was in front; Comics rescans then, unless a scan is running or `comics_library.rescan_on_focus` is off. `tagging.look_alikes` groups the tags that differ only by case, underscore or dash and keeps the most used (the dashed spelling on a tie); `Alt+D` in the Tags view lists what would be merged, asks (Cancel is the default) and merges through the usual rename, which copies the library first.
 - Why: a comic made by another app was visible only after F5; the library held `artist:mizuryu-kei` and `artist:mizuryu_kei` side by side.

@@ -54,6 +54,7 @@ class AppShell(VaultActions):
     settings_groups: tuple[str, ...] = ()    # the setting groups that are this app's own
     settings_title = ""                      # its name, the heading above them
     _pending_mod = None          # a modifier pressed alone while a layer captures keys
+    _own_text = ""               # the character of the key that opened a text layer: its TEXTINPUT is not for that layer
     _turned = ""                 # the side the view is composed for (see `turn`); "" is the normal view
     _canvas = None               # what a turned view is drawn on before it is turned onto the screen
 
@@ -227,7 +228,11 @@ class AppShell(VaultActions):
             self._pending_mod = None
             chord = chord_from_event(ev)
             if chord:
+                self._own_text = ""
+                had_text = self.layers.accepts_text()
                 self.on_chord(chord)
+                if not had_text and self.layers.accepts_text():
+                    self._own_text = getattr(ev, "unicode", "")
 
     def on_chord(self, chord: str) -> None:
         self.dirty = True
@@ -250,6 +255,9 @@ class AppShell(VaultActions):
 
     def on_text(self, text: str) -> None:
         """Typed characters (Pygame TEXTINPUT) go to the layer that edits text, if any."""
+        own, self._own_text = self._own_text, ""
+        if own and text == own:
+            return                                   # SDL sends the key's character after the key: it opened the layer, it is not typed in it
         if self.door is None and self.layers.accepts_text():
             self.vault_activity()
             self.layers.type_text(text)
