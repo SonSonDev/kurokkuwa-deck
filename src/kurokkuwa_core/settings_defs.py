@@ -103,6 +103,8 @@ REGISTRY.add(S(_Explorer + "proportions", "choice", N_("Pane widths"),
                    C("balanced", N_("Balanced"), N_("The list and the preview share the width fairly.")),
                    C("wide_list", N_("Wide list"), N_("More room for names, sizes and dates.")),
                    C("wide_preview", N_("Wide preview"), N_("More room for pictures and text."))), section=N_("Display")))
+REGISTRY.add(S(_Explorer + "icons", "toggle", N_("Show file icons"),
+               N_("Each file and folder carries an icon drawn in the style of the look; turn off for plain names."), True, section=N_("Display")))
 REGISTRY.add(S(_Explorer + "show_hidden", "toggle", N_("Show hidden files"),
                N_("Files whose name starts with a dot are listed; Ctrl+H switches in Files."), False, section=N_("Display")))
 REGISTRY.add(S(_Explorer + "sort_key", "choice", N_("Sort by"),
@@ -256,6 +258,7 @@ REGISTRY.add(S(_Gallery + "cache_size", "number", N_("Cache size limit"),
 
 from . import settings_defs_comics  # noqa: E402,F401  (the comic reader and comic editing, in their own file)
 from . import settings_defs_vault   # noqa: E402,F401
+from . import settings_defs_silentfill   # noqa: E402,F401
 
 REGISTRY.group(Group("playback", N_("Playback"),
                      N_("How sounds and videos play inside Files."), order=40, category="media"))
@@ -344,31 +347,6 @@ REGISTRY.add(S("launcher.gamepad", "action", N_("Gamepad…"),
                N_("What the buttons of the gamepad do, on the home screen and in each app."), action="home.pad"))
 REGISTRY.add(S("launcher.reset_order", "action", N_("Reset the order"),
                N_("Puts the icons back in alphabetical order and forgets which were used most."), action="home.reset_order"))
-
-REGISTRY.group(Group("silentfill", N_("Silent Fill"),
-                     N_("The client of your Silent Fill drive: how it lays out the list and keeps it fresh."), order=20, category="apps"))
-
-_Silentfill = "silentfill."
-REGISTRY.add(S(_Silentfill + "layout", "choice", N_("Layout"),
-               N_("Whether the selected item's preview is shown beside the list; Auto chooses from the width of the window."), "auto", (
-                   C("auto", N_("Automatic"), N_("List and preview when the window is wide, the list alone otherwise.")),
-                   C("single", N_("Single list"), N_("Just the list, with the details of the item in a line.")),
-                   C("preview", N_("List and preview"), N_("The list on the left, the selected item on the right.")))))
-REGISTRY.add(S(_Silentfill + "refresh", "choice", N_("Refresh by itself"),
-               N_("How often the list is fetched again, so what you add on another device appears here."), "minute", (
-                   C("off", N_("Never"), N_("Only when you press the refresh key.")),
-                   C("half", N_("Every 30 seconds"), N_("Quick, a little more network use.")),
-                   C("minute", N_("Every minute"), N_("A balanced start.")),
-                   C("five", N_("Every 5 minutes"), N_("Gentle on the battery and the network.")))))
-REGISTRY.add(S(_Silentfill + "confirm_delete", "toggle", N_("Ask before deleting"),
-               N_("Deleting removes the item and its file from the server for good, so a question comes first."), True))
-REGISTRY.add(S(_Silentfill + "preview_images", "toggle", N_("Preview pictures"),
-               N_("Downloads the thumbnail of the selected picture to show it; turn it off to save data."), True))
-
-REGISTRY.add(S("silentfill.server", "action", N_("Server…"),
-               N_("The address of your Silent Fill."), action="items.server"))
-REGISTRY.add(S("silentfill.logout", "action", N_("Sign out"),
-               N_("Forgets the session; the passphrase is asked again."), action="items.logout"))
 
 # Keys of earlier versions: the store carries a stored value over to the new key (``viewer.preload`` was shared by
 # pictures and comics and is now one setting in each).

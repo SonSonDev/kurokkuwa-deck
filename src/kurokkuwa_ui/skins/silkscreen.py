@@ -9,6 +9,7 @@ from ..flags import FlagStyle
 from ..painter import Painter
 from ..skin import Palette, Skin, TypeStyle, mix, register
 from ..views import AppView, Columns, FooterView, HeaderView, HomeHeaderView, RowView
+from ._icons import icon_room, paint_row_icon, paint_tile_icon
 from ._kit import data_columns, draw_crumbs, monogram, split_columns
 
 
@@ -39,10 +40,11 @@ class Silkscreen(Skin):
     # --- geometry of the row columns, shared by the heads and the rows
     def _cols(self, p: Painter, rect: pygame.Rect, cols: Columns) -> list[tuple[int, int]]:
         m = p.m
+        room = icon_room(self, m, cols)
         if cols.compact:
-            return split_columns(rect, m.px(self.margin_u), [m.px(26), 0], 1)
+            return split_columns(rect, m.px(self.margin_u), [m.px(26) + room, 0], 1)
         widths = {"kind": 54, "size": 66, "date": 80}
-        fixed = [m.px(39), 0] + [m.px(widths[n]) for n in data_columns(cols)]
+        fixed = [m.px(39) + room, 0] + [m.px(widths[n]) for n in data_columns(cols)]
         return split_columns(rect, m.px(self.margin_u), fixed, 1)
 
     def paint_foreground(self, p: Painter) -> None:
@@ -90,6 +92,7 @@ class Silkscreen(Skin):
         c = self._cols(p, rect, cols)
         cy = rect.centery
         p.text(f"{v.index + 1:02d}", "cell", fg if v.focused else pal.accent if v.selected else pal.dim, (c[0][0], cy), anchor="midleft")
+        paint_row_icon(self, p, v, cols, c[0], cy, bg, fg)
         nx, nw = c[1]
         if cols.compact:
             p.text(v.name, "body", fg, (nx, cy - m.px(7)), anchor="midleft", bold=v.focused, max_w=nw, mode="middle")
@@ -121,6 +124,7 @@ class Silkscreen(Skin):
         p.text(f"{v.index + 1:02d}", "label", fg if v.focused else pal.accent if v.selected else pal.dim, (cell.x + pad, cell.y + pad))
         self._tag(p, cell.right - pad - (p.text_w(tr("DIR") if v.is_dir else (v.ext.lstrip('.').upper()[:4] or '—'), "label") + 2 * m.px(4)),
                   cell.y + pad + p.line_h("label") // 2, v, fg if v.focused else pal.dim)
+        paint_tile_icon(self, p, v, cell, cell.centery - m.px(4), bg, fg)
         p.text(v.name, "small", fg, (cell.centerx, cell.bottom - pad), anchor="midbottom", bold=v.focused, max_w=cell.w - 2 * pad, mode="middle")
         if v.selected:
             p.fill(pygame.Rect(cell.x, cell.y, m.px(4), cell.h), pal.on_accent if v.focused else pal.accent)

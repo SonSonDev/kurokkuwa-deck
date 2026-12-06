@@ -7,6 +7,8 @@ from kurokkuwa_core.formatting import format_date, format_size
 from kurokkuwa_core.i18n import N_, tr
 from kurokkuwa_ui.views import RowView
 
+from kurokkuwa_media.file_icons import icon_of
+
 from .listing import Entry
 
 
@@ -23,11 +25,12 @@ def crumbs_of(path: str) -> tuple[str, ...]:
     return parts or ("/",)
 
 
-def row_view(i: int, e: Entry, focused: bool, selected: bool, cut: bool = False, note: str = "") -> RowView:
+def row_view(i: int, e: Entry, focused: bool, selected: bool, cut: bool = False, note: str = "", icons: bool = False) -> RowView:
     stem, ext = os.path.splitext(e.name) if not e.is_dir else (e.name, "")
     size = "" if e.is_dir else format_size(e.size)
     date = format_date(e.mtime, short=True)
     meta = tr("Folder") if e.is_dir else f"{size}  ·  {date}"
     if note:
         meta += "  ·  " + note
-    return RowView(i, e.name, stem or e.name, ext if stem else "", e.kind, e.is_dir, size, date, meta, focused, selected, cut=cut)
+    return RowView(i, e.name, stem or e.name, ext if stem else "", e.kind, e.is_dir, size, date, meta, focused, selected, cut=cut,
+                   icon_id=icon_of(e.name, e.is_dir) if icons else "", link=e.is_link, hidden=e.name.startswith("."))

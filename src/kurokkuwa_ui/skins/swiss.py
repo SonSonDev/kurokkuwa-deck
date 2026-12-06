@@ -9,6 +9,7 @@ from ..flags import FlagStyle
 from ..painter import Painter
 from ..skin import Palette, Skin, TypeStyle, register
 from ..views import AppView, Columns, FooterView, HeaderView, HomeHeaderView, HomeLayout, RowView
+from ._icons import icon_room, paint_row_icon, paint_tile_icon
 from ._kit import data_columns, split_columns
 
 
@@ -43,7 +44,8 @@ class Swiss(Skin):
     def _cols(self, p: Painter, rect: pygame.Rect, cols: Columns) -> list[tuple[int, int]]:
         m = p.m
         widths = {"kind": 56, "size": 70, "date": 84}
-        fixed = [m.px(39 if cols.marking else 0), 0] + [m.px(widths[n]) for n in data_columns(cols)]
+        room = icon_room(self, m, cols)               # with icons the mark is a badge on the icon: no mark column
+        fixed = [room or m.px(39 if cols.marking else 0), 0] + [m.px(widths[n]) for n in data_columns(cols)]
         return split_columns(rect, m.px(self.margin_u), fixed, 1)
 
     def paint_header(self, p: Painter, rect: pygame.Rect, v: HeaderView) -> None:
@@ -71,10 +73,12 @@ class Swiss(Skin):
         c = self._cols(p, rect, cols)
         cy, r = rect.centery, m.px(7.5)
         mark = (c[0][0] + r, cy)
-        if cols.marking:                                   # nothing selected: no column, no empty circles
+        if paint_row_icon(self, p, v, cols, c[0], cy, bg, fg):
+            pass
+        elif cols.marking:                                 # nothing selected: no column, no empty circles
             pygame.draw.circle(p.surface, pal.accent if v.selected else pal.dim, mark, r, 0 if v.selected else max(1, m.px(1.1)))
-        if v.selected:
-            p.tick(mark, m.px(4), pal.on_accent)
+            if v.selected:
+                p.tick(mark, m.px(4), pal.on_accent)
         nx, nw = c[1]
         shown = p.fit(v.name, "body", nw - m.px(8), bold=v.focused or v.is_dir, mode="middle")
         stem_y = cy - m.px(7) if cols.compact else cy
@@ -104,8 +108,9 @@ class Swiss(Skin):
         if v.focused:
             p.fill(pygame.Rect(cell.x, cell.y, cell.w, m.px(4)), pal.accent)
         pad = m.px(7)
-        glyph = "/" if v.is_dir else v.ext.lstrip(".").upper()[:4] or "·"
-        p.text(glyph, "display", pal.accent, (cell.centerx, cell.centery - m.px(8)), anchor="center", max_w=cell.w - 2 * pad)
+        if not paint_tile_icon(self, p, v, cell, cell.centery - m.px(8), bg, fg):
+            glyph = "/" if v.is_dir else v.ext.lstrip(".").upper()[:4] or "·"
+            p.text(glyph, "display", pal.accent, (cell.centerx, cell.centery - m.px(8)), anchor="center", max_w=cell.w - 2 * pad)
         p.text(v.name, "small", fg, (cell.centerx, cell.bottom - pad), anchor="midbottom", bold=v.focused, max_w=cell.w - 2 * pad, mode="middle")
         if v.selected:
             pygame.draw.circle(p.surface, pal.accent, (cell.right - pad - m.px(6), cell.y + pad + m.px(8)), m.px(6))

@@ -28,7 +28,8 @@ class Columns:
     date: bool = True
     kind: bool = True
     compact: bool = False     # two-line rows: name, then details
-    marking: bool = False     # something is selected: the rows get a column for their mark (otherwise it is not there at all)
+    marking: bool = False     # something is selected: every row shows whether it is (a badge on its icon, else a mark column)
+    icons: bool = False       # the rows carry an icon: the first column grows to hold it
 
 
 @dataclass(frozen=True)
@@ -45,6 +46,9 @@ class RowView:
     focused: bool = False
     selected: bool = False
     cut: bool = False         # waiting in the clipboard to be moved: shown dimmed
+    icon_id: str = ""         # which icon to draw (kurokkuwa_media.file_icons ids); "" : none
+    link: bool = False        # a symbolic link: its icon wears a small arrow
+    hidden: bool = False      # a name starting with a dot: its icon is faded
     flag: str = ""            # a country code ("jp") drawn as a small flag at the end of the row; a code with no flag ("he"): a label;
                               # "-": nothing drawn but the room kept, so the columns of a list stay aligned when only some rows have one
 

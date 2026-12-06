@@ -9,6 +9,7 @@ from ..flags import FlagStyle
 from ..painter import Painter
 from ..skin import Color, Palette, Skin, TypeStyle, mix, register
 from ..views import AppView, Columns, FooterView, HeaderView, HomeHeaderView, RowView
+from ._icons import icon_room, paint_row_icon, paint_tile_icon
 from ._kit import data_columns, split_columns
 
 _BG: Color = (5, 8, 6)
@@ -58,7 +59,8 @@ class Phosphor(Skin):
     def _cols(self, p: Painter, rect: pygame.Rect, cols: Columns) -> list[tuple[int, int]]:
         m = p.m
         widths = {"kind": 60, "size": 76, "date": 82}
-        fixed = [m.px(35 if cols.marking else 18), 0] + [m.px(widths[n]) for n in data_columns(cols)]
+        room = icon_room(self, m, cols)
+        fixed = [m.px(18) + room if room else m.px(35 if cols.marking else 18), 0] + [m.px(widths[n]) for n in data_columns(cols)]
         return split_columns(rect, m.px(self.margin_u), fixed, 1)
 
     def paint_header(self, p: Painter, rect: pygame.Rect, v: HeaderView) -> None:
@@ -89,7 +91,8 @@ class Phosphor(Skin):
             p.fill(rect, bg)
         c = self._cols(p, rect, cols)
         cy = rect.centery
-        p.text((">" if v.focused else " ") + ("*" if v.selected else " "), "body", fg, (c[0][0], cy), anchor="midleft", bold=True)
+        icon = paint_row_icon(self, p, v, cols, c[0], cy, bg, fg)
+        p.text((">" if v.focused else " ") + ("*" if v.selected and not icon else " "), "body", fg, (c[0][0], cy), anchor="midleft", bold=True)
         name = v.name + ("/" if v.is_dir else "")
         nx, nw = c[1]
         if cols.compact:
@@ -114,8 +117,9 @@ class Phosphor(Skin):
         pad = m.px(6)
         mark = (">" if v.focused else "") + ("*" if v.selected else "")
         p.text(mark, "cell", fg, (cell.x + pad, cell.y + pad), bold=True)
-        glyph = f"[{tr('DIR')}]" if v.is_dir else v.ext.lstrip(".").upper()[:4] or "[ ]"
-        p.text(glyph, "title", fg if v.focused else pal.dim, (cell.centerx, cell.centery - m.px(6)), anchor="center", max_w=cell.w - 2 * pad)
+        if not paint_tile_icon(self, p, v, cell, cell.centery - m.px(6), bg, fg):
+            glyph = f"[{tr('DIR')}]" if v.is_dir else v.ext.lstrip(".").upper()[:4] or "[ ]"
+            p.text(glyph, "title", fg if v.focused else pal.dim, (cell.centerx, cell.centery - m.px(6)), anchor="center", max_w=cell.w - 2 * pad)
         p.text(v.name, "small", fg, (cell.centerx, cell.bottom - pad), anchor="midbottom", bold=v.focused, max_w=cell.w - 2 * pad, mode="middle")
 
     def paint_footer(self, p: Painter, rect: pygame.Rect, v: FooterView) -> None:
