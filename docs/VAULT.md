@@ -102,7 +102,7 @@ documentation, the repository and the vault file itself still show that the feat
 - With an editor or a running job open, nothing is closed: the whole window waits behind the prompt.
 - Moves and renames made in the explorer carry the path rules along. `kurokkuwa FILE` of a held file asks the code.
 - **Left (V4, second part)**: picture wall (Gallery), favourites and tag name lists, trash, duplicates, extracted
-  archives; copying, moving, deleting or archiving a folder that contains held things (to be refused); the discreet mark.
+  archives; the discreet mark. Copying, moving, deleting or archiving a folder that contains held things is **not** refused: the owner chose to let it happen silently (2026-12-06).
 
 ## 5. Where a protected thing can leak (inventory)
 | Place | What leaks | Treatment |
@@ -131,7 +131,7 @@ documentation, the repository and the vault file itself still show that the feat
 | New file in a protected folder | protected from its first appearance (the rule is checked, not stamped on files) |
 | Tag used as a rule: renamed, merged, deleted | needs the vault unlocked |
 | Rules damaged or unreadable while a code exists | everything the vault applies to stays hidden, with a message to repair |
-| Copy, move or delete of a parent folder while locked | refused with a neutral message (it would touch hidden things) |
+| Copy, move or delete of a parent folder while locked | **done as usual, silently**, hidden things included (owner, 2026-12-06: no refusal) |
 | Name collision with a hidden file while locked | the usual « name taken » (the file system is the truth) |
 | Rescan, enrichment, cover workers | run as usual but publish nothing protected |
 
