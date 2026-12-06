@@ -166,7 +166,15 @@ class ShelfActions:
             self.push(PickWaitLayer.start(PickRequest(dirs=True, start=home if os.path.isdir(home) else "/"),
                                           lambda paths: [done(p) for p in paths]))
 
-        self.push(folders_layer(self.folders, tr("Comics folders"), add, closed, self.catalogue.gate.visible))
+        self.push(folders_layer(self.folders, tr("Comics folders"), add, closed, self._folder_listed))
+
+    def _folder_listed(self, path: str) -> bool:
+        """Whether a folder may be named in the list now: the vault may have been opened or locked meanwhile (in the explorer
+        that chose the folder, or in another app), so the gate is read again before it answers."""
+        gate = self.catalogue.gate
+        if gate.open != self.vault.unlocked():
+            gate.reload()
+        return gate.visible(path)
 
     # --- what the actions apply to
     def _select(self, everything: bool) -> None:

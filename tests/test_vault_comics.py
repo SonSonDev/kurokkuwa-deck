@@ -67,6 +67,16 @@ class ComicsVaultTests(unittest.TestCase):
     def hold(self, kind, key):
         self.app.catalogue.gate.put(kind, key, True)
 
+    def test_a_held_folder_added_while_the_vault_was_opened_elsewhere_is_listed(self):
+        held = str(self.r / "home" / "Comics")
+        self.hold("paths", held)
+        self.press("ctrl+alt+v")                                   # shut
+        self.app._choose_folders()
+        self.assertFalse(self.app._folder_listed(held))
+        self.open_vault()                                          # opened by another window: this app's gate is not told
+        self.app.catalogue.gate.open = False
+        self.assertTrue(self.app._folder_listed(held))
+
     def lock(self):
         self.press("ctrl+alt+v")
 
